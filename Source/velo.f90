@@ -2491,6 +2491,12 @@ EDGE_LOOP: DO IE=1,EDGE_COUNT(NM)
                   ENDIF
             END SELECT
 
+            ! Where the cells on the two sides of the boundary differ in size, take the ghost value at the ghost cell center on
+            ! the line through the gas value and the other mesh's value, so that the edge gradients span the distance between
+            ! the two cell centers.
+
+            VEL_GHOST = VEL_GHOST + (1._EB-ED%GHOST_WEIGHT(ICD))*(VEL_GAS-VEL_GHOST)
+
             ! At the exterior edge of Mesh NM, which abuts Mesh NOM, assign the appropriate velocity component to the
             ! ghost cell. For example, MESHES(NM)%VV(IBP1,JJ,KBP1) is stored in MESHES(NM)%OMESH(NOM)%V(IIO+1,JJO,KKO) if Mesh
             ! NOM is above Mesh NM (IOR=-3), or it is stored in MESHES(NM)%OMESH(NOM)%V(IIO,JJO,KKO+1) if Mesh NOM is to

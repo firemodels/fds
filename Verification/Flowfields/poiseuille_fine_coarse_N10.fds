@@ -1,0 +1,27 @@
+&HEAD CHID='poiseuille_fine_coarse_N10', TITLE='Laminar channel flow, fine mesh below a coarse mesh' /
+
+# Steady laminar flow of air between two walls 1 m apart (z=0 and z=1), driven along x by a body force of 1 N/m3 and
+# periodic along x. With a viscosity of 0.025 kg/m/s the exact velocity is u = 20 z (1-z) m/s.
+# The lower 0.6 m is a mesh with 5 cm cells, the upper 0.4 m a mesh with 10 cm cells.
+# The velocity is recorded at the cell centers of each mesh, on a u face (x=0.2 m).
+
+&MESH ID='FINE', IJK=8,1,12, XB=0.0,0.4,0.0,0.1,0.0,0.6 /
+&MESH ID='COARSE', IJK=4,1,4, XB=0.0,0.4,0.0,0.1,0.6,1.0 /
+
+&TIME T_END=60. /
+&MISC SIMULATION_MODE='DNS', NOISE=.FALSE., STRATIFICATION=.FALSE., GVEC=0.,0.,0. /
+&WIND FORCE_VECTOR(1)=1. /
+&RADI RADIATION=.FALSE. /
+&DUMP DT_DEVC=1. /
+
+&SPEC ID='LJ AIR', VISCOSITY=0.025, BACKGROUND=.TRUE. /
+
+&VENT PBX=0.0, SURF_ID='PERIODIC' /
+&VENT PBX=0.4, SURF_ID='PERIODIC' /
+
+&DEVC ID='u lower', QUANTITY='U-VELOCITY', XB=0.2,0.2,0.05,0.05,0.025,0.575, POINTS=12, Z_ID='z lower' /
+&DEVC ID='u upper', QUANTITY='U-VELOCITY', XB=0.2,0.2,0.05,0.05,0.65,0.95, POINTS=4, Z_ID='z upper' /
+&DEVC ID='flow', QUANTITY='VOLUME FLOW', SPATIAL_STATISTIC='AREA INTEGRAL', XB=0.2,0.2,0.0,0.1,0.0,1.0,
+      CONVERSION_FACTOR=10. /
+
+&TAIL /
