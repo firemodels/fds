@@ -209,6 +209,7 @@ $QFDS -d Energy_Budget energy_budget_combustion.fds
 $QFDS -d Energy_Budget energy_budget_dns_100.fds
 $QFDS -d Energy_Budget energy_budget_particles.fds
 $QFDS -d Energy_Budget energy_budget_solid.fds
+$QFDS -d Energy_Budget energy_budget_snapped_block.fds
 $QFDS -d Energy_Budget energy_budget_tmix.fds
 $QFDS -d Energy_Budget test_hrr_2d_cyl.fds
 $QFDS -d Energy_Budget test_hrr_3d.fds
