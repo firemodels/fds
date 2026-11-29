@@ -1548,7 +1548,7 @@ LOGICAL, INTENT(INOUT) :: EXTINCT
 REAL(EB) :: ZZ_HAT_0(1:N_TRACKED_SPECIES),ZZ_HAT(1:N_TRACKED_SPECIES),H_0,H_CRIT,PHI_TILDE,CFT,TMP_INF
 INTEGER :: NS,NR
 REAL(EB) :: SUM_ZZ,SUM_CFT
-TYPE(REACTION_TYPE), POINTER :: RN,R1
+TYPE(REACTION_TYPE), POINTER :: RN
 REAL(EB), PARAMETER :: DELTA_TMP_INF=-425._EB, TMP_EXT_0 = 1700._EB, TAU_CHEM_LOC = 1.45E-3_EB
 
 ! Get the weighted average of the critical flame temperature (CFT) based on the relative amounts of fuels of the primary reactions
@@ -1576,8 +1576,16 @@ ENDIF
 
 ! Compute the modified cell equivalence ratio
 
-R1 => REACTION(1)
-PHI_TILDE = (ZZ_0(R1%AIR_SMIX_INDEX) - ZZ_IN(R1%AIR_SMIX_INDEX)) / ZZ_0(R1%AIR_SMIX_INDEX)  ! FDS Tech Guide (5.54)
+PHI_TILDE = 0._EB
+DO NR=1,N_REACTIONS
+   RN => REACTION(NR)
+   IF (RN%AIR_SMIX_INDEX > 0) THEN
+      IF (ZZ_0(RN%AIR_SMIX_INDEX) > TWENTY_EPSILON_EB) THEN
+         PHI_TILDE = (ZZ_0(RN%AIR_SMIX_INDEX) - ZZ_IN(RN%AIR_SMIX_INDEX)) / ZZ_0(RN%AIR_SMIX_INDEX)  ! FDS Tech Guide (5.54)
+         EXIT
+      ENDIF
+   ENDIF
+ENDDO
 
 IF ( PHI_TILDE < TWENTY_EPSILON_EB ) THEN
    EXTINCT = .TRUE.
@@ -1586,20 +1594,17 @@ ENDIF
 
 ! Define the modified pre and post-reaction mixtures (ZZ_HAT_0 and ZZ_HAT) in which excess air and products are excluded.
 
-DO NR=1,N_REACTIONS
-   RN => REACTION(NR)
-   DO NS=1,N_TRACKED_SPECIES
-      IF (NS==RN%FUEL_SMIX_INDEX) THEN
-         ZZ_HAT_0(NS) = ZZ_0(NS)
-         ZZ_HAT(NS)   = ZZ_IN(NS)
-      ELSEIF (NS==RN%AIR_SMIX_INDEX) THEN
-         ZZ_HAT_0(NS) = PHI_TILDE * ZZ_0(NS)
-         ZZ_HAT(NS)   = 0._EB
-      ELSE  ! Products
-         ZZ_HAT_0(NS) = PHI_TILDE * ZZ_0(NS)
-         ZZ_HAT(NS)   = (PHI_TILDE-1._EB)*ZZ_0(NS) + ZZ_IN(NS)
-      ENDIF
-   ENDDO
+DO NS=1,N_TRACKED_SPECIES
+   IF (ANY(REACTION(1:N_REACTIONS)%FUEL_SMIX_INDEX==NS)) THEN
+      ZZ_HAT_0(NS) = ZZ_0(NS)
+      ZZ_HAT(NS)   = ZZ_IN(NS)
+   ELSEIF (ANY(REACTION(1:N_REACTIONS)%AIR_SMIX_INDEX==NS)) THEN
+      ZZ_HAT_0(NS) = PHI_TILDE * ZZ_0(NS)
+      ZZ_HAT(NS)   = 0._EB
+   ELSE  ! Products
+      ZZ_HAT_0(NS) = PHI_TILDE * ZZ_0(NS)
+      ZZ_HAT(NS)   = (PHI_TILDE-1._EB)*ZZ_0(NS) + ZZ_IN(NS)
+   ENDIF
 ENDDO
 
 ! Normalize the modified pre and post-reaction mixtures
