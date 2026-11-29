@@ -2184,6 +2184,7 @@ SUB_TIMESTEP_LOOP: DO
          ELSE
             Q_LIQUID_B = 0._EB
          ENDIF
+         DTMP = TMP_GAS_BACK - B1%TMP_B
          Q_CON_B = HTCB*DTMP
          IF (SF_BACK%DIRICHLET_FRONT) THEN  ! the back surface conditions are taken directly from the SURF applied to the back.
             DIRICHLET_BACK = .TRUE.
@@ -2491,23 +2492,35 @@ SUB_TIMESTEP_LOOP: DO
       ! If any nodes go to zero, apportion Q_S to surrounding nodes.
 
       IF (ANY(CELL_ZERO(1:ONE_D%N_LAYERS)) .AND. NWP > 1) THEN
-         IF (CELL_ZERO_CELL(1)) Q_S(2) = Q_S(2) + Q_S(1)
-         IF (CELL_ZERO_CELL(NWP)) Q_S(NWP-1) = Q_S(NWP-1) + Q_S(NWP)
+         IF (CELL_ZERO_CELL(1) .AND. .NOT.CELL_ZERO_CELL(2)) THEN
+            Q_S(2) = Q_S(2) + Q_S(1)
+            Q_S(1) = 0._EB
+         ENDIF
+         IF (CELL_ZERO_CELL(NWP) .AND. .NOT.CELL_ZERO_CELL(NWP-1)) THEN
+            Q_S(NWP-1) = Q_S(NWP-1) + Q_S(NWP)
+            Q_S(NWP)   = 0._EB
+         ENDIF
          DO I=2,NWP-1
             IF (CELL_ZERO_CELL(I)) THEN
                N = 0
-               IF (CELL_ZERO_CELL(I-1)) N=N+1
-               IF (CELL_ZERO(I+1)) N=N+2
+               IF (.NOT.CELL_ZERO_CELL(I-1)) N=N+1
+               IF (.NOT.CELL_ZERO_CELL(I+1)) N=N+2
                SELECT CASE (N)
                   CASE(1)
                      Q_S(I-1) = Q_S(I-1) + Q_S(I)
+                     Q_S(I)   = 0._EB
                   CASE(2)
                      Q_S(I+1) = Q_S(I+1) + Q_S(I)
+                     Q_S(I)   = 0._EB
                   CASE(3)
-                     VOL = (R_S_NEW(I-1)**SF%I_GRAD-R_S_NEW(I)**SF%I_GRAD) / &
-                           ((R_S_NEW(I-1)**SF%I_GRAD-R_S_NEW(I)**SF%I_GRAD)+(R_S_NEW(I)**SF%I_GRAD-R_S_NEW(I+1)**SF%I_GRAD))
-                     Q_S(I-1) = Q_S(I-1) + Q_S(I) * VOL
-                     Q_S(I+1) = Q_S(I+1) + Q_S(I) * (1._EB-VOL)
+                     VOL = ABS(R_S_NEW(I-2)**SF%I_GRAD-R_S_NEW(I-1)**SF%I_GRAD)
+                     VOLSUM = VOL + ABS(R_S_NEW(I)**SF%I_GRAD-R_S_NEW(I+1)**SF%I_GRAD)
+                     IF (VOLSUM > TWENTY_EPSILON_EB) THEN
+                        VOL = VOL / VOLSUM
+                        Q_S(I-1) = Q_S(I-1) + Q_S(I) * VOL
+                        Q_S(I+1) = Q_S(I+1) + Q_S(I) * (1._EB-VOL)
+                        Q_S(I)   = 0._EB
+                     ENDIF
                END SELECT
             ENDIF
          ENDDO
@@ -2577,7 +2590,7 @@ SUB_TIMESTEP_LOOP: DO
             ONE_D%TMP(0) = 2*B1%TMP_F - ONE_D%TMP(FIRST_CELL)
          ENDIF
          IF (LAST_CELL < NWP) THEN
-            B1%TMP_F = ONE_D%TMP(LAST_CELL) + DX_S(LAST_CELL)/(DX_S(LAST_CELL)+DX_S(LAST_CELL+1)) * &
+            B1%TMP_B = ONE_D%TMP(LAST_CELL) + DX_S(LAST_CELL)/(DX_S(LAST_CELL)+DX_S(LAST_CELL+1)) * &
                        (ONE_D%TMP(LAST_CELL+1)-ONE_D%TMP(LAST_CELL))
             ONE_D%TMP(N+1) = 2*B1%TMP_B - ONE_D%TMP(LAST_CELL)
          ENDIF
@@ -2588,7 +2601,7 @@ SUB_TIMESTEP_LOOP: DO
          ONE_D%TMP(1:N) = TMP_NEW(1:N)
          ONE_D%TMP(N+2:NWP) = 0._EB
          Q_S(N+1:NWP) = 0._EB
-         DO I=NN,ONE_D%N_MATL
+         DO NN=1,ONE_D%N_MATL
             ONE_D%MATL_COMP(NN)%RHO(N+1:NWP) = 0._EB
          ENDDO
          NWP = N
