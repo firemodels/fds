@@ -3157,6 +3157,33 @@ In the second case, gases of different molecular weights are introduced at the e
 \end{figure}
 
 
+\section{Control Force with Several Meshes per MPI Process}
+\label{poiseuille_pid_force}
+\label{poiseuille_pid_force_restart}
+
+A PID control function with \ct{CONTROL_FORCE} adjusts a force that drives the flow, for example to hold the bulk velocity in a periodic channel. At the predictor and corrector stages of every time step, the output of the control function is subtracted from the force. The force must be the same in every mesh, regardless of how the meshes are assigned to MPI processes, and it must carry over when a simulation is restarted.
+
+The test cases are the laminar flow of air between two walls 1~m apart, periodic along and across the flow, starting from rest. A PID control function with \ct{PROPORTIONAL_GAIN=0.1} holds the bulk velocity, the mean of the $u$ component of velocity over the domain, at 1~m/s. The viscosity is 0.025~kg/(m$\cdot$s), so that the exact steady velocity is $u=6\,z\,(1-z)$~m/s, where $z$ is the distance from the lower wall in meters, and the force that drives it is 0.3~N/m$^3$. Four meshes are stacked in the vertical direction, with 16 cells across the channel. In \ct{Controls/poiseuille_pid_force_N16_mpi4}, each mesh has its own MPI process. In \ct{poiseuille_pid_force_N16_mpi2}, the lower three meshes share one MPI process and the upper mesh has another, so the two cases differ only in how the meshes are assigned to MPI processes. Both cases run for 60~s in DNS mode, by which time the flow is steady. The velocity at the cell centers at 60~s must be within 0.01~m/s of the exact solution (Fig.~\ref{fig:poiseuille_pid_force}, left); the largest error is 0.006~m/s. The bulk velocity of the two cases must be the same (right); the test compares its peak, which must agree within 0.1~\%.
+
+The case \ct{Restart/poiseuille_pid_force_restart} is \ct{poiseuille_pid_force_N16_mpi4} stopped at 30~s and restarted to 60~s. The force and the last output of the control function are saved in the restart files. The lowest bulk velocity after the restart must be within 0.1~\% of that of the uninterrupted case (Fig.~\ref{fig:poiseuille_pid_force_restart}); the relative difference is $3 \times 10^{-6}$.
+
+\begin{figure}[!ht]
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_pid_force_N16_mpi2_u} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_pid_force_N16_Ub}
+\end{tabular*}
+\caption[The \ct{poiseuille_pid_force} test cases]{Velocity across the channel at 60~s with three meshes on one MPI process and one on another (left), and the bulk velocity with this assignment and with one mesh per process (right).}
+\label{fig:poiseuille_pid_force}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_pid_force_restart}
+\caption[The \ct{poiseuille_pid_force_restart} test case]{Bulk velocity of the channel flow restarted at 30~s and of the uninterrupted case.}
+\label{fig:poiseuille_pid_force_restart}
+\end{figure}
+
+
 \newpage
 
 \section{The Restart Feature}
