@@ -2,6 +2,28 @@
 
 This page provides a starting point for getting involved with the FDS and Smokeview project.  Both novice and experienced developers are also encouraged to review our [Developer Commit Guidelines](https://github.com/firemodels/fds/wiki/Developer-Commit-Guidelines) for details about source code conventions, etc.
 
+## PR Policy
+
+1. As a professional courtesy, please identify yourself, your institution, and your experience with FDS.
+
+2. As much as possible, keep pull requests (PRs) atomic, focused on a single Issue.
+
+3. The PR queue will be triaged daily; submissions that do not meet this policy may be closed without detailed review.  Regular triage helps avoid conflicts with other branches being merged and prevents PRs from lingering.  This policy applies equally to developers and outside contributors.  One or two PRs per day per contributor is a reasonable frequency.
+
+4. Changes that significantly affect functionality or involve a substantial volume of code must be proposed in an Issue before implementation begins.  Describe the motivation, scope, proposed approach, and plan for verification and validation.  Ideally, arrange a meeting with the core developers to assess the plan before proceeding.
+
+## AI-Assisted Contributions
+
+AI-assisted contributions are welcome, but a human contributor must take responsibility for the entire submission.  Contributors must:
+
+ * Disclose substantial use of AI in preparing code, documentation, or the PR description.
+ * Explain the problem, link the relevant Issue, and describe why the proposed change is appropriate for FDS.
+ * Review and understand every submitted change and be able to answer technical questions about it.
+ * Provide validation appropriate to the change.  Changes to numerical or physical models require relevant verification and validation evidence; passing compilation alone is insufficient.
+ * Remain available to address review comments and problems arising from the contribution.
+
+Please discuss proposed changes in an Issue before submitting AI-generated bug fixes, refactoring, or changes to numerical or physical models.  Maintainers may close submissions that lack a clear purpose, adequate validation, or an accountable contributor.  Automated bulk submissions are not accepted.
+
 ## How Can I Best Contribute to FDS?
 
 Historically, FDS development has been the result of the efforts of a small number of people.  With the move towards web based tools for version control and user support, it has become much easier for outside parties to have an opportunity to contribute to FDS.  We, the developers, recognize that this path is a bit of a tightrope.  We never had as much time and resources as we would like for development and user support, so the aid of the user community could be a great benefit.  On the other side is the historical recognition that very few people and organizations are willing or able to work within the existing framework to make a long term concerted effort towards development.  The result is incomplete algorithms which are not validated, too limited in their application, unworkable within the overall FDS framework, or unmaintainable by the core development team. As a result, these efforts never make their way into FDS.  This is of course a frustration both to the developers and to the organization/individual that expended the effort.  The goal of this document is to discuss ways in which interested users can make contributions to the development of FDS that are of lasting value.
