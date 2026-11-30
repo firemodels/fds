@@ -890,7 +890,16 @@ INSERT_TYPE_LOOP: DO INSERT_TYPE = 1,2
 
          CALL INITIALIZE_SINGLE_PARTICLE
 
-         IF (INSERT_TYPE==2 .AND. LPC%SOLID_PARTICLE) MESHES(NM)%BOUNDARY_ONE_D(LP%OD_INDEX)%TMP = TMP_PART
+         ! For MATL particles, assign the temperature based on the enthalpy and mass of the particle
+         IF (INSERT_TYPE==2) THEN
+            IF (LPC%SOLID_PARTICLE) THEN
+               MESHES(NM)%BOUNDARY_ONE_D(LP%OD_INDEX)%TMP = TMP_PART
+               MESHES(NM)%BOUNDARY_PROP1(LP%B1_INDEX)%TMP_F = TMP_PART
+               MESHES(NM)%BOUNDARY_PROP1(LP%B1_INDEX)%TMP_B = TMP_PART
+            ELSEIF (LPC%LIQUID_DROPLET) THEN
+               MESHES(NM)%BOUNDARY_PROP1(LP%B1_INDEX)%TMP_F = TMP_PART
+            ENDIF
+         ENDIF
 
          IF (.NOT.LPC%MASSLESS_TRACER .AND. .NOT.LPC%MASSLESS_TARGET) MASS_SUM = MASS_SUM + LP%PWT*LP%MASS
 
@@ -3993,7 +4002,6 @@ SPECIES_LOOP: DO Z_INDEX = 1,N_TRACKED_SPECIES
                      DO NMAT=1,SF%N_MATL
                         IF (ONE_D%MATL_COMP(NMAT)%RHO(1)<=TWENTY_EPSILON_EB) CYCLE
                         RHOCBAR = RHOCBAR + ONE_D%MATL_COMP(NMAT)%RHO(1)*MATERIAL(SF%MATL_INDEX(NMAT))%C_S(ITMP)
-                        RHOCBAR = RHOCBAR + LPC%DENSITY*MATERIAL(SF%MATL_INDEX(NMAT))%C_S(ITMP)
                      ENDDO
                      MCBAR = RHOCBAR*B1%AREA*(ONE_D%X(1)-ONE_D%X(0))
                      ARRAY_CASE = 3
@@ -4170,7 +4178,8 @@ SPECIES_LOOP: DO Z_INDEX = 1,N_TRACKED_SPECIES
                      ! If the PARTICLE temperature reaches boiling, use only enough energy from gas to vaporize liquid
                      ITMP = NINT(TMP_DROP)
                      C_DROP2 = SUM(SS%C_P_L(MIN(ITMP,I_BOIL):MAX(ITMP,ITMP2)))/REAL(ABS(I_BOIL-ITMP)+1,EB)
-                     M_VAP  = MIN(M_DROP,(Q_TOT-M_DROP*C_DROP2*(T_BOIL_EFF-TMP_DROP))/(H_V-C_DROP2*(T_BOIL_EFF-TMP_DROP)))
+                     M_VAP  = MAX(0._EB,MIN(M_DROP,(Q_TOT-M_DROP*C_DROP2*(T_BOIL_EFF-TMP_DROP))/ &
+                                                   (H_V-C_DROP2*(T_BOIL_EFF-TMP_DROP))))
                      IF (M_VAP == M_DROP) THEN
                         Q_FRAC = M_VAP*H_V/Q_TOT
                         Q_RAD = Q_RAD*Q_FRAC
