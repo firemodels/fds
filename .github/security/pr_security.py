@@ -112,7 +112,8 @@ def prepare():
         # Trust the PR author's stable account ID, never the sender or fork owner.
         trusted = trusted_developer(pull["user"], load_developers())
         if trusted:
-            publish_admission(repository, number, head_sha, pull["base"]["sha"], "",
+            base_sha, merge_sha = resolve_merge(repository, number, head_sha, pull)
+            publish_admission(repository, number, head_sha, base_sha, merge_sha,
                               "success", "Listed PR author; scan continues independently")
         else:
             status(repository, head_sha, ADMISSION, "pending", "Unlisted PR author; waiting for the virus scan")
@@ -133,6 +134,13 @@ def prepare_scan():
     validate_revision(head_repo, head_sha)
     if pull["head"]["repo"] and pull["head"]["repo"]["private"]:
         raise ValueError("This scanner requires publicly downloadable source snapshots")
+    base_sha, merge_sha = resolve_merge(repository, number, head_sha, pull)
+    outputs({"head_sha": head_sha, "head_repo": head_repo, "base_sha": base_sha, "merge_sha": merge_sha})
+    print(f"PR #{number}: scanning head={head_sha}, merge={merge_sha or 'unavailable'}")
+
+
+def resolve_merge(repository, number, head_sha, pull):
+    """Resolve the exact merge revision for admission and scanning independently."""
     base_sha = pull["base"]["sha"]
     merge_sha = ""
     for attempt in range(10):
@@ -152,8 +160,7 @@ def prepare_scan():
         if (pull["head"]["sha"] != head_sha or
                 (not pull.get("merged") and (pull["state"] != "open" or pull["base"]["sha"] != base_sha))):
             raise ValueError("The PR changed while preparing the scan")
-    outputs({"head_sha": head_sha, "head_repo": head_repo, "base_sha": base_sha, "merge_sha": merge_sha})
-    print(f"PR #{number}: scanning head={head_sha}, merge={merge_sha or 'unavailable'}")
+    return base_sha, merge_sha
 
 
 def download(repository, sha, destination):
