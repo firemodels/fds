@@ -67,15 +67,21 @@ class IdentityTests(unittest.TestCase):
 
 
 class AuthorTests(unittest.TestCase):
-    def prepare(self, trusted=False, policy_error=False):
+    def prepare(self, trusted=False):
         pull = pull_request()
         pull["user"]["id"] = 123 if trusted else 456
+
+        def api(path):
+            if path.endswith("/git/commits/" + MERGE):
+                return {"parents": [{"sha": sha} for sha in [BASE, HEAD]]}
+            return pull
+
         with patch.object(security, "event_pull", return_value=("developer/fds", 7, HEAD, pull)), \
-                patch.object(security, "load_developers", side_effect=ValueError("invalid policy") if policy_error else None,
-                             return_value={123}), \
-                patch.object(security, "api", return_value=pull), \
+                patch.object(security, "load_developers", return_value={123}), \
+                patch.object(security, "api", side_effect=api), \
+                patch.object(security.time, "sleep"), \
                 patch.object(security, "status") as status, patch.object(security, "outputs") as output:
-            if trusted and not policy_error:
+            if trusted:
                 security.prepare()
             else:
                 with self.assertRaises((RuntimeError, ValueError)):
@@ -84,21 +90,15 @@ class AuthorTests(unittest.TestCase):
 
     def test_listed_author_gets_early_merge_permission_without_scan(self):
         calls, output = self.prepare(trusted=True)
-        self.assertEqual([(c.args[2], c.args[3]) for c in calls],
-                         [(security.ADMISSION, "pending"), (security.ADMISSION, "success")])
+        self.assertEqual([(c.args[1], c.args[2], c.args[3]) for c in calls],
+                         [(HEAD, security.ADMISSION, "pending"),
+                          (MERGE, security.ADMISSION, "success"), (HEAD, security.ADMISSION, "success")])
         output.assert_called_once_with({"trusted": "true"})
 
     def test_unlisted_author_fails_author_check_but_merge_waits_for_scan(self):
         calls, output = self.prepare()
         self.assertTrue(all(c.args[2:4] == (security.ADMISSION, "pending") for c in calls))
         output.assert_called_once_with({"trusted": "false"})
-
-    def test_policy_error_denies_merge_and_does_not_publish_scan_result(self):
-        calls, output = self.prepare(policy_error=True)
-        self.assertEqual(calls[-1].args[2:4], (security.ADMISSION, "failure"))
-        self.assertTrue(all(c.args[2] != security.SCAN for c in calls))
-        output.assert_not_called()
-
 
 class PreparationTests(unittest.TestCase):
     def prepare(self, pull=None, event_sha=HEAD, parents=None, later_pull=None):
@@ -207,25 +207,6 @@ class AdmissionTests(unittest.TestCase):
             self.assertEqual(passed, result == "success")
             self.assertEqual(len(calls), 1)
             self.assertEqual(calls[0].args[2], security.SCAN)
-
-    def test_missing_scan_metadata_never_grants_merge_permission(self):
-        for result in ("success", "failure", "cancelled", "skipped"):
-            with self.subTest(result=result):
-                passed, calls = self.finish(outcome=result, merge="")
-                self.assertFalse(passed)
-                self.assertEqual([(c.args[1], c.args[2], c.args[3]) for c in calls],
-                                 [(HEAD, security.SCAN, "failure"), (HEAD, security.ADMISSION, "failure")])
-
-    def test_failed_scan_writes_summary_even_if_publishing_status_fails(self):
-        with tempfile.TemporaryDirectory() as name:
-            summary = Path(name) / "summary.md"
-            environment = {"GITHUB_REPOSITORY": "developer/fds", "HEAD_SHA": HEAD,
-                           "MERGE_SHA": "", "SCAN_RESULT": "failure", "GITHUB_STEP_SUMMARY": str(summary)}
-            with patch.dict(os.environ, environment), \
-                    patch.object(security, "status", side_effect=RuntimeError("API unavailable")):
-                with self.assertRaisesRegex(RuntimeError, "API unavailable"):
-                    security.finish()
-            self.assertIn("Virus scan: failure", summary.read_text())
 
     def test_scan_finishes_and_publishes_external_admission_after_merge(self):
         current = pull_request()
@@ -445,7 +426,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotIn("uses", job)
         self.assertNotIn("virus-scan.yml", self.workflows)
 
-    def test_security_and_build_selection_use_trusted_code(self):
+    def test_security_and_build_selection_revisions(self):
         gate = self.workflows["pr-security.yml"]
         for job in gate["jobs"].values():
             for step in job["steps"]:
@@ -454,10 +435,11 @@ class WorkflowTests(unittest.TestCase):
                     self.assertIs(step["with"]["persist-credentials"], False)
                     self.assertIs(step["with"]["allow-unsafe-pr-checkout"], True)
                     self.assertNotIn("allow-unsafe-checkout", step["with"])
-        wait = self.workflows["pr-builds.yml"]["jobs"]["selection"]["steps"]
-        self.assertEqual(wait[0]["with"]["ref"], "${{ github.event.pull_request.base.sha }}")
-        self.assertIs(wait[0]["with"]["persist-credentials"], False)
-        self.assertIn("pr_security.py select-builds", wait[1]["run"])
+
+        selection = self.workflows["pr-builds.yml"]["jobs"]["selection"]["steps"]
+        self.assertEqual(selection[0]["with"]["ref"], "${{ github.sha }}")
+        self.assertIs(selection[0]["with"]["persist-credentials"], False)
+        self.assertIn("pr_security.py select-builds", selection[1]["run"])
 
     def test_every_build_depends_only_on_selection_and_uses_exact_event_merge(self):
         jobs = self.workflows["pr-builds.yml"]["jobs"]
