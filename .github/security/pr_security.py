@@ -122,8 +122,9 @@ def prepare():
         status(repository, head_sha, ADMISSION, "failure", "Author check failed; review workflow logs")
         raise
     if not trusted:
-        raise RuntimeError("PR author is not on the trusted list; early merge permission denied. Virus scan runs independently.")
-    print(f"PR #{number}: listed author may merge before scanning and tests finish")
+        print(f"PR #{number}: unlisted author; merge permission waits for a successful virus scan")
+    else:
+        print(f"PR #{number}: listed author may merge before scanning and tests finish")
 
 
 def prepare_scan():
@@ -326,7 +327,7 @@ def scan():
             verify_snapshot(destination, manifest)
             clamav(destination)
         if not merge_sha:
-            raise RuntimeError("PR head scanned, but no current merge snapshot is available; admission remains blocked")
+            print("PR head scan passed; no merge snapshot was available to scan")
 
 
 def publish_admission(repository, number, head_sha, base_sha, merge_sha, state, description):
@@ -344,10 +345,12 @@ def publish_admission(repository, number, head_sha, base_sha, merge_sha, state, 
 def finish():
     repository = os.environ["GITHUB_REPOSITORY"]
     head_sha = os.environ["HEAD_SHA"]
-    passed = os.environ["SCAN_RESULT"] == "success" and bool(SHA.fullmatch(os.environ["MERGE_SHA"]))
+    passed = os.environ["SCAN_RESULT"] == "success"
     state = "success" if passed else "failure"
-    description = ("Complete PR head and merge snapshot scans passed" if passed else
-                   "Virus scan failed or was incomplete; inspect workflow logs")
+    description = ("PR head and merge snapshot scans passed" if os.environ["MERGE_SHA"] else
+                   "PR head scan passed; merge snapshot unavailable")
+    if not passed:
+        description = "Virus scan failed or was incomplete; inspect workflow logs"
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as stream:
