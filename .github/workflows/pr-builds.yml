@@ -20,10 +20,11 @@ jobs:
     outputs:
       conventional: ${{ steps.selection.outputs.conventional }}
     steps:
-      - name: Checkout trusted build selector
+      - name: Checkout build selector from the PR revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          # Keep the helper and this pull_request workflow at the same revision.
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Select tests independently of author approval and scanning
         id: selection

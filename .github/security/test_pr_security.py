@@ -445,7 +445,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotIn("uses", job)
         self.assertNotIn("virus-scan.yml", self.workflows)
 
-    def test_security_and_build_selection_use_trusted_code(self):
+    def test_security_uses_trusted_code(self):
         gate = self.workflows["pr-security.yml"]
         for job in gate["jobs"].values():
             for step in job["steps"]:
@@ -454,10 +454,21 @@ class WorkflowTests(unittest.TestCase):
                     self.assertIs(step["with"]["persist-credentials"], False)
                     self.assertIs(step["with"]["allow-unsafe-pr-checkout"], True)
                     self.assertNotIn("allow-unsafe-checkout", step["with"])
-        wait = self.workflows["pr-builds.yml"]["jobs"]["selection"]["steps"]
-        self.assertEqual(wait[0]["with"]["ref"], "${{ github.event.pull_request.base.sha }}")
-        self.assertIs(wait[0]["with"]["persist-credentials"], False)
-        self.assertIn("pr_security.py select-builds", wait[1]["run"])
+
+    def test_build_selector_matches_pr_workflow_revision_and_command(self):
+        workflow = self.workflows["pr-builds.yml"]
+        job = workflow["jobs"]["selection"]
+        steps = job["steps"]
+        # A PR can introduce a command absent from its base branch's helper.
+        self.assertEqual(steps[0]["with"]["ref"], "${{ github.sha }}")
+        self.assertIs(steps[0]["with"]["persist-credentials"], False)
+        self.assertEqual(job.get("permissions", workflow["permissions"]),
+                         {"contents": "read", "pull-requests": "read"})
+        command = steps[1]["run"].split()
+        self.assertEqual(command[:2], ["python3", ".github/security/pr_security.py"])
+        with patch.object(sys, "argv", command[1:]), patch.object(security, "select_builds") as select:
+            security.main()
+        select.assert_called_once_with()
 
     def test_every_build_depends_only_on_selection_and_uses_exact_event_merge(self):
         jobs = self.workflows["pr-builds.yml"]["jobs"]
