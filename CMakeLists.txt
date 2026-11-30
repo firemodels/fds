@@ -30,6 +30,7 @@ set_property(CACHE MKL_LINK PROPERTY STRINGS static dynamic)
 
 add_executable(fds
     Source/main.f90
+    Source/vers.f90
     Source/prec.f90
     Source/cons.f90
     Source/chem.f90
