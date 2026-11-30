@@ -81,11 +81,7 @@ class AuthorTests(unittest.TestCase):
                 patch.object(security, "api", side_effect=api), \
                 patch.object(security.time, "sleep"), \
                 patch.object(security, "status") as status, patch.object(security, "outputs") as output:
-            if trusted:
-                security.prepare()
-            else:
-                with self.assertRaises((RuntimeError, ValueError)):
-                    security.prepare()
+            security.prepare()
             return status.call_args_list, output
 
     def test_listed_author_gets_early_merge_permission_without_scan(self):
@@ -95,7 +91,7 @@ class AuthorTests(unittest.TestCase):
                           (MERGE, security.ADMISSION, "success"), (HEAD, security.ADMISSION, "success")])
         output.assert_called_once_with({"trusted": "true"})
 
-    def test_unlisted_author_fails_author_check_but_merge_waits_for_scan(self):
+    def test_unlisted_author_completes_author_check_but_merge_waits_for_scan(self):
         calls, output = self.prepare()
         self.assertTrue(all(c.args[2:4] == (security.ADMISSION, "pending") for c in calls))
         output.assert_called_once_with({"trusted": "false"})

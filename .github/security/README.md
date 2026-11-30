@@ -7,8 +7,10 @@
 
 `pr-security.yml` checks the author and runs the virus scan.
 `pr-builds.yml` runs the existing build/test jobs.
-The author list is `trusted-developers.json`. An unlisted author fails `Check PR author`,
-but scanning and builds still run. Require only `FDS / PR admission` as the merge
+The author list is `trusted-developers.json`. An unlisted author completes `Check PR author`
+with merge permission pending until the submitted revision passes scanning. A merge
+snapshot is also scanned when available; its absence does not fail the PR head scan.
+Require only `FDS / PR admission` as the merge
 status; the author, scan, and build checks must not be required separately.
 
 Run the regression tests from the repository root:
