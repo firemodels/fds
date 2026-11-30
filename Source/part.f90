@@ -2609,15 +2609,15 @@ REAL(EB) :: UBAR,VBAR,WBAR,UREL,VREL,WREL,QREL,RHO_G,TMP_G,MU_FILM, &
             U_OLD,V_OLD,W_OLD,ZZ_GET(1:N_TRACKED_SPECIES),WAKE_VEL,DROP_VOL_FRAC,RE_WAKE,&
             WE_G,T_BU_BAG,T_BU_STRIP,MPOM,SFAC,BREAKUP_RADIUS(0:NDC),&
             DD,DD_X,DD_Y,DD_Z,DW_X,DW_Y,DW_Z,K_TERM(3),Y_TERM(3),C_DRAG,A_DRAG,&
-            GX_LOC,GY_LOC,GZ_LOC,DRAG_MAX(3)=0._EB,K_SGS,U_P,KN,M_DOT,&
-            EMBER_DENSITY,EMBER_VOLUME=0._EB,ACCEL_X,ACCEL_Y,ACCEL_Z,&
+            GX_LOC,GY_LOC,GZ_LOC,DRAG_MAX(3),K_SGS,U_P,KN,M_DOT,&
+            EMBER_DENSITY,EMBER_VOLUME,ACCEL_X,ACCEL_Y,ACCEL_Z,&
             LP_FORCE,FACE_VOLS(2,2,2),VEL_G_INT(3),VOL_WGT(2,2,2),&
             EMBER_PACKING_RATIO,LOCAL_PACKING_RATIO,LPC_GEOM_FACTOR
 REAL(EB) :: WGT(2,2,2,3),VEL_G(2,2,2)
 REAL(EB), POINTER, DIMENSION(:,:,:) :: FV_D
-REAL(EB), SAVE :: BETA
+REAL(EB) :: BETA
 INTEGER :: IIX,JJY,KKZ,IL,JL,KL,AXIS,N_LPC2
-LOGICAL :: STUCK=.FALSE.
+LOGICAL :: STUCK
 TYPE(LAGRANGIAN_PARTICLE_CLASS_TYPE), POINTER :: LPC2
 
 ! Save current values of particle velocity components
@@ -2625,6 +2625,9 @@ TYPE(LAGRANGIAN_PARTICLE_CLASS_TYPE), POINTER :: LPC2
 U_OLD = LP%U
 V_OLD = LP%V
 W_OLD = LP%W
+DRAG_MAX = 0._EB
+EMBER_VOLUME = 0._EB
+STUCK = .FALSE.
 
 ! Interpolate the nearest velocity components of the gas
 
@@ -4178,7 +4181,8 @@ SPECIES_LOOP: DO Z_INDEX = 1,N_TRACKED_SPECIES
                      ! If the PARTICLE temperature reaches boiling, use only enough energy from gas to vaporize liquid
                      ITMP = NINT(TMP_DROP)
                      C_DROP2 = SUM(SS%C_P_L(MIN(ITMP,I_BOIL):MAX(ITMP,ITMP2)))/REAL(ABS(I_BOIL-ITMP)+1,EB)
-                     M_VAP  = MAX(0._EB,MIN(M_DROP,(Q_TOT-M_DROP*C_DROP2*(T_BOIL_EFF-TMP_DROP))/(H_V-C_DROP2*(T_BOIL_EFF-TMP_DROP))))
+                     M_VAP  = MAX(0._EB,MIN(M_DROP,(Q_TOT-M_DROP*C_DROP2*(T_BOIL_EFF-TMP_DROP))/ &
+                              (H_V-C_DROP2*(T_BOIL_EFF-TMP_DROP))))
                      IF (M_VAP == M_DROP) THEN
                         Q_FRAC = M_VAP*H_V/Q_TOT
                         Q_RAD = Q_RAD*Q_FRAC
