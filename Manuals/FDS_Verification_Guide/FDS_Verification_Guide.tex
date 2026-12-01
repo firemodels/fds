@@ -2724,6 +2724,20 @@ This case tests the ability of FDS to properly conserve the total of the solid p
 
 
 
+\subsection{Specified Heat Flux on a Snapped Obstruction}
+\label{energy_budget_snapped_block}
+
+A cube with sides of 0.52~m sits at the center of a sealed, adiabatic box with sides of 1.6~m. The grid cells are 0.1~m wide, so the cube snaps to a cube with sides of 0.6~m. Its specified surface area is $6 \times 0.52^2 = 1.6224$~m$^2$, whereas the cell faces that bound it have an area of 2.16~m$^2$. The cube gives off a \ct{CONVECTIVE_HEAT_FLUX} of 10~\unit{kW/m^2}, and radiation is turned off. As with a specified mass flux, the air receives the specified flux times the specified area, 16.224~kW: FDS multiplies the flux at each cell face by the ratio of the specified to the snapped area, 0.7511. The internal energy of the air should therefore rise at a rate of 16.224~kW. Figure~\ref{energy_budget_snapped_block_fig} compares the computed rise of the internal energy with this rate (left), and the rate of change of the sensible enthalpy of the air, \ct{Q_ENTH}, with the sum of the terms in the \ct{CHID_hrr.csv} file that change it, \ct{Q_TOTAL}, which includes the heat from the cube, \ct{Q_COND}, and the work of the rising pressure, \ct{Q_PRES} (right).
+
+\begin{figure}[ht]
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/energy_budget_snapped_block_U}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/energy_budget_snapped_block_Q}
+\caption[The \ct{energy_budget_snapped_block} test case]{Internal energy of the air (left) and the terms of its enthalpy balance (right) for the \ct{energy_budget_snapped_block} case.}
+\label{energy_budget_snapped_block_fig}
+\end{figure}
+
+
+
 \subsection{Energy Conservation at Walls}
 \label{mass_heat_wall_device_test}
 \label{mass_heat_wall_device_test_2}
