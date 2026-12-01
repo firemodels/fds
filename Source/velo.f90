@@ -650,14 +650,21 @@ DO K=0,KBAR
 ENDDO
 !$OMP END PARALLEL DO
 
-! Compute gravity components
+! Compute gravity components; they vary along x only with SPATIAL_GRAVITY_VARIATION
 
-DO I=0,IBAR
-   G_VEC = GRAVITY_VECTOR(T,X(I))
-   GX(I) = G_VEC(IAXIS)
-   GY(I) = G_VEC(JAXIS)
-   GZ(I) = G_VEC(KAXIS)
-ENDDO
+IF (SPATIAL_GRAVITY_VARIATION) THEN
+   DO I=0,IBAR
+      G_VEC = GRAVITY_VECTOR(T,X(I))
+      GX(I) = G_VEC(IAXIS)
+      GY(I) = G_VEC(JAXIS)
+      GZ(I) = G_VEC(KAXIS)
+   ENDDO
+ELSE
+   G_VEC = GRAVITY_VECTOR(T,X(0))
+   GX(0:IBAR) = G_VEC(IAXIS)
+   GY(0:IBAR) = G_VEC(JAXIS)
+   GZ(0:IBAR) = G_VEC(KAXIS)
+ENDIF
 
 ! Compute x-direction flux term FVX
 
