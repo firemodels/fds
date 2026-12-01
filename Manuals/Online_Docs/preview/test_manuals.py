@@ -81,8 +81,6 @@ class ManualTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'another manual'):
                     full.build_full(args)
                 inv.assert_not_called()
-            with self.assertRaisesRegex(RuntimeError, 'another manual'):
-                full.english_edition(output, MANUALS['user'])
 
     def test_distinct_outputs_and_entry_pages(self):
         self.assertEqual(len({m.output for m in MANUALS.values()}), 5)

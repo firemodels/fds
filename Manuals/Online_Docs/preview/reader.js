@@ -19,31 +19,6 @@ async function addManualsNavigation() {
   } catch { /* Standalone manual servers do not have a shared catalog. */ }
 }
 addManualsNavigation();
-document.querySelector(".language-picker select")?.addEventListener("change", event => {
-  const target = new URL(event.target.value, location.href);
-  if (event.target.selectedOptions[0].dataset.keepSection !== "false") target.hash = location.hash;
-  location.assign(target.href);
-});
-async function refreshLanguages() {
-  const manifest = document.body.dataset.languageManifest;
-  const select = document.querySelector(".language-picker select");
-  if (!manifest || !select) return;
-  try {
-    const response = await fetch(manifest, {cache: "no-store"});
-    if (!response.ok) return;
-    const {languages} = await response.json();
-    const page = location.pathname.split("/").pop() || "index.html";
-    const options = languages.filter(edition => edition.pages.includes(page)).map(edition => {
-      const option = document.createElement("option");
-      option.textContent = edition.label;
-      option.value = new URL(`${edition.code}/${page}`, new URL(manifest, location.href)).href;
-      option.selected = edition.code === document.documentElement.lang;
-      return option;
-    });
-    if (options.some(option => option.selected)) select.replaceChildren(...options);
-  } catch { /* Keep the working, current-edition option if the registry is unavailable. */ }
-}
-refreshLanguages();
 const dialog = document.querySelector("#search-dialog");
 const input = document.querySelector("#search-input");
 const results = document.querySelector("#search-results");

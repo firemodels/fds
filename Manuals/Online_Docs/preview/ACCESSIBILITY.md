@@ -15,11 +15,9 @@ From `Manuals/Online_Docs`, with the FDS Python environment active:
 python -m playwright install chromium
 
 ./preview/build_tech_guide.sh --language en
-./preview/build_tech_guide.sh --language es
 
 # Static checks need only lxml; --browser also runs axe and keyboard/reflow checks.
 python preview/audit_accessibility.py --site build/tech-guide/html/en --browser --report build/accessibility/en.json
-python preview/audit_accessibility.py --site build/tech-guide/html/es --browser --report build/accessibility/es.json
 ```
 
 The browser audit starts and stops its own loopback HTTP server. It does not
@@ -39,7 +37,7 @@ not assumed to cover every criterion of WCAG 2.2 or Section 508.
 ## Implemented and remaining work
 
 - Headings retain source hierarchy without missing levels. Anchors, numbering,
-  and translation inputs are preserved.
+  and text are preserved.
 - The reader provides named navigation, a keyboard skip link, modal search,
   visible focus, and hidden mobile navigation that cannot receive focus.
 - Secondary text is darker; prose links are underlined. Wide equations and
@@ -61,13 +59,12 @@ not assumed to cover every criterion of WCAG 2.2 or Section 508.
 Before claiming conformance, review all flagged figures/tables and exercise
 VoiceOver with Safari and NVDA with Firefox, documenting actual versions.
 Check equations 2.6, 2.9, 3.4–3.6, nested fractions, scripts and grouped overlines.
-Test Tab/Shift+Tab, Enter, Escape, search, the language selector, mobile navigation,
+Test Tab/Shift+Tab, Enter, Escape, search, mobile navigation,
 and horizontally scrolling equations. Test 200% text enlargement and 400% browser
 zoom, visible/unobscured focus, text spacing, and contrast in every interaction
 state. The automated 320-CSS-pixel check is only a reflow approximation.
 
-Check Spanish pronunciation and translated caption quality separately. Figure
-artwork and the PDF remain English. PDF accessibility is outside this work; no LaTeX/PDF accessibility
+When using browser translation, review pronunciation and translated caption quality separately. Figure artwork and the PDF remain English. PDF accessibility is outside this work; no LaTeX/PDF accessibility
 retrofit is being made. Keep a dated assessment tied to
 the exact source revision and edition; zero automated errors are not certification.
 
@@ -75,7 +72,7 @@ the exact source revision and edition; zero automated errors are not certificati
 
 ```sh
 python -m unittest discover -s preview -p 'test_*.py'
-node preview/test_language_menu.cjs
+node preview/test_navigation.cjs
 node preview/test_accessibility.cjs
 ```
 

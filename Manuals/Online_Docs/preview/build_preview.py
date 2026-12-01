@@ -628,7 +628,7 @@ def main():
     parser.add_argument('--output', type=Path, help='Build root; defaults depend on --full')
     parser.add_argument('--full', action='store_true', help='Build a complete manual')
     parser.add_argument('--manual', choices=list(MANUAL_SPECS), default='tech', help='Manual to build in full mode (default: tech)')
-    parser.add_argument('--language', default='en', choices=['en', 'es'], help='Edition to build (default: en)')
+    parser.add_argument('--language', default='en', choices=['en'], help='Build English; use browser translation when reading')
     parser.add_argument('--check', action='store_true', help='Check full-guide inputs without converting or building')
     parser.add_argument('--refresh-languages', action='store_true', help='Refresh the full-site language registry after combining edition artifacts')
     parser.add_argument('--reuse-conversion', action='store_true', help='Restyle previously converted HTML')
@@ -668,9 +668,6 @@ def main():
                                 'Bibliography numbering follows citation order within this preview.',
                                 'Sphinx/Pandoc comparison pending dependency installation.']}
     (output / 'html/build-manifest.json').write_text(json.dumps(manifest, indent=2))
-    if args.language == 'es':
-        print(run([sys.executable, str(HERE / 'translate_preview.py'),
-                   '--site', str(output / 'html')], HERE))
     print(json.dumps(counts, indent=2))
     print(f'Preview ready: {output / "html"}')
 
