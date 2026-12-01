@@ -11214,7 +11214,7 @@ If you desire to output the pressure on a point in the wall or viscous stress al
 &DEVC ID='WS', XYZ=..., IOR=..., QUANTITY='VISCOUS STRESS WALL ',
       SURF_ID='MySurf' /
 \end{lstlisting}
-Like the gas phase output \ct{PRESSURE}, \ct{WALL PRESSURE} is the pressure relative to the ambient pressure at the same height, and it includes the rise of the background pressure. It is extrapolated to the surface from the adjacent gas cells with the hydrostatic normal pressure gradient. The corresponding distributed forces at said point, projected in a specified direction, can be obtained adding the vector triplet \ct{FORCE_DIRECTION}. You can also integrate these distributed forces to obtain total pressure and viscous forces on a surface. As an example, if you want to compute total forces on faces with \ct{SURF_ID='MySurf'}, within a volume \ct{XB} in the $x$ direction, add:
+Like the gas phase output \ct{PRESSURE}, \ct{WALL PRESSURE} is a gauge pressure: the pressure relative to the ambient pressure at the same height, including the rise of the background pressure. It is extrapolated to the surface from the adjacent gas cells with the hydrostatic normal pressure gradient. The corresponding distributed forces at said point, projected in a specified direction, can be obtained adding the vector triplet \ct{FORCE_DIRECTION}. You can also integrate these distributed forces to obtain total pressure and viscous forces on a surface. As an example, if you want to compute total forces on faces with \ct{SURF_ID='MySurf'}, within a volume \ct{XB} in the $x$ direction, add:
 \begin{lstlisting}
 &DEVC ID='PFx', XB=..., QUANTITY='WALL PRESSURE', SURF_ID='MySurf',
       SPATIAL_STATISTIC='SURFACE INTEGRAL', FORCE_DIRECTION=1.,0.,0. /
@@ -11479,7 +11479,7 @@ The \ct{ID} is just a label in the output file. When an output quantity is relat
 \ct{MOLECULAR VISCOSITY}                       & Molecular viscosity, $\mu(\mathbf{Z},T)$          & \unit{kg/(m.s)}   & D,I,P,S      \\ \hline
 \ct{OPTICAL DENSITY}                           & Section~\ref{info:visibility}                     & 1/m               & D,I,P,S      \\ \hline
 \ct{ORIENTED VELOCITY}$^5$                     & $(u,v,w)\cdot(n_x,n_y,n_z)$                       & m/s               & D            \\ \hline
-\ct{PRESSURE}                                  & Perturbation pressure, $\tilde{p}$                & Pa                & D,I,P,S      \\ \hline
+\ct{PRESSURE}                                  & Gauge pressure, $\overline{p}+\tilde{p}-p_0(z)$   & Pa                & D,I,P,S      \\ \hline
 \ct{PRESSURE ITERATIONS}                       & Section~\ref{pressure_solver}                     &                   & D            \\ \hline
 \ct{PRESSURE ZONE}                             & Section~\ref{info:ZONE}                           &                   & D,S          \\ \hline
 \ct{Q CRITERION}                               & $\frac{1}{2} [\mathrm{trace}(\nabla \mathbf{u})^2 - \mathrm{trace}( (\nabla \mathbf{u})^2)]$ & \unit{\per\second^2} & D,I,P,S \\ \hline
