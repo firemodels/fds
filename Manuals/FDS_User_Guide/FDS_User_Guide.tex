@@ -6517,6 +6517,8 @@ Additionally, for \ct{'CONE'} and \ct{'CYLINDER'} shapes it is possible to speci
 
 There are special applications where you might want to specify \ct{N_PARTICLES_PER_CELL} to indicate the number of particles within each grid cell of a specified region. When using \ct{N_PARTICLES_PER_CELL}, the particles will be randomly placed within each cell.  If you set \ct{CELL_CENTERED=T}, the particles will be placed at the center of each cell.
 
+For \ct{SHAPE='BLOCK'} with \ct{CELL_CENTERED=F} and \ct{MASS_PER_VOLUME} specified, the particles are placed only in the part of each grid cell inside the \ct{INIT} region, and both the number of particles and the mass assigned to the cell are proportional to the volume of that overlap. The number of particles is \ct{N_PARTICLES_PER_CELL} times the fraction of the cell inside the region, rounded to the nearest integer with a minimum of one. For a cut cell, the overlap is estimated by multiplying the overlap of the \ct{INIT} region and the grid cell by the gas fraction of the cut cell.
+
 \subsubsection{Specifying a Weight Factor for Particles}
 
 Use \ct{PARTICLE_WEIGHT_FACTOR} to specify how many actual particles each of the computational particles represent. This can be used in conjunction with \ct{N_PARTICLES_PER_CELL} to reduce the computational cost when a large number of identical particles would be placed in the same grid cell.
