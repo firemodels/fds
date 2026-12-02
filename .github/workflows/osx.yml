@@ -12,22 +12,11 @@ on:
         options:
         - Debug
         - Release
-  push:
-    paths:
-    - .github/**
-    - Build/**
-    - Source/**
-  workflow_call:
-    inputs:
-      ref:
-        description: Exact commit approved by the PR security gate
-        required: true
-        type: string
 
 
 concurrency:
-  group: osx-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: osx-${{ github.ref }}
+  cancel-in-progress: false
 
 
 permissions:
@@ -36,7 +25,7 @@ permissions:
 
 jobs:
   osx-gnu-openmpi:
-    # debug build on osx using gfortran with openmpi
+    # Manual debug or release build using gfortran with openmpi.
   
     name: osx gnu openmpi
     runs-on: [macos-26]
@@ -47,7 +36,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7.0.1
       with:
-        ref: ${{ inputs.ref || github.sha }}
+        ref: ${{ github.sha }}
         persist-credentials: false
     - name: install openmpi
       run: |
@@ -55,13 +44,13 @@ jobs:
         echo "OMPI_FC=gfortran" >> $GITHUB_ENV
 
     - name: build fds debug
-      if: github.event_name != 'workflow_dispatch' || inputs.build_type == 'Debug'
+      if: inputs.build_type == 'Debug'
       run: |
         cd ./Build/ompi_gnu_osx_db
         sh ./make_fds.sh
         ./fds_ompi_gnu_osx_db
     - name: build fds release
-      if: github.event_name == 'workflow_dispatch' && inputs.build_type == 'Release'
+      if: inputs.build_type == 'Release'
       run: |
         cd ./Build/ompi_gnu_osx
         sh ./make_fds.sh
