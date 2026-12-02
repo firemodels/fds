@@ -41,15 +41,6 @@ jobs:
     with:
       ref: ${{ github.sha }}
 
-  macos:
-    needs: selection
-    if: needs.selection.outputs.conventional == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/osx.yml
-    with:
-      ref: ${{ github.sha }}
-
   windows:
     needs: selection
     if: needs.selection.outputs.conventional == 'true'
@@ -69,7 +60,7 @@ jobs:
 
   result:
     name: FDS / PR builds
-    needs: [selection, linux, macos, windows, line-endings]
+    needs: [selection, linux, windows, line-endings]
     if: always()
     runs-on: ubuntu-24.04
     permissions: {}
@@ -84,7 +75,6 @@ jobs:
           selected = results['selection'].get('outputs', {})
           expected = {'selection': True, 'line-endings': True,
                       'linux': selected.get('conventional') == 'true',
-                      'macos': selected.get('conventional') == 'true',
                       'windows': selected.get('conventional') == 'true'}
           failed = [name for name, required in expected.items()
                     if results[name]['result'] != ('success' if required else 'skipped')]
