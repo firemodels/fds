@@ -6472,6 +6472,30 @@ This test series examines the drag force experienced by a static particle near a
 
 \FloatBarrier
 
+\subsubsection{Particle Layers that Partially Fill Grid Cells}
+\label{part_drag_cc_false}
+\label{part_drag_cc_true}
+
+When particles are specified with an \ct{INIT} block and \ct{MASS_PER_VOLUME} the \ct{XB} volume may not align with whole grid cells. With \ct{CELL_CENTERED=T}, the inserted volume snaps to the grid and the requested mass is spread over the grid-aligned volume. With \ct{CELL_CENTERED=F}, particles only appear in portions of cells that intersect \ct{XB}, so the number of particles and their mass in each cell are scaled by the intersection volume to keep the mass per unit volume uniform.
+
+To test this, five particle layers, $h=1.0$, 1.25, 1.5, 1.75, and 2.0~m deep, sit on the floor of a domain with 1~m cubic cells, so only the 1.0 and 2.0~m layers align with the grid. The layers have a bulk density of $m'''=2$~kg/m$^3$ and consist of cylinders of radius $r=1$~mm, density $\rho_{\rm p}=400$~kg/m$^3$, and drag coefficient $C_{\rm d}=1$. The wind is frozen with the profile $u=z$, and \ct{NEAR_WALL_PARTICLE_INTERPOLATION=T}, so each particle feels the wind at its own height. With the default drag area of a cylinder, the drag on a layer of floor area $A=4$~m$^2$ is
+\be
+   F = \frac{1}{2} \, \rho \, C_{\rm d} \, \frac{m'''}{2 \rho_{\rm p} r} \, A \int_0^h u^2 \, \d z \approx 1.992 \, h^3 \;\; {\rm N}
+\ee
+where $\rho=1.195$~kg/m$^3$ is the ambient density of air. 
+
+In \ct{part_drag_cc_false}, 500 particles per cell are requested, but both the count and the weighted mass of the particles in each cell are scaled by the fraction of the cell intersecting \ct{XB}. In \ct{part_drag_cc_true}, one particle is placed at the center of every cell the layer intersects. Both cases preserve the requested total mass and enforce spatially uniform mass-per-volume. Figure~\ref{part_drag_cc_fig} compares them. The error in the cell-centered case comes from snapping the layer to the grid and from evaluating the drag at the cell center only.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/part_drag_cc}
+\caption[The \ct{part_drag_cc} test cases]{Drag force on vegetation layers of various depths in a linear wind profile, with particles placed randomly (\ct{CELL_CENTERED=F}) or at cell centers (\ct{CELL_CENTERED=T}).}
+\label{part_drag_cc_fig}
+\end{figure}
+
+
+\FloatBarrier
+
 \subsection{Mesh Screen in a Duct}
 \label{screen_drag_1}
 \label{screen_drag_2}
