@@ -188,6 +188,8 @@ $QFDS -d Controls create_remove.fds
 $QFDS -d Controls cycle_test.fds
 $QFDS -d Controls device_test.fds
 $QFDS -d Controls hrr_freeze.fds
+$QFDS -p 2 -d Controls poiseuille_pid_force_N16_mpi2.fds
+$QFDS -p 4 -d Controls poiseuille_pid_force_N16_mpi4.fds
 $QFDS -d Controls rms_cov_corr.fds
 $QFDS -d Controls rms_example.fds
 $QFDS -d Controls special_time_ramps.fds
@@ -653,6 +655,7 @@ $QFDS -d Restart clocks_restart_a.fds
 $QFDS -d Restart clocks_restart_base_case.fds
 $QFDS -p 4 -d Restart restart_ulmat_a.fds
 $QFDS -p 8 -d Restart csvf_restart_a.fds
+$QFDS -p 4 -d Restart poiseuille_pid_force_restart_a.fds
 
 $QFDS -d Species burke_schumann.fds
 $QFDS -d Species FED_FIC.fds

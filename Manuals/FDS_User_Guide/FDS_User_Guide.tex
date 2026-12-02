@@ -8603,6 +8603,7 @@ The PID controller can be used to adjust a mean momentum source term to achieve 
     &CTRL ID='MY PID', FUNCTION_TYPE='PID', TARGET_VALUE=10, INPUT_ID='Ub', PROPORTIONAL_GAIN=0.1, CONTROL_FORCE(1)=T/
     &DEVC ID='FORCE X', XYZ=..., QUANTITY='CONTROL VALUE', CTRL_ID='MY PID'/
 \end{lstlisting}
+At the predictor and corrector stages of every time step, the output of the PID function is subtracted from the force, which starts from \ct{FORCE_VECTOR(1)} (0 by default). The \ct{'CONTROL VALUE'} of the PID function is therefore the change of the force at each stage, not the force itself. The force is the same in every mesh, whatever the assignment of meshes to MPI processes, and it is saved in the restart files.
 
 
 \subsection{Control Function: \texorpdfstring{{\tt PERCENTILE}}{PERCENTILE} }
