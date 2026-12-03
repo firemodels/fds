@@ -8155,6 +8155,8 @@ With \ct{UNFREEZE_TIME} on the \ct{MISC} line, FDS updates only the solid phase 
 
 \subsection{Helium and Air Mixing Through Cut Cells}
 \label{geom_helium_air_isothermal}
+\label{geom_helium_air_isothermal_1mesh}
+\label{geom_helium_air_isothermal_4mesh}
 
 Two gases of different molecular weight that start at the same temperature must mix without a change in temperature. The cases \ct{geom_helium_air_isothermal_1mesh} and \ct{geom_helium_air_isothermal_4mesh} test this in the cut cells of a \ct{GEOM}. A closed two-dimensional box, 0.08~m on a side with 64 cells in each direction, holds helium above air at 20~\unit{\degreeCelsius}, with the interface on the grid plane at mid-height. A square block 0.02~m on a side, turned 30\unit{\degree} and moved 0.3 of a cell off the grid lines, sits across the interface, so that the two gases meet in its cut cells. The walls are adiabatic, there is no gravity, and the simulation runs in DNS mode for 1~s while the gases diffuse into each other along the block. The second case divides the box into four meshes that meet at the block. The species diffusion across the cut faces and the treatment of negative species densities in the cut cells must keep every cell at 20~\unit{\degreeCelsius}. Figure~\ref{fig:geom_helium_air_isothermal} shows the largest and the smallest temperature in the domain. The test requires that they stay within $10^{-6}$~\unit{\degreeCelsius} of 20~\unit{\degreeCelsius}.
 
@@ -8275,6 +8277,24 @@ A wall pressure that leaves out the rise of the background pressure differs from
 \end{tabular*}
 \caption[The \ct{wall_pressure_heated_box} test case]{(Left) Pressure on the side wall and in the gas next to it at three heights. (Right) Vertical pressure force on the two blocks and on the walls of the box, for the \ct{wall_pressure_heated_box} case.}
 \label{fig:wall_pressure_heated_box}
+\end{figure}
+
+
+\section{Forces on a GEOM Moved Slightly Off the Grid}
+\label{geom_square_cylinder_re20_N8}
+\label{geom_square_cylinder_re20_N8_off_grid}
+
+When a \ct{GEOM} lies a small fraction of a cell off the grid lines, some cut cells along its faces are slivers too small to keep. FDS blocks them, and their faces to the neighbouring gas cells become wall faces of the \ct{GEOM}. These faces lie on grid planes, and the flow solver sees them as a step in the wall. Each keeps the normal of its own polygon, along the grid axis it lies across, so that the force on it from \ct{WALL PRESSURE} and \ct{VISCOUS STRESS WALL} acts in the direction in which the flow pushes on it. The forces on the body, integrated with a \ct{FORCE_DIRECTION}, then do not depend on such a small move.
+
+The cases \ct{geom_square_cylinder_re20_N8} and \ct{geom_square_cylinder_re20_N8_off_grid} test this with steady two-dimensional flow past a square cylinder 1~m on a side at a Reynolds number of 20. A gas of density 1~\unit{kg/m^3} and viscosity 0.05~\unit{kg/(m.s)} enters at 1~m/s, 6~m upstream of the centre of the cylinder, and leaves through an open boundary 14~m downstream of it; the sides, 7~m from the centre, are mirror boundaries. The grid has 8 cells along each side of the cylinder. In the first case the faces of the cylinder lie on grid lines. In the second the cylinder is moved by 0.001 of a cell in both directions, so that the slivers of cut cells along two of its faces are blocked. Figure~\ref{fig:geom_square_cylinder_re20_N8} shows the drag and the lift per unit depth. The drag of the cylinder on the grid lines is 1.03~N/m, a drag coefficient of 2.06. The test requires that the pressure drag and the viscous drag of the moved cylinder be within 2~\% of those of the cylinder on the grid lines, and that its lift stay within 0.02~N/m of theirs, which is zero.
+
+\begin{figure}[ht]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_square_cylinder_re20_N8_drag} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_square_cylinder_re20_N8_lift}
+\end{tabular*}
+\caption[The \ct{geom_square_cylinder_re20_N8} test cases]{Drag (left) and lift (right) per unit depth of a square cylinder at a Reynolds number of 20, with its faces on grid lines and moved by 0.001 of a cell, for the \ct{geom_square_cylinder_re20_N8} cases.}
+\label{fig:geom_square_cylinder_re20_N8}
 \end{figure}
 
 

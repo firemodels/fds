@@ -174,6 +174,8 @@ $QFDS -o 2 -d Complex_Geometry rotated_cube_45deg_320_stm.fds
 #$QFDS -d Complex_Geometry zero_thick_roof.fds
 $QFDS -d Complex_Geometry cone_1mesh.fds
 $QFDS -d Complex_Geometry geom_mass_file_test.fds
+$QFDS -d Complex_Geometry geom_square_cylinder_re20_N8.fds
+$QFDS -d Complex_Geometry geom_square_cylinder_re20_N8_off_grid.fds
 $QFDS -p 5 -d Complex_Geometry geom_stretched_grid.fds
 $QFDS -p 3 -d Complex_Geometry thin_object_mass.fds
 $QFDS -p 2 -d Complex_Geometry geom_frozen_gas_unfreeze.fds
