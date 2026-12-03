@@ -436,7 +436,7 @@ DO JJG=1,JBAR
 
       ! Include Rothermel slope factor
 
-      PHI_S = SQRT(PHI_S_X(IIG,JJG)+PHI_S_Y(IIG,JJG))
+      PHI_S = SQRT(PHI_S_X(IIG,JJG)**2+PHI_S_Y(IIG,JJG)**2)
 
       IF (PHI_S > 0.0_EB) THEN
 
