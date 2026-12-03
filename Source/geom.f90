@@ -5952,7 +5952,9 @@ CASE(INTEGER_ONE) ! Geometry information for CFACE.
    INS_INB_COND_1 : IF (IS_INB) THEN
       B1%VEL_ERR_NEW=0._EB ! Stage 1: the INB FACE%VEL is still its allocation zero, and the solid is at rest.
 
-      ! Normal to cut-face, from the polygon area vector (exact for non-convex polygons):
+      ! Normal to cut-face, from the polygon area vector (exact for non-convex polygons). A face made from a blocked
+      ! cut-cell keeps it, the direction in which the flow solver sees that face; a face on the geometry takes the
+      ! normal of its triangle.
       BC%NVEC(IAXIS:KAXIS) = 0._EB
       NV = CF%CFELEM(1,IFACE)
       DO IV=1,NV
@@ -5961,7 +5963,7 @@ CASE(INTEGER_ONE) ! Geometry information for CFACE.
          CALL CROSS_PRODUCT(V1,V2,V3)
          BC%NVEC(IAXIS:KAXIS) = BC%NVEC(IAXIS:KAXIS) + V1(IAXIS:KAXIS)
       ENDDO
-      IF(NORM2(BC%NVEC)>TWENTY_EPSILON_EB .AND. CF%CFACE_ORIGIN(IFACE)==BLOCKED_SPLIT_CELL) THEN
+      IF(NORM2(BC%NVEC)>TWENTY_EPSILON_EB .AND. CF%CFACE_ORIGIN(IFACE)>NOT_BLOCKED) THEN
          BC%NVEC(IAXIS:KAXIS) = BC%NVEC(IAXIS:KAXIS)/NORM2(BC%NVEC)
       ELSE
          IBOD =CF%BODTRI(1,IFACE)
