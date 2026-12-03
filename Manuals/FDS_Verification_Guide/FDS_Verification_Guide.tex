@@ -8153,6 +8153,20 @@ With \ct{UNFREEZE_TIME} on the \ct{MISC} line, FDS updates only the solid phase 
 \label{fig:geom_frozen_gas_unfreeze}
 \end{figure}
 
+\subsection{Helium and Air Mixing Through Cut Cells}
+\label{geom_helium_air_isothermal}
+
+Two gases of different molecular weight that start at the same temperature must mix without a change in temperature. The cases \ct{geom_helium_air_isothermal_1mesh} and \ct{geom_helium_air_isothermal_4mesh} test this in the cut cells of a \ct{GEOM}. A closed two-dimensional box, 0.08~m on a side with 64 cells in each direction, holds helium above air at 20~\unit{\degreeCelsius}, with the interface on the grid plane at mid-height. A square block 0.02~m on a side, turned 30\unit{\degree} and moved 0.3 of a cell off the grid lines, sits across the interface, so that the two gases meet in its cut cells. The walls are adiabatic, there is no gravity, and the simulation runs in DNS mode for 1~s while the gases diffuse into each other along the block. The second case divides the box into four meshes that meet at the block. The species diffusion across the cut faces and the treatment of negative species densities in the cut cells must keep every cell at 20~\unit{\degreeCelsius}. Figure~\ref{fig:geom_helium_air_isothermal} shows the largest and the smallest temperature in the domain. The test requires that they stay within $10^{-6}$~\unit{\degreeCelsius} of 20~\unit{\degreeCelsius}.
+
+\begin{figure}[ht]
+   \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_helium_air_isothermal_1mesh} &
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_helium_air_isothermal_4mesh}
+   \end{tabular*}
+   \caption[The \ct{geom_helium_air_isothermal} test cases]{Largest and smallest temperature in the domain of the \ct{geom_helium_air_isothermal} cases, one mesh (left) and four meshes (right).}
+   \label{fig:geom_helium_air_isothermal}
+\end{figure}
+
 \FloatBarrier
 
 \section{Restart Function}
