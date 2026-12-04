@@ -7501,7 +7501,7 @@ In the simplest configuration of a static uniform wind field (\ct{LEVEL_SET_MODE
 
 The cases involve a point ignition at $(x,y) = (0,0)$ and a fuel with an arbitrary zero-wind zero-slope spread rate (\ct{VEG_LSET_ROS_00}) of \SI[per-mode=symbol]{0.05}{\meter\per\second}. The fuel layer has the default packing ratio (\ct{VEG_LSET_BETA}) of 0.01 and surface-to-volume ratio (\ct{VEG_LSET_SIGMA}) of \SI[per-mode=reciprocal]{5000}{\per\meter}, which are used to calculate the effect of wind and slope on fire spread~\cite{Rothermel:1972}. The default fuel height (\ct{VEG_LSET_HT}) of \SI{0.2}{\meter} is also applied, which is used to calculate the mid-flame wind speed from the value of the wind aloft~\cite{Andrews:2012}.
 
-The shapes of the fire fronts are shown in Figure~\ref{fig:level_set_ellipse}. The relative errors between the FDS cases and the empirical model are shown in Figure~\ref{fig:level_set_ellipse_error}.
+The shapes of the fire fronts are shown in Figure~\ref{fig:level_set_ellipse}. The empirical model gives spread rates along the sloped surface; these are projected onto the horizontal plane using the terrain slope in the direction of spread, $R_{\rm h} = R/\sqrt{1+s^2}$. The relative errors between the FDS cases and the empirical model are shown in Figure~\ref{fig:level_set_ellipse_error}.
 
 \begin{figure}[ht]
 \begin{center}
@@ -7510,7 +7510,7 @@ The shapes of the fire fronts are shown in Figure~\ref{fig:level_set_ellipse}. T
  \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_ellipse_30deg.pdf}\\
 \end{tabular}
 \end{center}
- \caption[Level set fire front ellipse shape]{Expected versus predicted shape of fire front after a period of \SI{10}{\second}. The cases on the left are for zero slope, and those on the right have \SI{30}{\degree} slope oriented to the northeast.}
+ \caption[Level set fire front ellipse shape]{Expected versus predicted shape of fire front, in horizontal projection, after a period of \SI{10}{\second}. The cases on the left are for zero slope, and those on the right have \SI{30}{\degree} slope oriented to the northeast.}
 \label{fig:level_set_ellipse}
 \end{figure}
 
