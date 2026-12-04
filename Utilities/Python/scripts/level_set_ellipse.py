@@ -76,16 +76,18 @@ for slope in slope_angles:
 
         DEVC = pd.read_csv(devc_file, skiprows=1)
 
-        # Distance from ignition for each point (along sloped surface)
-        dist = np.sqrt(4.0 ** 2 + (4.0 * np.tan(np.deg2rad(slope)) * np.cos(np.deg2rad(theta_dev - theta_s))) ** 2)
+        # Devices are 4 m from the ignition point in the horizontal plane; dist is the distance along the sloped surface
+        dist_h = 4.0
+        dist = np.sqrt(dist_h ** 2 + (dist_h * np.tan(np.deg2rad(slope)) * np.cos(np.deg2rad(theta_dev - theta_s))) ** 2)
 
-        # Spread rate from arrival time at each point (use last row of DEVC)
+        # Surface and horizontal spread rates from arrival time at each point (use last row of DEVC)
         arrival_times = DEVC.iloc[-1, 1:].to_numpy(dtype=float)
         r = dist / arrival_times
+        r_h = dist_h / arrival_times
 
-        # Plot distance traveled in 10 seconds (Cartesian)
-        x_pts = 10.0 * r * np.sin(np.deg2rad(theta_dev))
-        y_pts = 10.0 * r * np.cos(np.deg2rad(theta_dev))
+        # Plot horizontal distance traveled in 10 seconds (Cartesian)
+        x_pts = 10.0 * r_h * np.sin(np.deg2rad(theta_dev))
+        y_pts = 10.0 * r_h * np.cos(np.deg2rad(theta_dev))
 
         # Revision string
         git_file = os.path.join(outdir, f'{CHID}_git.txt')
@@ -142,7 +144,7 @@ for slope in slope_angles:
         a = b / LB
         c = b - R / HB
 
-        ang = np.arange(0, 360)
+        ang = np.arange(0, 361)
         x_s = np.cos(np.deg2rad(ang))
         y_s = np.sin(np.deg2rad(ang))
 
@@ -154,9 +156,13 @@ for slope in slope_angles:
         R_y = D * (-a ** 2 * np.sin(twv) * (x_s * np.sin(twv) + y_s * np.cos(twv)) -
                    b ** 2 * np.cos(twv) * (x_s * np.cos(twv) - y_s * np.sin(twv))) + c * np.cos(twv)
         
-        # theoretical spread distance after 10 s
-        x_th = 10.0 * R_x
-        y_th = 10.0 * R_y
+        # Theoretical spread distance after 10 s in horizontal projection. R_x and R_y are spread rates along the sloped
+        # surface; the horizontal rate is R/sqrt(1+s^2), where s is the terrain slope in the direction of spread.
+        dzdx = np.sin(np.deg2rad(theta_s)) * np.tan(np.deg2rad(slope))
+        dzdy = np.cos(np.deg2rad(theta_s)) * np.tan(np.deg2rad(slope))
+        s_dir = (dzdx * R_x + dzdy * R_y) / np.sqrt(R_x ** 2 + R_y ** 2)
+        x_th = 10.0 * R_x / np.sqrt(1.0 + s_dir ** 2)
+        y_th = 10.0 * R_y / np.sqrt(1.0 + s_dir ** 2)
 
         fdsplotlib.plot_to_fig(x_data=x_th,
                                y_data=y_th,
@@ -204,7 +210,7 @@ for slope in slope_angles:
 # Tolerance check
 if error_table is not None:
     max_err = float(np.max(error_table.drop(columns=['angle']).to_numpy()))
-    if max_err > 0.2:
+    if max_err > 0.1:
         print(f'Python Warning: LS_ellipse is out of tolerance. Max error = {max_err:.3f}')
 
     # Error table plot
@@ -218,7 +224,7 @@ if error_table is not None:
                                      x_label=r'compass angle ($^\circ$)',
                                      y_label='relative error (-)',
                                      y_min=0,
-                                     y_max=0.3,
+                                     y_max=0.15,
                                      data_label=cols[0])
     
     for i, c in enumerate(cols[1:], start=1):
