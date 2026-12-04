@@ -460,8 +460,7 @@ DO JJG=1,JBAR
          ! to UMF calculated from the wind. Effective U has units of m/min in Wilson formula.
          ! 0.3048 ~= 1/3.281
 
-         UMF_TMP = &
-         0.3048_EB/PHI_S*(SF%BETA_ROTH*PHI_S/SF%C_ROTH)**(1._EB/SF%B_ROTH)
+         UMF_TMP = 0.3048_EB/PHI_S*(PHI_S/(SF%C_ROTH*SF%BETA_ROTH))**(1._EB/SF%B_ROTH)
 
          UMF_X = UMF_X + UMF_TMP*PHI_S_X(IIG,JJG)
          UMF_Y = UMF_Y + UMF_TMP*PHI_S_Y(IIG,JJG)
