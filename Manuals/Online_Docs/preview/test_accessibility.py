@@ -3,18 +3,17 @@ from lxml import etree, html
 
 from accessibility import adapt_content, figure_labels, heading_levels, table_semantics
 from audit_accessibility import inspect_document
-from translate_preview import translation_units
 
 
 class AccessibilityTests(unittest.TestCase):
-    def test_headings_keep_anchors_and_translation_inputs(self):
+    def test_headings_keep_anchors_and_text(self):
         doc = html.document_fromstring('<article><h1 id="c">Chapter</h1>'
             '<h3 id="s">Section</h3><h4 id="ss">Subsection</h4></article>')
-        before = [(u['id'], u['sha256']) for u in translation_units(doc)]
+        before = [n.text_content() for n in doc.xpath('//article/*')]
         heading_levels(doc)
         self.assertEqual(doc.xpath('//article/*/@id'), ['c', 's', 'ss'])
         self.assertEqual([n.tag for n in doc.xpath('//article/*')], ['h1', 'h2', 'h3'])
-        self.assertEqual(before, [(u['id'], u['sha256']) for u in translation_units(doc)])
+        self.assertEqual(before, [n.text_content() for n in doc.xpath('//article/*')])
 
     def test_nested_caption_preserves_structured_math(self):
         doc = html.fromstring('<article><figure><div><img src="plot.svg">'
@@ -26,8 +25,6 @@ class AccessibilityTests(unittest.TestCase):
         self.assertEqual(image.get('alt'), 'Figure 2.1')
         self.assertEqual(image.get('aria-describedby'), doc.xpath('.//figcaption')[0].get('id'))
         self.assertEqual(before, etree.tostring(doc.xpath('.//math')[0]))
-        figure_labels(doc, 'es')  # Localization reuses the same caption anchor.
-        self.assertEqual(image.get('aria-describedby'), 'a11y-caption-1')
 
     def test_grouped_headers_explicitly_cover_both_bounds(self):
         doc = html.fromstring('<article><table class="tabular" id="bands">'

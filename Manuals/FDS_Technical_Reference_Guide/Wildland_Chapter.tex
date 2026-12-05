@@ -66,10 +66,14 @@ Following Finney~\cite{Finney:FARSITE}, the above wind speed is referred to as `
 \begin{equation}
 \mathbf{U} = \mathbf{U}_{\rm mf} + \mathbf{U}_{\rm s}
 \end{equation}
-This not only determines the shape of the ellipse, based on the magnitude of $\mathbf{U}$, but the direction of maximum spread, $\theta$. This approach then provides spread rates along the surface of the slope, $R_{x'}$ and $R_{y'}$. Equation~\ref{eq:level_set}, on the other hand, considers the projection of the fireline onto the horizontal plane. Therefore the spread rates used in Eq.~\ref{eq:level_set} are scaled based on the slope, $\left(\frac{\partial z}{\partial x},\frac{\partial z}{\partial y}\right)$, as
+This not only determines the shape of the ellipse, based on the magnitude of $\mathbf{U}$, but the direction of maximum spread, $\theta$. This approach then provides spread rates along the surface of the slope, $R_{x'}$ and $R_{y'}$. Equation~\ref{eq:level_set}, on the other hand, considers the projection of the fireline onto the horizontal plane. Therefore the spread rates used in Eq.~\ref{eq:level_set} are scaled based on the terrain slope in the direction of spread
+\begin{equation}
+s = \frac{1}{\sqrt{R_{x'}^2+R_{y'}^2}} \left( \frac{\partial z}{\partial x} R_{x'} + \frac{\partial z}{\partial y} R_{y'} \right)
+\end{equation}
+A front advancing a horizontal distance $\delta h$ in this direction changes elevation by $s \, \delta h$, so it travels $\delta h \sqrt{1+s^2}$ along the surface. The horizontal spread rates are then
 \begin{gather}
-R_x = R_{x'} \, \cos \left(\arctan \left(\frac{\partial z}{\partial x}\right)\right) \\[8pt]
-R_y = R_{y'} \, \cos \left(\arctan \left(\frac{\partial z}{\partial y}\right)\right) \\[8pt]
+R_x = \frac{R_{x'}}{\sqrt{1+s^2}} \\[8pt]
+R_y = \frac{R_{y'}}{\sqrt{1+s^2}}
 \end{gather}
 
 \subsection{Rothermel Spread Model}

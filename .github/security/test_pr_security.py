@@ -441,7 +441,7 @@ class WorkflowTests(unittest.TestCase):
         jobs = self.workflows["pr-builds.yml"]["jobs"]
         self.assertNotIn("needs", jobs["selection"])
         self.assertNotIn("if", jobs["selection"])
-        for name in ("linux", "macos", "windows", "line-endings"):
+        for name in ("linux", "windows", "line-endings"):
             with self.subTest(job=name):
                 self.assertEqual(jobs[name]["needs"], "selection")
                 self.assertNotIn("always()", jobs[name].get("if", ""))
@@ -497,7 +497,7 @@ class WorkflowTests(unittest.TestCase):
                 with self.subTest(job=name, state=state):
                     self.assertNotEqual(run(changed), 0)
         results["selection"]["outputs"] = {"conventional": "false"}
-        for name in ("linux", "macos", "windows"):
+        for name in ("linux", "windows"):
             results[name]["result"] = "skipped"
         self.assertEqual(run(results), 0)
 

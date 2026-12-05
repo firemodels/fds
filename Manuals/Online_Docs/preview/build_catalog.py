@@ -11,7 +11,7 @@ import tempfile
 from manuals import MANUALS
 
 HERE = Path(__file__).resolve().parent
-LANGUAGES = {'en': 'English', 'es': 'Español'}
+LANGUAGES = {'en': 'English'}
 CATALOG_ORDER = ['tech', 'verification', 'validation', 'config', 'user']
 
 
@@ -66,9 +66,6 @@ def refresh_catalog(root, update_readers=False):
                     for group, heading in [('technical', 'NIST SP 1018 · Technical Reference Guide'),
                                            ('user', 'NIST SP 1019 · User Guide')] if groups[group])
     content = (HERE / 'catalog.html').read_text().replace('{{CARDS}}', cards)
-    available = {e['code'] for entry in entries for e in entry['editions']}
-    options = ''.join(f'<option value="{code}">{label}</option>' for code, label in LANGUAGES.items() if code in available)
-    content = content.replace('{{LANGUAGES}}', options or '<option value="en">English</option>')
     content = content.replace('{{EMPTY}}', '' if entries else '<p>No manuals have completed building yet.</p>')
     for name in ['catalog.css', 'catalog.js']:
         shutil.copy2(HERE / name, root / name)
@@ -83,7 +80,7 @@ def refresh_catalog(root, update_readers=False):
     write_atomic(root / 'manuals.json', json.dumps(registry, ensure_ascii=False, indent=2))
     write_atomic(destination, content)
     if update_readers:
-        # Upgrade presentation assets without running TeX or translation.
+        # Upgrade presentation assets without running TeX.
         assets = {name: hashlib.sha256((HERE / name).read_bytes()).hexdigest()[:12]
                   for name in ['reader.js', 'reader.css']}
         from lxml import html as dom, etree

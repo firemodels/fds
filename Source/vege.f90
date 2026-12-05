@@ -436,7 +436,7 @@ DO JJG=1,JBAR
 
       ! Include Rothermel slope factor
 
-      PHI_S = SQRT(PHI_S_X(IIG,JJG)+PHI_S_Y(IIG,JJG))
+      PHI_S = SQRT(PHI_S_X(IIG,JJG)**2+PHI_S_Y(IIG,JJG)**2)
 
       IF (PHI_S > 0.0_EB) THEN
 
@@ -460,8 +460,7 @@ DO JJG=1,JBAR
          ! to UMF calculated from the wind. Effective U has units of m/min in Wilson formula.
          ! 0.3048 ~= 1/3.281
 
-         UMF_TMP = &
-         0.3048_EB/PHI_S*(SF%BETA_ROTH*PHI_S/SF%C_ROTH)**(1._EB/SF%B_ROTH)
+         UMF_TMP = 0.3048_EB/PHI_S*(PHI_S/(SF%C_ROTH*SF%BETA_ROTH))**(1._EB/SF%B_ROTH)
 
          UMF_X = UMF_X + UMF_TMP*PHI_S_X(IIG,JJG)
          UMF_Y = UMF_Y + UMF_TMP*PHI_S_Y(IIG,JJG)
@@ -745,7 +744,7 @@ END SUBROUTINE GET_BOUNDARY_VALUES
 SUBROUTINE LEVEL_SET_SPREAD_RATE
 
 INTEGER :: I,J,IM1,IP1,JM1,JP1
-REAL(EB) :: DPHIDX,DPHIDY,F_EAST,F_WEST,F_NORTH,F_SOUTH,MAG_F
+REAL(EB) :: DPHIDX,DPHIDY,F_EAST,F_WEST,F_NORTH,F_SOUTH,MAG_F,ROS_MAG,SLOPE_DIR
 REAL(EB) :: COS_THETA,SIN_THETA,XSF,YSF,UMF_DUM
 REAL(EB) :: AROS,A_ELPS,A_ELPS2,BROS,B_ELPS2,B_ELPS,C_ELPS,DENOM,ROS_TMP,LB,LBD,HB
 REAL(EB), DIMENSION(:) :: NORMAL_FIRELINE(2)
@@ -844,9 +843,12 @@ FLUX_ILOOP: DO J=1,JBAR
          SR_Y_LS(I,J) = DENOM * (-A_ELPS2*SIN_THETA*BROS - B_ELPS2*COS_THETA*AROS) + C_ELPS*COS_THETA  ! Bova et al., Eq. A9
 
          ! Project spread rates from slope to horizontal plane
-
-         IF (ABS(DZTDX(I,J)) > 0._EB) SR_X_LS(I,J) = SR_X_LS(I,J) * ABS(COS(ATAN(DZTDX(I,J))))
-         IF (ABS(DZTDY(I,J)) > 0._EB) SR_Y_LS(I,J) = SR_Y_LS(I,J) * ABS(COS(ATAN(DZTDY(I,J))))
+         ROS_MAG = SQRT(SR_X_LS(I,J)**2 + SR_Y_LS(I,J)**2)
+         IF (ROS_MAG > TWENTY_EPSILON_EB) THEN
+            SLOPE_DIR = (DZTDX(I,J)*SR_X_LS(I,J) + DZTDY(I,J)*SR_Y_LS(I,J))/ROS_MAG
+            SR_X_LS(I,J) = SR_X_LS(I,J)/SQRT(1._EB+SLOPE_DIR**2)
+            SR_Y_LS(I,J) = SR_Y_LS(I,J)/SQRT(1._EB+SLOPE_DIR**2)
+         ENDIF
 
       ENDIF
 

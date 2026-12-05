@@ -1,4 +1,4 @@
-// Test localization and edition routing with a small in-memory DOM substitute.
+// Test English catalog links with a small in-memory DOM substitute.
 const fs = require("node:fs");
 const vm = require("node:vm");
 const assert = require("node:assert/strict");
@@ -18,24 +18,14 @@ const context = {document};
 vm.createContext(context);
 vm.runInContext(source.slice(0, source.indexOf("// Discover editions")), context);
 const manuals = [
-  {key: "tech", title: "Technical Reference Guide", title_es: "Guía de referencia técnica",
-   subtitle: "Volume 1", subtitle_es: "Volumen 1",
-   editions: [{code: "en", url: "tech/en/index.html"}, {code: "es", url: "tech/es/index.html"}]},
-  {key: "user", title: "User Guide", title_es: "Guía del usuario",
-   subtitle: "Fire Dynamics Simulator", subtitle_es: "Simulador de dinámica de incendios",
+  {key: "tech", title: "Technical Reference Guide", subtitle: "Volume 1",
+   editions: [{code: "en", url: "tech/en/index.html"}]},
+  {key: "user", title: "User Guide", subtitle: "Fire Dynamics Simulator",
    editions: [{code: "en", url: "user/en/index.html"}]}
 ];
-context.renderCatalog(manuals, "es");
-assert.equal(document.documentElement.lang, "es");
-assert.equal(elements.get("h1").textContent, "Manuales de FDS en línea");
-let cards = elements.get("#manuals").children.flatMap(section => section.children[1].children);
-assert.equal(cards[0].children[1].children[0].textContent, "Guía de referencia técnica");
-assert.equal(cards[0].children[1].children[0].href, "tech/es/index.html");
-assert.equal(cards[1].children[1].children[0].href, "user/en/index.html");
-assert.equal(cards[1].children[2].textContent, "Disponible en inglés");
 context.renderCatalog(manuals, "en");
-cards = elements.get("#manuals").children.flatMap(section => section.children[1].children);
+const cards = elements.get("#manuals").children.flatMap(section => section.children[1].children);
 assert.equal(cards[0].children[1].children[0].href, "tech/en/index.html");
 assert.equal(cards[1].children[1].children[0].textContent, "User Guide");
 assert.equal(cards[1].children.length, 2);
-console.log("Catalog localization and edition routing checks passed.");
+console.log("English catalog link checks passed.");

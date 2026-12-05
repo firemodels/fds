@@ -2724,6 +2724,20 @@ This case tests the ability of FDS to properly conserve the total of the solid p
 
 
 
+\subsection{Specified Heat Flux on a Snapped Obstruction}
+\label{energy_budget_snapped_block}
+
+A cube with sides of 0.52~m sits at the center of a sealed, adiabatic box with sides of 1.6~m. The grid cells are 0.1~m wide, so the cube snaps to a cube with sides of 0.6~m. Its specified surface area is $6 \times 0.52^2 = 1.6224$~m$^2$, whereas the cell faces that bound it have an area of 2.16~m$^2$. The cube gives off a \ct{CONVECTIVE_HEAT_FLUX} of 10~\unit{kW/m^2}, and radiation is turned off. As with a specified mass flux, the air receives the specified flux times the specified area, 16.224~kW: FDS multiplies the flux at each cell face by the ratio of the specified to the snapped area, 0.7511. The internal energy of the air should therefore rise at a rate of 16.224~kW. Figure~\ref{energy_budget_snapped_block_fig} compares the computed rise of the internal energy with this rate (left), and the rate of change of the sensible enthalpy of the air, \ct{Q_ENTH}, with the sum of the terms in the \ct{CHID_hrr.csv} file that change it, \ct{Q_TOTAL}, which includes the heat from the cube, \ct{Q_COND}, and the work of the rising pressure, \ct{Q_PRES} (right).
+
+\begin{figure}[ht]
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/energy_budget_snapped_block_U}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/energy_budget_snapped_block_Q}
+\caption[The \ct{energy_budget_snapped_block} test case]{Internal energy of the air (left) and the terms of its enthalpy balance (right) for the \ct{energy_budget_snapped_block} case.}
+\label{energy_budget_snapped_block_fig}
+\end{figure}
+
+
+
 \subsection{Energy Conservation at Walls}
 \label{mass_heat_wall_device_test}
 \label{mass_heat_wall_device_test_2}
@@ -2894,6 +2908,18 @@ In the third example, air is pushed through a two-dimensional channel where obst
 \label{divergence_test_3_fig}
 \end{figure}
 
+\subsection{Channel with Periodic Sides and an Inlet}
+\label{periodic_channel_inlet}
+
+In the case \ct{periodic_channel_inlet}, air enters a channel 2~m long through a \ct{VEL} inlet at 0.5~m/s and leaves through an \ct{OPEN} boundary at the far end. The side, top and bottom boundaries are periodic, and a block 1~m long sits in the middle of the channel. The flow is isothermal and is computed without a turbulence model (\ct{SIMULATION_MODE='DNS'}) on a single mesh of 32 by 8 by 16 cells, with the \ct{UGLMAT} pressure solver. The inflow starts at full speed (\ct{TAU_V=0}), so the volume flow through every cross section of the channel equals the inflow, 0.25~\unit{m^3/s}, at all times. Where the periodic boundaries meet the inlet, the velocities one cell beyond the periodic boundaries must be those of the periodic image. If they are not, the two copies of a periodic face next to the inlet receive different momentum fluxes, and on a single mesh the first column of cells becomes a volume source, here about 2~\% of the inflow. Figure~\ref{fig:periodic_channel_inlet} shows the volume flow through three cross sections. The test requires a relative error below $10^{-6}$.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/periodic_channel_inlet}
+\caption[The \ct{periodic_channel_inlet} test case]{Volume flow through three cross sections of the \ct{periodic_channel_inlet} case.}
+\label{fig:periodic_channel_inlet}
+\end{figure}
+
 
 
 \newpage
@@ -2910,6 +2936,86 @@ A 10 m x 10 m x 40 m volume is initialized with \ct{LAPSE_RATE=-0.01}.  The volu
 \end{tabular*}
 \caption[The \ct{lapse_rate} test case]{Centerline temperature (left) and pressure (right) profiles for the \ct{lapse_rate} case.}
 \label{lapse_rate_fig}
+\end{figure}
+
+
+\section{One Mesh and Three Meshes}
+\label{rising_bubble}
+
+A calculation split into several meshes must give the results of the same grid on a single mesh, to round-off. Two pairs of cases test this with a bubble of light gas that rises in a closed box 1~m wide, 0.25~m deep and 1.3~m high, on a grid of 4 by 1 by 13 cells with the \ct{UGLMAT} pressure solver. The bubble fills the lower left part of the box, half its width and 0.5~m of its height. In \ct{rising_bubble_les_1mesh} and \ct{rising_bubble_les_3mesh} it is air at 200~\unit{\degree C}, computed in LES mode with the \ct{WALE} model. In \ct{rising_bubble_helium_1mesh} and \ct{rising_bubble_helium_3mesh} it is a mixture of equal masses of helium and air at the ambient temperature, computed in DNS mode. The atmosphere is stratified. The three-mesh cases cut the box horizontally 0.3~m and 0.8~m above the floor, so that the bubble crosses both mesh interfaces and both interfaces meet the side walls, and they run on three MPI processes.
+
+At a mesh interface, two layers of ghost cells hold the gas of the neighboring mesh. The cases check that every term evaluated at the interface treats the ghost cells as the single mesh treats the neighboring cells: the face values of $\rho h_{\rm s}$ and $\rho Z_\alpha$ in the advective terms of the divergence, the thermal conductivity and the molecular viscosity of the gas in the ghost cells, the background pressure in the second layer of ghost cells, and the velocities in the ghost cells where an interface meets a wall. Four points lie in the cells below and above each interface next to a side wall. At these points, the temperature of the warm bubble and the volume fraction of helium are compared every 0.1~s with those of the single mesh, as shown in Fig.~\ref{fig:rising_bubble}. The test requires that they agree within $10^{-8}$ (\unit{\degree C} and mol/mol). Before these terms were made consistent, the three-mesh results differed from those of the single mesh by up to 2.9~\unit{\degree C} and $10^{-5}$ mol/mol within 2~s.
+
+\begin{figure}[ht]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/rising_bubble_les} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/rising_bubble_helium}
+\end{tabular*}
+\caption[The \ct{rising_bubble} test cases]{Temperature for the warm air bubble (left) and volume fraction of helium for the helium bubble (right) next to the mesh interfaces, on one mesh and on three meshes.}
+\label{fig:rising_bubble}
+\end{figure}
+
+
+\section{A Stratified Atmosphere at Rest across Coarse and Fine Meshes}
+\label{stratified_rest_coarse_fine}
+
+Air at rest in a closed box under gravity must stay at rest. The background pressure, and with it the density, decreases with height, and the momentum equation is in balance only if every term uses the density and temperature that belong to the height at which it is evaluated. Two cases test this in a box 2~m on a side, at the default ambient temperature of 20~\unit{\degree C} and with the default stratification of the atmosphere. The lower half of the box is one mesh with 10~cm cells. The upper half is a mesh with 5~cm cells on the left and a mesh with 10~cm cells on the right. The box thus has a horizontal interface between coarse and fine cells, a horizontal interface between equal cells, and a vertical interface between coarse and fine cells. A block crosses all three interfaces. The case \ct{stratified_rest_coarse_fine} uses the default pressure solver, and \ct{stratified_rest_coarse_fine_uglmat} uses the \ct{UGLMAT} solver. Radiation is off, and the time step is fixed at 0.02~s.
+
+At a mesh interface, the ghost cells of each mesh hold the gas of the neighboring mesh. Where the cells differ in size, a ghost cell does not lie at the height of the cells whose gas it holds. The ghost cell therefore takes the composition and the temperature of that gas, the temperature being computed with the background pressure at the height of the neighboring cells, and it takes the density that this gas has at the background pressure of the ghost cell. Before this was done, a ghost cell took the density of the neighboring gas and computed its temperature with its own background pressure. Its temperature was then off by about 0.001~K, which drove a heat flux across the interface, and its density gave the interface faces a buoyancy force that the pressure cannot balance where the interface changes from coarse and fine cells to equal cells. The air reached $8 \times 10^{-7}$~m/s after 0.5~s and $6 \times 10^{-5}$~m/s after 20~s, and the temperature drifted by up to 0.0002~K. Figure~\ref{fig:stratified_rest_coarse_fine} shows the largest speed in the box. The test requires that it stay below $10^{-12}$~m/s; it is about $3 \times 10^{-14}$~m/s after 20~s, the accumulated round-off of 1000 time steps.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/stratified_rest_coarse_fine}
+\caption[The \ct{stratified_rest_coarse_fine} test cases]{Largest speed in a closed box of stratified air at rest, with coarse and fine meshes, for the default and the \ct{UGLMAT} pressure solvers.}
+\label{fig:stratified_rest_coarse_fine}
+\end{figure}
+
+
+\section{A Tracer Diffusing across Coarse and Fine Meshes}
+\label{tracer_diffusion_coarse_fine}
+
+Where a coarse mesh meets a fine mesh, the coarse mesh takes the diffusive flux of each species through one of its faces as the average of the fluxes through the fine faces that cover it, so that the two meshes exchange the same mass. In DNS and LES, these fluxes depend on the diffusivity of the gas in the fine cells, and hence on its temperature, which the coarse mesh computes from the density of the fine cells and the background pressure. Two cases test this with a tracer gas that has the composition of air, so that mixing changes neither the density nor the temperature and the gas stays at rest. A closed box 0.2~m wide, 0.08~m deep and 1~m high has neither gravity nor stratification. Its lower half is a mesh with 2~cm cells. Its upper half is a mesh with 1~cm cells, filled at the start with a tracer mass fraction of 0.5. The tracer diffuses into the lower half for 5~s, in DNS (\ct{tracer_diffusion_coarse_fine}) and in LES (\ct{tracer_diffusion_coarse_fine_les}). The mass of tracer in the box, about 0.005~kg, must not change. Before the background pressure of the fine cells was taken from their pressure zone, a calculation without stratification used a pressure of 1~Pa there. The fine cells then had a temperature of about 0.003~K and the wrong diffusivity, and the box lost 0.6~\% of its tracer in DNS and gained 0.3~\% in LES. Figure~\ref{fig:tracer_diffusion_coarse_fine} shows the change of the tracer mass. The test requires that it stay below $10^{-12}$~kg; it is about $10^{-16}$~kg after 5~s.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/tracer_diffusion_coarse_fine}
+\caption[The \ct{tracer_diffusion_coarse_fine} test cases]{Change of the mass of a tracer that diffuses from a fine mesh into a coarse mesh in a closed box, in DNS and in LES.}
+\label{fig:tracer_diffusion_coarse_fine}
+\end{figure}
+
+
+\section{Laminar Channel Flow across Coarse and Fine Meshes}
+\label{poiseuille_coarse_fine_N10}
+\label{poiseuille_fine_coarse_N10}
+
+At a mesh interface, each mesh stores the tangential velocity of the first layer of cells of the neighboring mesh in its ghost cells, and it computes the shear stress and the vorticity on the cell edges of the interface from the difference between this ghost value and the velocity of its own gas cell. Where the cells on the two sides of the interface differ in size, the two velocities are half the sum of the two cell sizes apart, while the difference is divided by the cell size of the mesh itself. The ghost value is therefore taken at the center of the ghost cell on the straight line through the two velocities, so that both meshes use the velocity gradient over the true distance. Without this, where one mesh has cells half the size of the other, the fine mesh computes 1.5 times the shear stress at the interface and the coarse mesh 0.75 times.
+
+Two cases test this with the steady laminar flow of air between two walls 1~m apart, periodic along the flow and driven by a body force $f$ of 1~N/m$^3$ (\ct{FORCE_VECTOR}). The viscosity $\mu$ is 0.025~kg/(m$\cdot$s), so that the exact velocity is $u=20\,z\,(1-z)$~m/s, where $z$ is the distance from the lower wall in meters. The lower 0.6~m of the channel is one mesh and the upper 0.4~m another. In \ct{poiseuille_coarse_fine_N10}, the lower mesh has 10~cm cells and the upper mesh 5~cm cells; in \ct{poiseuille_fine_coarse_N10}, it is the reverse. Both cases are two-dimensional, run in DNS mode for 60~s, by which time the flow is steady, and record the velocity at the cell centers of both meshes, as shown in Fig.~\ref{fig:poiseuille_coarse_fine}. The test requires that the velocity agree with the exact solution within 0.06~m/s at every point. On a uniform grid of 10~cm cells, the error is about $f\,\delta z^2/(8\mu)=0.05$~m/s at every cell center; the two cases have at most 0.050~m/s in their coarse cells and 0.012~m/s in their fine cells. Their volume flow is 1.4~\% and 1.1~\% above the exact value of 3.33~m$^2$/s per meter of width, between the values for uniform grids of 10~cm cells (2.0~\%) and 5~cm cells (0.5~\%). Before the ghost value was corrected, the velocity was up to 0.67~m/s too high with the coarse mesh below and up to 0.56~m/s too low with the fine mesh below, and the volume flow was 11.7~\% too high and 7.9~\% too low.
+
+\begin{figure}[!ht]
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_coarse_fine_N10} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_fine_coarse_N10}
+\end{tabular*}
+\caption[The \ct{poiseuille_coarse_fine} test cases]{Velocity across a channel with a coarse mesh below a fine mesh (left) and a fine mesh below a coarse mesh (right), at the cell centers of each mesh, and the exact solution.}
+\label{fig:poiseuille_coarse_fine}
+\end{figure}
+
+
+\section{Wind on a Building across Mesh Interfaces}
+\label{gable_building_wind_45deg}
+
+Where a \ct{GEOM} crosses a mesh interface, each mesh holds cut cells of its neighbors in its ghost cells, and the regular faces between those cut cells and the gas cells of the mesh lie on the interface. Two cases test the setup of these faces with the gable-roofed building of the UWO wind tunnel tests (SS21 Test~6 in the FDS Validation Guide), 0.381~m long, 0.244~m wide and 0.183~m high, turned 45~\unit{\degree} about the vertical axis. It stands at the center of the floor of a domain 0.8~m by 0.8~m by 0.4~m. Air enters through the side at $x=-0.4$~m, with a velocity that follows the default ramp toward 1~m/s, and leaves through the opposite side and the top; the two other sides are walls. The grid has 32 by 32 by 16 cells, 2.5~cm on a side. The case \ct{gable_building_wind_45deg_N32_1mesh} has one mesh, and \ct{gable_building_wind_45deg_N32_8mesh} has eight meshes that halve the domain in each direction, so that the building crosses the vertical interfaces and its ridge lies in the cells just below the horizontal one. Both run for 0.5~s in DNS mode with the \ct{UGLMAT} pressure solver.
+
+Each of these faces takes its position and its normal from the cut cell in the ghost cells, on the side of that cell that faces the mesh. Before this was corrected, that side was read from the cut cell's list of faces at an index left over from an earlier loop. In the eight-mesh case, the side was wrong for 32 of the 86 faces, and for 8 more the index lay past the end of the list, which stopped a debug build (with bounds checking) during setup. The time step does not use the position and the normal of these faces, so the results of the optimized build did not change; a run of the eight-mesh case with a debug build guards this setup. Figure~\ref{fig:gable_building_wind_45deg} compares the streamwise and the vertical velocity in four cells, upstream, above the roof, in the wake and beside the building, each taken on a face of its cell, on one mesh and on eight meshes. The test requires that they agree within $10^{-4}$~m/s. They differ by up to $1.1 \times 10^{-5}$~m/s, which comes from the cut cells at the interfaces: without the building, the two cases agree to $10^{-13}$~m/s.
+
+\begin{figure}[ht]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/gable_building_wind_45deg_u} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/gable_building_wind_45deg_w}
+\end{tabular*}
+\caption[The \ct{gable_building_wind_45deg} test cases]{Streamwise (left) and vertical (right) velocity in four cells around a gable-roofed building turned 45~\unit{\degree}, on one mesh and on eight meshes.}
+\label{fig:gable_building_wind_45deg}
 \end{figure}
 
 
@@ -3048,6 +3154,33 @@ In the second case, gases of different molecular weights are introduced at the e
 \includegraphics[height=2.2in]{SCRIPT_FIGURES/obst_activation_gases}
 \caption[Result of the \ct{obst_activation} test cases]{(Left) Maximum divergence for isothermal flow around obstructions that appear and disappear. (Right) A similar case, but with a mixture of two gases with different molecular weights.}
 \label{obst_act_fig}
+\end{figure}
+
+
+\section{Control Force with Several Meshes per MPI Process}
+\label{poiseuille_pid_force}
+\label{poiseuille_pid_force_restart}
+
+A PID control function with \ct{CONTROL_FORCE} adjusts a force that drives the flow, for example to hold the bulk velocity in a periodic channel. At the predictor and corrector stages of every time step, the output of the control function is subtracted from the force. The force must be the same in every mesh, regardless of how the meshes are assigned to MPI processes, and it must carry over when a simulation is restarted.
+
+The test cases are the laminar flow of air between two walls 1~m apart, periodic along and across the flow, starting from rest. A PID control function with \ct{PROPORTIONAL_GAIN=0.1} holds the bulk velocity, the mean of the $u$ component of velocity over the domain, at 1~m/s. The viscosity is 0.025~kg/(m$\cdot$s), so that the exact steady velocity is $u=6\,z\,(1-z)$~m/s, where $z$ is the distance from the lower wall in meters, and the force that drives it is 0.3~N/m$^3$. Four meshes are stacked in the vertical direction, with 16 cells across the channel. In \ct{Controls/poiseuille_pid_force_N16_mpi4}, each mesh has its own MPI process. In \ct{poiseuille_pid_force_N16_mpi2}, the lower three meshes share one MPI process and the upper mesh has another, so the two cases differ only in how the meshes are assigned to MPI processes. Both cases run for 60~s in DNS mode, by which time the flow is steady. The velocity at the cell centers at 60~s must be within 0.01~m/s of the exact solution (Fig.~\ref{fig:poiseuille_pid_force}, left); the largest error is 0.006~m/s. The bulk velocity of the two cases must be the same (right); the test compares its peak, which must agree within 0.1~\%.
+
+The case \ct{Restart/poiseuille_pid_force_restart} is \ct{poiseuille_pid_force_N16_mpi4} stopped at 30~s and restarted to 60~s. The force and the last output of the control function are saved in the restart files. The lowest bulk velocity after the restart must be within 0.1~\% of that of the uninterrupted case (Fig.~\ref{fig:poiseuille_pid_force_restart}); the relative difference is $3 \times 10^{-6}$.
+
+\begin{figure}[!ht]
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_pid_force_N16_mpi2_u} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_pid_force_N16_Ub}
+\end{tabular*}
+\caption[The \ct{poiseuille_pid_force} test cases]{Velocity across the channel at 60~s with three meshes on one MPI process and one on another (left), and the bulk velocity with this assignment and with one mesh per process (right).}
+\label{fig:poiseuille_pid_force}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_pid_force_restart}
+\caption[The \ct{poiseuille_pid_force_restart} test case]{Bulk velocity of the channel flow restarted at 30~s and of the uninterrupted case.}
+\label{fig:poiseuille_pid_force_restart}
 \end{figure}
 
 
@@ -6384,6 +6517,30 @@ This test series examines the drag force experienced by a static particle near a
 
 \FloatBarrier
 
+\subsubsection{Particle Layers that Partially Fill Grid Cells}
+\label{part_drag_cc_false}
+\label{part_drag_cc_true}
+
+When particles are specified with an \ct{INIT} block and \ct{MASS_PER_VOLUME} the \ct{XB} volume may not align with whole grid cells. With \ct{CELL_CENTERED=T}, the inserted volume snaps to the grid and the requested mass is spread over the grid-aligned volume. With \ct{CELL_CENTERED=F}, particles only appear in portions of cells that intersect \ct{XB}, so the number of particles and their mass in each cell are scaled by the intersection volume to keep the mass per unit volume uniform.
+
+To test this, five particle layers, $h=1.0$, 1.25, 1.5, 1.75, and 2.0~m deep, sit on the floor of a domain with 1~m cubic cells, so only the 1.0 and 2.0~m layers align with the grid. The layers have a bulk density of $m'''=2$~kg/m$^3$ and consist of cylinders of radius $r=1$~mm, density $\rho_{\rm p}=400$~kg/m$^3$, and drag coefficient $C_{\rm d}=1$. The wind is frozen with the profile $u=z$, and \ct{NEAR_WALL_PARTICLE_INTERPOLATION=T}, so each particle feels the wind at its own height. With the default drag area of a cylinder, the drag on a layer of floor area $A=4$~m$^2$ is
+\be
+   F = \frac{1}{2} \, \rho \, C_{\rm d} \, \frac{m'''}{2 \rho_{\rm p} r} \, A \int_0^h u^2 \, \d z \approx 1.992 \, h^3 \;\; {\rm N}
+\ee
+where $\rho=1.195$~kg/m$^3$ is the ambient density of air. 
+
+In \ct{part_drag_cc_false}, 500 particles per cell are requested, but both the count and the weighted mass of the particles in each cell are scaled by the fraction of the cell intersecting \ct{XB}. In \ct{part_drag_cc_true}, one particle is placed at the center of every cell the layer intersects. Both cases preserve the requested total mass and enforce spatially uniform mass-per-volume. Figure~\ref{part_drag_cc_fig} compares them. The error in the cell-centered case comes from snapping the layer to the grid and from evaluating the drag at the cell center only.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/part_drag_cc}
+\caption[The \ct{part_drag_cc} test cases]{Drag force on vegetation layers of various depths in a linear wind profile, with particles placed randomly (\ct{CELL_CENTERED=F}) or at cell centers (\ct{CELL_CENTERED=T}).}
+\label{part_drag_cc_fig}
+\end{figure}
+
+
+\FloatBarrier
+
 \subsection{Mesh Screen in a Duct}
 \label{screen_drag_1}
 \label{screen_drag_2}
@@ -7344,7 +7501,7 @@ In the simplest configuration of a static uniform wind field (\ct{LEVEL_SET_MODE
 
 The cases involve a point ignition at $(x,y) = (0,0)$ and a fuel with an arbitrary zero-wind zero-slope spread rate (\ct{VEG_LSET_ROS_00}) of \SI[per-mode=symbol]{0.05}{\meter\per\second}. The fuel layer has the default packing ratio (\ct{VEG_LSET_BETA}) of 0.01 and surface-to-volume ratio (\ct{VEG_LSET_SIGMA}) of \SI[per-mode=reciprocal]{5000}{\per\meter}, which are used to calculate the effect of wind and slope on fire spread~\cite{Rothermel:1972}. The default fuel height (\ct{VEG_LSET_HT}) of \SI{0.2}{\meter} is also applied, which is used to calculate the mid-flame wind speed from the value of the wind aloft~\cite{Andrews:2012}.
 
-The shapes of the fire fronts are shown in Figure~\ref{fig:level_set_ellipse}. The relative errors between the FDS cases and the empirical model are shown in Figure~\ref{fig:level_set_ellipse_error}.
+The shapes of the fire fronts are shown in Figure~\ref{fig:level_set_ellipse}. The empirical model gives spread rates along the sloped surface; these are projected onto the horizontal plane using the terrain slope in the direction of spread, $R_{\rm h} = R/\sqrt{1+s^2}$. The relative errors between the FDS cases and the empirical model are shown in Figure~\ref{fig:level_set_ellipse_error}.
 
 \begin{figure}[ht]
 \begin{center}
@@ -7353,7 +7510,7 @@ The shapes of the fire fronts are shown in Figure~\ref{fig:level_set_ellipse}. T
  \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_ellipse_30deg.pdf}\\
 \end{tabular}
 \end{center}
- \caption[Level set fire front ellipse shape]{Expected versus predicted shape of fire front after a period of \SI{10}{\second}. The cases on the left are for zero slope, and those on the right have \SI{30}{\degree} slope oriented to the northeast.}
+ \caption[Level set fire front ellipse shape]{Expected versus predicted shape of fire front, in horizontal projection, after a period of \SI{10}{\second}. The cases on the left are for zero slope, and those on the right have \SI{30}{\degree} slope oriented to the northeast.}
 \label{fig:level_set_ellipse}
 \end{figure}
 
@@ -7996,6 +8153,22 @@ With \ct{UNFREEZE_TIME} on the \ct{MISC} line, FDS updates only the solid phase 
 \label{fig:geom_frozen_gas_unfreeze}
 \end{figure}
 
+\subsection{Helium and Air Mixing Through Cut Cells}
+\label{geom_helium_air_isothermal}
+\label{geom_helium_air_isothermal_1mesh}
+\label{geom_helium_air_isothermal_4mesh}
+
+Two gases of different molecular weight that start at the same temperature must mix without a change in temperature. The cases \ct{geom_helium_air_isothermal_1mesh} and \ct{geom_helium_air_isothermal_4mesh} test this in the cut cells of a \ct{GEOM}. A closed two-dimensional box, 0.08~m on a side with 64 cells in each direction, holds helium above air at 20~\unit{\degreeCelsius}, with the interface on the grid plane at mid-height. A square block 0.02~m on a side, turned 30\unit{\degree} and moved 0.3 of a cell off the grid lines, sits across the interface, so that the two gases meet in its cut cells. The walls are adiabatic, there is no gravity, and the simulation runs in DNS mode for 1~s while the gases diffuse into each other along the block. The second case divides the box into four meshes that meet at the block. The species diffusion across the cut faces and the treatment of negative species densities in the cut cells must keep every cell at 20~\unit{\degreeCelsius}. Figure~\ref{fig:geom_helium_air_isothermal} shows the largest and the smallest temperature in the domain. The test requires that they stay within $10^{-6}$~\unit{\degreeCelsius} of 20~\unit{\degreeCelsius}.
+
+\begin{figure}[ht]
+   \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_helium_air_isothermal_1mesh} &
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_helium_air_isothermal_4mesh}
+   \end{tabular*}
+   \caption[The \ct{geom_helium_air_isothermal} test cases]{Largest and smallest temperature in the domain of the \ct{geom_helium_air_isothermal} cases, one mesh (left) and four meshes (right).}
+   \label{fig:geom_helium_air_isothermal}
+\end{figure}
+
 \FloatBarrier
 
 \section{Restart Function}
@@ -8084,6 +8257,46 @@ The Shunn manufactured solution (see Sec.~\ref{sec:shunn_mms}) provides a 2-D an
 \caption[Favre average test \ct{shunn3_FavreZ}]{Output of the \ct{shunn3_FavreZ} test cases in which the Favre average (continuous line) and running average (dashed line) at ($x=0,y=0$) are compared against expected values from the Shunn manufactured solution (see Sec.~\ref{sec:shunn_mms}).}
 \label{fig:shunn_mms_FavreZ}
 \end{figure}
+
+\section{Wall Pressure}
+\label{wall_pressure_heated_box}
+
+The output quantity \ct{WALL PRESSURE} is the pressure at a solid surface, relative to the ambient pressure at the same height, like the gas phase output \ct{PRESSURE}. It includes the rise of the background pressure. On an \ct{OBST} or a mesh boundary it is extrapolated to the surface from the two nearest gas cells with the normal pressure gradient that the hydrostatic balance gives at the surface; on a \ct{GEOM} surface it is the pressure of the adjacent cut cell, carried to the surface with the same gradient. Integrated over a surface with a \ct{FORCE_DIRECTION}, it gives the pressure force on an object.
+
+The case \ct{wall_pressure_heated_box} tests it in a sealed box 2~m wide, 0.5~m deep and 2~m high that contains two blocks 0.5~m on a side, one made with an \ct{OBST} and one with a \ct{GEOM}. The gas has a molecular weight of 28.8~g/mol and a constant specific heat. It starts at 100~\unit{\degree C}, while the ambient temperature is 20~\unit{\degree C}, and it is heated uniformly at 1~\unit{kW/m^3} with \ct{HRRPUV} on an \ct{INIT} line, so that it stays at rest with a uniform density while its pressure rises at about 400~Pa/s. The walls are adiabatic, the pressure solver is \ct{UGLMAT}, and the grid has 16 by 4 by 16 cells. The pressure relative to the ambient pressure at the same height is the rise of the background pressure plus a part that grows linearly with height at the rate $(\rho_0-\rho)\,g$, where $\rho_0=1.19725$~\unit{kg/m^3} is the ambient density, $\rho=0.94057$~\unit{kg/m^3} is the density in the box and $g=9.80665$~\unit{m/s^2}. Two results are exact:
+\begin{itemize}
+\item The pressure on a vertical wall equals the pressure in the gas next to it at the same height. Figure~\ref{fig:wall_pressure_heated_box} (left) compares the \ct{WALL PRESSURE} on a side wall at three heights with the \ct{PRESSURE} in the adjacent gas cells. The test requires that they agree within 1~mPa.
+\item The vertical pressure force on each block is $F_z = -(\rho_0-\rho)\,g\,V = -0.314646$~N, where $V=0.125$~\unit{m^3} is the volume of the block, and the vertical pressure force on the walls of the box is $(\rho_0-\rho)\,g\,V_{\rm box} = 5.03433$~N, where $V_{\rm box}=2$~\unit{m^3} is the volume of the box. Figure~\ref{fig:wall_pressure_heated_box} (right) shows the computed forces. The test requires a relative error below $10^{-6}$.
+\end{itemize}
+A wall pressure that leaves out the rise of the background pressure differs from the gas pressure by the full rise, about 370~Pa at the end of the run. A wall pressure extrapolated with a zero normal gradient gives forces that are in error by 19~\% (\ct{OBST} block), 25~\% (\ct{GEOM} block) and 5~\% (walls of the box).
+
+\begin{figure}[ht]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/wall_pressure_heated_box_wall} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/wall_pressure_heated_box_force}
+\end{tabular*}
+\caption[The \ct{wall_pressure_heated_box} test case]{(Left) Pressure on the side wall and in the gas next to it at three heights. (Right) Vertical pressure force on the two blocks and on the walls of the box, for the \ct{wall_pressure_heated_box} case.}
+\label{fig:wall_pressure_heated_box}
+\end{figure}
+
+
+\section{Forces on a GEOM Moved Slightly Off the Grid}
+\label{geom_square_cylinder_re20_N8}
+\label{geom_square_cylinder_re20_N8_off_grid}
+
+When a \ct{GEOM} lies a small fraction of a cell off the grid lines, some cut cells along its faces are slivers too small to keep. FDS blocks them, and their faces to the neighbouring gas cells become wall faces of the \ct{GEOM}. These faces lie on grid planes, and the flow solver sees them as a step in the wall. Each keeps the normal of its own polygon, along the grid axis it lies across, so that the force on it from \ct{WALL PRESSURE} and \ct{VISCOUS STRESS WALL} acts in the direction in which the flow pushes on it. The forces on the body, integrated with a \ct{FORCE_DIRECTION}, then do not depend on such a small move.
+
+The cases \ct{geom_square_cylinder_re20_N8} and \ct{geom_square_cylinder_re20_N8_off_grid} test this with steady two-dimensional flow past a square cylinder 1~m on a side at a Reynolds number of 20. A gas of density 1~\unit{kg/m^3} and viscosity 0.05~\unit{kg/(m.s)} enters at 1~m/s, 6~m upstream of the centre of the cylinder, and leaves through an open boundary 14~m downstream of it; the sides, 7~m from the centre, are mirror boundaries. The grid has 8 cells along each side of the cylinder. In the first case the faces of the cylinder lie on grid lines. In the second the cylinder is moved by 0.001 of a cell in both directions, so that the slivers of cut cells along two of its faces are blocked. Figure~\ref{fig:geom_square_cylinder_re20_N8} shows the drag and the lift per unit depth. The drag of the cylinder on the grid lines is 1.03~N/m, a drag coefficient of 2.06. The test requires that the pressure drag and the viscous drag of the moved cylinder be within 2~\% of those of the cylinder on the grid lines, and that its lift stay within 0.02~N/m of theirs, which is zero.
+
+\begin{figure}[ht]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_square_cylinder_re20_N8_drag} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_square_cylinder_re20_N8_lift}
+\end{tabular*}
+\caption[The \ct{geom_square_cylinder_re20_N8} test cases]{Drag (left) and lift (right) per unit depth of a square cylinder at a Reynolds number of 20, with its faces on grid lines and moved by 0.001 of a cell, for the \ct{geom_square_cylinder_re20_N8} cases.}
+\label{fig:geom_square_cylinder_re20_N8}
+\end{figure}
+
 
 \section{Interpolation}
 \label{devc_interpolation}
