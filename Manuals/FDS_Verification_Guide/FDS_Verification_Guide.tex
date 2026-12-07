@@ -8169,6 +8169,26 @@ Two gases of different molecular weight that start at the same temperature must 
    \label{fig:geom_helium_air_isothermal}
 \end{figure}
 
+\subsection{Burner on a Block Whose Edge Cells Are Blocked}
+\label{geom_burner_blocked_edges}
+\label{geom_burner_blocked_edges_N16_1mesh}
+\label{geom_burner_blocked_edges_N16_4mesh}
+
+When FDS blocks a cut cell that is too small, the faces it shares with gas cells become wall faces of the \ct{GEOM}. Each takes its surface from the triangle in the blocked cell with the largest area projected on that face or, if no triangle faces it, from the triangle with the largest area in the cell. FDS then rescales the wall areas of each surface type of a \ct{GEOM} to their true total, so a burner face in the wrong place does not change the total heat release but moves part of it off the burner top.
+
+In the cases \ct{geom_burner_blocked_edges_N16_1mesh} and \ct{geom_burner_blocked_edges_N16_4mesh}, a square block turned 45\unit{\degree} about the vertical axis stands in a cube 1.6~m on a side, with 16 cells in each direction, open except at the floor. Its top, of area $A=0.315218$~\unit{m^2}, is a propane burner with $\dot{q}''=100$~\unit{kW/m^2}; the other faces are inert. The top lies 0.0012 of a cell below a grid plane and its edges just inside rows of grid nodes, so the cut cells under the top and along its edges are blocked. In the four-mesh case the corners of the top lie on mesh boundaries.
+
+The heat release rate of the burner faces within a quarter of a cell of the top plane, and that of all burner faces, must equal $\dot{q}''A=31.5218$~kW within a relative error of $10^{-6}$ at the end of the 1~s run. Both are 31.5218~kW to the eight digits of the output (Fig.~\ref{fig:geom_burner_blocked_edges}).
+
+\begin{figure}[ht]
+   \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_burner_blocked_edges_N16_1mesh} &
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_burner_blocked_edges_N16_4mesh}
+   \end{tabular*}
+   \caption[The \ct{geom_burner_blocked_edges} test cases]{Heat release rate of the burner faces near the top plane and of all burner faces of a block whose edge cells are blocked, for the \ct{geom_burner_blocked_edges} cases, one mesh (left) and four meshes (right).}
+   \label{fig:geom_burner_blocked_edges}
+\end{figure}
+
 \FloatBarrier
 
 \section{Restart Function}
