@@ -16169,13 +16169,11 @@ LOGICAL FUNCTION CC_GRID_CUT_PIECE_GAS_SIDE(X)
 ! Even +X crossings are the gas side. The ray keeps y and z, so only the thinner of those bins can hit.
 REAL(EB), INTENT(IN) :: X(IAXIS:KAXIS)
 INTEGER :: IG,IWSEL,ITRI,N_HIT,AXIS,AX,IBIN,IB,NTL,BEST,WSELEM(NOD1:NOD3)
-REAL(EB) :: V1(IAXIS:KAXIS),V2(IAXIS:KAXIS),V3(IAXIS:KAXIS),POS(IAXIS:KAXIS),DRAY(IAXIS:KAXIS)
+REAL(EB) :: V1(IAXIS:KAXIS),V2(IAXIS:KAXIS),V3(IAXIS:KAXIS)
 REAL(EB) :: MIN_MESHGEOM
-LOGICAL :: HIT
 TYPE(GEOMETRY_TYPE), POINTER :: G
 CC_GRID_CUT_PIECE_GAS_SIDE = .TRUE.
 IF (N_GEOMETRY < 1) RETURN
-DRAY = (/1._EB,0._EB,0._EB/)
 N_HIT = 0
 DO IG=1,N_GEOMETRY
    G => GEOMETRY(IG)
@@ -16203,12 +16201,57 @@ DO IG=1,N_GEOMETRY
       V1(IAXIS:KAXIS) = G%VERTS(MAX_DIM*(WSELEM(NOD1)-1)+1:MAX_DIM*WSELEM(NOD1))
       V2(IAXIS:KAXIS) = G%VERTS(MAX_DIM*(WSELEM(NOD2)-1)+1:MAX_DIM*WSELEM(NOD2))
       V3(IAXIS:KAXIS) = G%VERTS(MAX_DIM*(WSELEM(NOD3)-1)+1:MAX_DIM*WSELEM(NOD3))
-      CALL RAY_TRIANGLE_INTERSECT_PT(V1,V2,V3,X,DRAY,HIT,POS)
-      IF (HIT) N_HIT = N_HIT + 1
+      IF (CC_GRID_PLUS_X_RAY_CROSSES(X,V1,V2,V3)) N_HIT = N_HIT + 1
    ENDDO
 ENDDO
 CC_GRID_CUT_PIECE_GAS_SIDE = (MOD(N_HIT,2) == 0)
 END FUNCTION CC_GRID_CUT_PIECE_GAS_SIDE
+
+LOGICAL FUNCTION CC_GRID_PLUS_X_RAY_CROSSES(X,V1,V2,V3)
+! The +x ray from X crosses the triangle when (y,z) of X lies in the projection of the triangle on the y-z plane and
+! the triangle lies ahead of X. A point on an edge or a vertex of the projection is taken as moved by an infinitesimal
+! step (1,EPS) in (y,z), and each edge is evaluated from its end points in one fixed order, so that a ray through an
+! edge or a vertex shared by several triangles crosses exactly one of them.
+REAL(EB), INTENT(IN) :: X(IAXIS:KAXIS),V1(IAXIS:KAXIS),V2(IAXIS:KAXIS),V3(IAXIS:KAXIS)
+INTEGER :: S1,S2,S3
+REAL(EB) :: N(IAXIS:KAXIS)
+CC_GRID_PLUS_X_RAY_CROSSES = .FALSE.
+S1 = EDGE_SIDE(V1,V2)
+S2 = EDGE_SIDE(V2,V3)
+S3 = EDGE_SIDE(V3,V1)
+IF (S1 == 0 .OR. S2 /= S1 .OR. S3 /= S1) RETURN
+N(IAXIS) = (V2(JAXIS)-V1(JAXIS))*(V3(KAXIS)-V1(KAXIS)) - (V2(KAXIS)-V1(KAXIS))*(V3(JAXIS)-V1(JAXIS))
+IF (N(IAXIS) == 0._EB) RETURN
+N(JAXIS) = (V2(KAXIS)-V1(KAXIS))*(V3(IAXIS)-V1(IAXIS)) - (V2(IAXIS)-V1(IAXIS))*(V3(KAXIS)-V1(KAXIS))
+N(KAXIS) = (V2(IAXIS)-V1(IAXIS))*(V3(JAXIS)-V1(JAXIS)) - (V2(JAXIS)-V1(JAXIS))*(V3(IAXIS)-V1(IAXIS))
+CC_GRID_PLUS_X_RAY_CROSSES = V1(IAXIS) - (N(JAXIS)*(X(JAXIS)-V1(JAXIS)) + N(KAXIS)*(X(KAXIS)-V1(KAXIS)))/N(IAXIS) > X(IAXIS)
+
+CONTAINS
+
+INTEGER FUNCTION EDGE_SIDE(A,B)
+! Side of the edge A-B on which (y,z) of X lies: +1 left, -1 right, 0 for an edge of zero length. The comparisons with
+! zero are exact on purpose: the triangles that share an edge compute the same value, from its end points in (y,z) order.
+REAL(EB), INTENT(IN) :: A(IAXIS:KAXIS),B(IAXIS:KAXIS)
+REAL(EB) :: P(JAXIS:KAXIS),Q(JAXIS:KAXIS),O
+LOGICAL :: SWAP
+SWAP = A(JAXIS) > B(JAXIS) .OR. (A(JAXIS) == B(JAXIS) .AND. A(KAXIS) > B(KAXIS))
+IF (SWAP) THEN
+   P = B(JAXIS:KAXIS)
+   Q = A(JAXIS:KAXIS)
+ELSE
+   P = A(JAXIS:KAXIS)
+   Q = B(JAXIS:KAXIS)
+ENDIF
+O = (Q(JAXIS)-P(JAXIS))*(X(KAXIS)-P(KAXIS)) - (Q(KAXIS)-P(KAXIS))*(X(JAXIS)-P(JAXIS))
+IF (O == 0._EB) O = P(KAXIS) - Q(KAXIS)
+IF (O == 0._EB) O = Q(JAXIS) - P(JAXIS)
+EDGE_SIDE = 0
+IF (O > 0._EB) EDGE_SIDE = 1
+IF (O < 0._EB) EDGE_SIDE = -1
+IF (SWAP) EDGE_SIDE = -EDGE_SIDE
+END FUNCTION EDGE_SIDE
+
+END FUNCTION CC_GRID_PLUS_X_RAY_CROSSES
 
 LOGICAL FUNCTION CC_GRID_POINT_IN_PROSPECTIVE_CV_GAS(X,NM_CHILD,ICC_CHILD,JCC_CHILD,N_TARGET, &
                                                      TGT_NM,TGT_CELL_TYPE,TGT_IJK,TGT_ICC,TGT_JCC)
