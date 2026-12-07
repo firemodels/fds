@@ -5,9 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lxml import html
 import full_guide as full
-from translate_preview import translation_units
 
 
 class FullGuideTests(unittest.TestCase):
@@ -102,21 +100,16 @@ class FullGuideTests(unittest.TestCase):
             (folder / 'overview.html').write_text('complete page')
         return folder
 
-    def test_registry_lists_only_complete_present_editions_and_refreshes(self):
+    def test_registry_lists_only_complete_present_english_edition(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             self.edition(root, 'en')
-            self.edition(root, 'es', include_page=False)
             full.refresh_registry(root)
             data = json.loads((root / 'languages.json').read_text())
             self.assertEqual([d['code'] for d in data['languages']], ['en'])
-            (root / 'es/overview.html').write_text('página completa')
-            full.refresh_registry(root)
-            data = json.loads((root / 'languages.json').read_text())
-            self.assertEqual([d['code'] for d in data['languages']], ['en', 'es'])
             (root / 'en/overview.html').unlink()
             full.refresh_registry(root)
-            self.assertEqual([d['code'] for d in json.loads((root / 'languages.json').read_text())['languages']], ['es'])
+            self.assertEqual([d['code'] for d in json.loads((root / 'languages.json').read_text())['languages']], [])
 
     def test_failed_publish_restores_previous_edition(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -127,13 +120,6 @@ class FullGuideTests(unittest.TestCase):
             self.assertEqual((root / 'en/overview.html').read_text(), 'complete page')
             self.assertFalse((root / '.previous-en').exists())
             self.assertFalse((root / 'languages.json').exists())
-
-    def test_full_translation_includes_table_prose_not_math(self):
-        doc = html.document_fromstring('<article><table><tr><td>Specific heat</td>'
-                             '<td><math><mi>c</mi></math></td></tr></table></article>')
-        units = translation_units(doc, include_tables=True)
-        self.assertEqual([u['source'] for u in units], ['Specific heat'])
-
 
 if __name__ == '__main__':
     unittest.main()

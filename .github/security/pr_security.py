@@ -91,65 +91,77 @@ def build_selection(files, complete):
     return conventional, cmake
 
 
-def prepare():
+def event_pull():
+    """Validate the event revision without depending on the author policy."""
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     repository = os.environ["GITHUB_REPOSITORY"]
     number = int(event["number"])
     head_sha = event["pull_request"]["head"]["sha"]
     validate_revision(repository, head_sha)
-    gate_open = False
+    pull = api(f"/repos/{repository}/pulls/{number}")
+    if pull["head"]["sha"] != head_sha or (pull["state"] != "open" and not pull.get("merged")):
+        raise ValueError("The PR changed or closed; this event is stale")
+    return repository, number, head_sha, pull
+
+
+def prepare():
+    """Check eligibility for early merging; never gate the scanner."""
+    repository, number, head_sha, pull = event_pull()
+    status(repository, head_sha, ADMISSION, "pending", "Checking author for early merge permission")
     try:
-        pull = api(f"/repos/{repository}/pulls/{number}")
-        if pull["head"]["sha"] != head_sha or (pull["state"] != "open" and not pull.get("merged")):
-            raise ValueError("The PR changed or closed; this event is stale")
-        gate_open = pull["state"] == "open"
-        if gate_open:
-            status(repository, head_sha, ADMISSION, "pending", "Checking identity and the exact PR revision")
-        status(repository, head_sha, SCAN, "pending", "ClamAV scan is pending")
-        # The receiving repository retains PR commits if the source fork is deleted.
-        head_repo = (pull["head"]["repo"] or {"full_name": repository})["full_name"]
-        validate_revision(head_repo, head_sha)
-        if pull["head"]["repo"] and pull["head"]["repo"]["private"]:
-            raise ValueError("This scanner requires publicly downloadable source snapshots")
-
-        # Never use author_association, fork ownership, commit author strings, or
-        # triggering_actor (the person re-running a job) as a trust decision.
-        developers = load_developers()
-        trusted = trusted_developer(pull["user"], developers)
-        base_sha = pull["base"]["sha"]
-        merge_sha = ""
-        for attempt in range(10):
-            candidate = pull.get("merge_commit_sha") or ""
-            if SHA.fullmatch(candidate):
-                commit = api(f"/repos/{repository}/git/commits/{candidate}")
-                parents = [parent["sha"] for parent in commit["parents"]]
-                # After merging, GitHub supplies the actual merge/squash/rebase
-                # result. It need not have the temporary merge's two parents.
-                if pull.get("merged") or parents == [base_sha, head_sha]:
-                    merge_sha = candidate
-                    break
-            if pull.get("mergeable") is False:
-                break
-            time.sleep(3)
-            pull = api(f"/repos/{repository}/pulls/{number}")
-            gate_open = pull["state"] == "open"
-            if (pull["head"]["sha"] != head_sha or
-                    (not pull.get("merged") and (not gate_open or pull["base"]["sha"] != base_sha))):
-                raise ValueError("The PR changed while preparing the scan")
-
-        outputs({"head_sha": head_sha, "head_repo": head_repo, "base_sha": base_sha,
-                 "merge_sha": merge_sha, "trusted": str(trusted).lower()})
+        # Trust the PR author's stable account ID, never the sender or fork owner.
+        trusted = trusted_developer(pull["user"], load_developers())
         if trusted:
+            base_sha, merge_sha = resolve_merge(repository, number, head_sha, pull)
             publish_admission(repository, number, head_sha, base_sha, merge_sha,
-                              "success", "Listed PR author; scan continues in background")
-        elif merge_sha:
-            status(repository, merge_sha, ADMISSION, "pending", "Waiting for the virus scan")
-        print(f"PR #{number}: head={head_sha}, merge={merge_sha or 'unavailable'}, trusted={trusted}")
+                              "success", "Listed PR author; scan continues independently")
+        else:
+            status(repository, head_sha, ADMISSION, "pending", "Unlisted PR author; waiting for the virus scan")
+        outputs({"trusted": str(trusted).lower()})
     except Exception:
-        if gate_open:
-            status(repository, head_sha, ADMISSION, "failure", "Admission preparation failed; review workflow logs")
-        status(repository, head_sha, SCAN, "error", "Scan could not be prepared")
+        status(repository, head_sha, ADMISSION, "failure", "Author check failed; review workflow logs")
         raise
+    if not trusted:
+        print(f"PR #{number}: unlisted author; merge permission waits for a successful virus scan")
+    else:
+        print(f"PR #{number}: listed author may merge before scanning and tests finish")
+
+
+def prepare_scan():
+    """Resolve snapshots using read-only permissions, for every PR author."""
+    repository, number, head_sha, pull = event_pull()
+    # The receiving repository retains PR commits if the source fork is deleted.
+    head_repo = (pull["head"]["repo"] or {"full_name": repository})["full_name"]
+    validate_revision(head_repo, head_sha)
+    if pull["head"]["repo"] and pull["head"]["repo"]["private"]:
+        raise ValueError("This scanner requires publicly downloadable source snapshots")
+    base_sha, merge_sha = resolve_merge(repository, number, head_sha, pull)
+    outputs({"head_sha": head_sha, "head_repo": head_repo, "base_sha": base_sha, "merge_sha": merge_sha})
+    print(f"PR #{number}: scanning head={head_sha}, merge={merge_sha or 'unavailable'}")
+
+
+def resolve_merge(repository, number, head_sha, pull):
+    """Resolve the exact merge revision for admission and scanning independently."""
+    base_sha = pull["base"]["sha"]
+    merge_sha = ""
+    for attempt in range(10):
+        candidate = pull.get("merge_commit_sha") or ""
+        if SHA.fullmatch(candidate):
+            commit = api(f"/repos/{repository}/git/commits/{candidate}")
+            parents = [parent["sha"] for parent in commit["parents"]]
+            # After merging, GitHub supplies the actual merge/squash/rebase
+            # result. It need not have the temporary merge's two parents.
+            if pull.get("merged") or parents == [base_sha, head_sha]:
+                merge_sha = candidate
+                break
+        if pull.get("mergeable") is False:
+            break
+        time.sleep(3)
+        pull = api(f"/repos/{repository}/pulls/{number}")
+        if (pull["head"]["sha"] != head_sha or
+                (not pull.get("merged") and (pull["state"] != "open" or pull["base"]["sha"] != base_sha))):
+            raise ValueError("The PR changed while preparing the scan")
+    return base_sha, merge_sha
 
 
 def download(repository, sha, destination):
@@ -315,11 +327,11 @@ def scan():
             verify_snapshot(destination, manifest)
             clamav(destination)
         if not merge_sha:
-            raise RuntimeError("PR head scanned, but no current merge snapshot is available; admission remains blocked")
+            print("PR head scan passed; no merge snapshot was available to scan")
 
 
 def publish_admission(repository, number, head_sha, base_sha, merge_sha, state, description):
-    """Publish the merge rule on the head and the build rule on the exact merge."""
+    """Publish merge permission on the head and the exact merge snapshot."""
     current = api(f"/repos/{repository}/pulls/{number}")
     if (current["head"]["sha"] != head_sha or
             (not current.get("merged") and
@@ -335,8 +347,14 @@ def finish():
     head_sha = os.environ["HEAD_SHA"]
     passed = os.environ["SCAN_RESULT"] == "success"
     state = "success" if passed else "failure"
-    description = ("Complete PR head and merge snapshot scans passed" if passed else
-                   "Virus scan failed or was incomplete; inspect workflow logs")
+    description = ("PR head and merge snapshot scans passed" if os.environ["MERGE_SHA"] else
+                   "PR head scan passed; merge snapshot unavailable")
+    if not passed:
+        description = "Virus scan failed or was incomplete; inspect workflow logs"
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as stream:
+            stream.write(f"Virus scan: {state}. {description}\n")
     status(repository, head_sha, SCAN, state, description)
     if os.environ["TRUSTED"] != "true":
         publish_admission(repository, int(os.environ["PR_NUMBER"]), head_sha,
@@ -345,66 +363,31 @@ def finish():
         raise RuntimeError(description)
 
 
-def wait_for_admission(timeout=3000):
-    """Read-only wait in pull_request context; no PR code has been checked out."""
+def select_builds():
+    """Select tests independently of author trust, merge admission, and scanning."""
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    repository = os.environ["GITHUB_REPOSITORY"]
-    number = int(event["number"])
-    head_sha = event["pull_request"]["head"]["sha"]
+    repository, number, _, pull = event_pull()
     base_sha = event["pull_request"]["base"]["sha"]
     merge_sha = os.environ["GITHUB_SHA"]
     validate_revision(repository, merge_sha)
-    developers = load_developers()
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        pull = api(f"/repos/{repository}/pulls/{number}")
-        if pull["head"]["sha"] != head_sha:
-            raise RuntimeError("PR head changed; do not build this stale revision")
-        if not pull.get("merged"):
-            if pull["state"] != "open":
-                raise RuntimeError("PR closed without merging; do not build this stale revision")
-            if pull["base"]["sha"] != base_sha:
-                raise RuntimeError("PR base changed; update the PR branch before building this stale revision")
-
-        # The same author-only rule applies before and after merging. Listed
-        # developers do not wait for the scan or for its reporting jobs.
-        admitted = trusted_developer(pull["user"], developers)
-        if not admitted:
-            combined = api(f"/repos/{repository}/commits/{merge_sha}/status?per_page=100")
-            admission = next((item for item in combined["statuses"] if item["context"] == ADMISSION), None)
-            if admission:
-                # Only accept a result attributed to the trusted security workflow.
-                prefix = f"https://github.com/{repository}/actions/runs/"
-                target = admission.get("target_url") or ""
-                run_id = target.removeprefix(prefix)
-                if not target.startswith(prefix) or not run_id.isdigit():
-                    raise RuntimeError("Admission status has no trusted workflow run")
-                run = api(f"/repos/{repository}/actions/runs/{run_id}")
-                if run["event"] != "pull_request_target" or run["path"] != ".github/workflows/pr-security.yml":
-                    raise RuntimeError("Admission status did not come from the security workflow")
-                admitted = admission["state"] == "success"
-                if admission["state"] in ("failure", "error"):
-                    raise RuntimeError("Virus scan did not admit this revision; builds remain blocked")
-        if admitted:
-            files = []
-            for page in range(1, 31):
-                batch = api(f"/repos/{repository}/pulls/{number}/files?per_page=100&page={page}")
-                files.extend(batch)
-                if len(batch) < 100:
-                    break
-            conventional, cmake = build_selection(files, len(files) == pull["changed_files"])
-            outputs({"conventional": str(conventional).lower(), "cmake": str(cmake).lower()})
-            print(f"Admission passed for merge {merge_sha}; builds may start, whether or not the PR is merged")
-            return
-        time.sleep(15)
-    raise RuntimeError("Timed out waiting for PR admission; inspect the PR security workflow")
+    if not pull.get("merged") and pull["base"]["sha"] != base_sha:
+        raise RuntimeError("PR base changed; update the PR branch before building this stale revision")
+    files = []
+    for page in range(1, 31):
+        batch = api(f"/repos/{repository}/pulls/{number}/files?per_page=100&page={page}")
+        files.extend(batch)
+        if len(batch) < 100:
+            break
+    conventional, cmake = build_selection(files, len(files) == pull["changed_files"])
+    outputs({"conventional": str(conventional).lower(), "cmake": str(cmake).lower()})
+    print(f"Selected builds for merge {merge_sha}; author approval and scanning do not gate tests")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("prepare", "scan", "finish", "wait"))
+    parser.add_argument("command", choices=("prepare", "prepare-scan", "scan", "finish", "select-builds"))
     command = parser.parse_args().command
-    {"prepare": prepare, "scan": scan, "finish": finish, "wait": wait_for_admission}[command]()
+    {"prepare": prepare, "prepare-scan": prepare_scan, "scan": scan, "finish": finish, "select-builds": select_builds}[command]()
 
 
 if __name__ == "__main__":

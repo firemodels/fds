@@ -2,10 +2,9 @@
 
 - Keep all pip requirements in the repository's `.github/requirements.txt`.
   Do not create a separate requirements file under the online documentation.
-- Never track generated documentation, translation caches, converted figures,
+- Never track generated documentation, converted figures,
   or other build products. Track source inputs, scripts, templates, and tests.
-  Keep generated files ignored and exclude them from every staging command,
-  including the legacy `preview/translations/es-overview.json` cache.
+  Keep generated files ignored.
 
 - Always use NIST SP 811 (2008) as the authority for scientific typography and
   SI notation in this project, especially sections 10.2.1–10.2.4 (printed
@@ -14,7 +13,7 @@
   Differential operators d (and the material-derivative D) are upright Roman;
   quantity symbols such as mass m and diameter d are italic. Units and
   descriptive subscripts are upright; variable subscripts are italic. Preserve
-  these semantic distinctions during conversion and translation, not through
+  these semantic distinctions during conversion, not through
   global letter replacements. In native MathML, put mathvariant="normal" on
   the mi token: a legacy mstyle wrapper alone does not reliably enforce it.
 
@@ -69,28 +68,15 @@
   whole-log search that becomes quadratic. Test both TeX error formats and
   preserve fatal-error checks on clean logs.
 - Inventory each manual’s recursive local inputs and inline chapters, including
-  generated tables, Part landing pages, and `\incgraphics` calls. Keep outputs, translation caches,
-  and language registries separate per manual. Never replace one manual with
+  generated tables, Part landing pages, and `\incgraphics` calls. Keep outputs separate per manual. Never replace one manual with
   another through a shared output directory.
 - In staging, also brace compound math operands: `^\frac{2}{5}` becomes
   `^{\frac{2}{5}}`, and `\sqrt \frac{a}{b}` becomes `\sqrt{\frac{a}{b}}`.
   Preserve operands, already grouped math, and literal code examples.
-- Full-guide builds take an explicit `--language` (English by default) and
-  publish separate editions. The language dropdown reads the shared registry
-  of successfully built editions and offers only editions containing the current
-  page. Never advertise planned languages or publish incomplete translations.
-  Check all inputs before conversion, retain the last successful edition on
-  conversion/validation failure, and leave the original preview independent.
-  Every non-English build requires a completed English HTML edition first;
-  translate that edition without invoking TeX or regenerating figures. Use the
-  active Python environment for both lxml and Argos. Translation builds must
-  not download models or tokenizer metadata. Cache by source text, model bytes,
-  and runtime version; checkpoint progress and preserve the last good published
-  edition on failure. Validate protected placeholders before restoring markup.
-- Plan multilingual editions as generated translations of the English source,
-  with a language dropdown. Preserve math, symbols, code, FDS keywords, numbers,
-  units, citations, and stable anchors. Cache translation outputs for repeatable
-  builds; never require hand-maintained copies of translated manual chapters.
+- Build and publish English manuals only; readers use browser translation.
+  Do not add translation runtimes, model downloads, caches, or language selectors.
+  Keep `--language en` compatible with existing build commands. Check inputs
+  before conversion and retain the last successful edition on validation failure.
 - When a mathematical typography defect is reported, audit every occurrence of
   that symbol/operator family across all converted chapters, including inline
   math, rather than patching only the reported equation.

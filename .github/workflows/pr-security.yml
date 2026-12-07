@@ -22,10 +22,6 @@ jobs:
       pull-requests: read
       statuses: write
     outputs:
-      head_sha: ${{ steps.prepare.outputs.head_sha }}
-      head_repo: ${{ steps.prepare.outputs.head_repo }}
-      base_sha: ${{ steps.prepare.outputs.base_sha }}
-      merge_sha: ${{ steps.prepare.outputs.merge_sha }}
       trusted: ${{ steps.prepare.outputs.trusted }}
     steps:
       - name: Checkout trusted policy
@@ -35,7 +31,7 @@ jobs:
           persist-credentials: false
           # Only the receiving repository's trusted revision is checked out here.
           allow-unsafe-pr-checkout: true
-      - name: Admit listed authors immediately; leave others pending
+      - name: Check listed authors for early merge permission
         id: prepare
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,12 +39,17 @@ jobs:
 
   scan:
     name: Virus scan
-    needs: author
+    # Author rejection or failure must never suppress scanning.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    outputs:
+      head_sha: ${{ steps.prepare.outputs.head_sha }}
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+      merge_sha: ${{ steps.prepare.outputs.merge_sha }}
     # Keep the scanner isolated from jobs that can publish admission statuses.
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - name: Checkout trusted scanner
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,6 +57,11 @@ jobs:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
           allow-unsafe-pr-checkout: true
+      - name: Resolve scan snapshots independently of author approval
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/security/pr_security.py prepare-scan
       - name: Install ClamAV and update signatures
         run: |
           sudo apt-get update
@@ -66,15 +72,15 @@ jobs:
       - name: Scan PR files as data
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_REPO: ${{ needs.author.outputs.head_repo }}
-          HEAD_SHA: ${{ needs.author.outputs.head_sha }}
-          MERGE_SHA: ${{ needs.author.outputs.merge_sha }}
+          HEAD_REPO: ${{ steps.prepare.outputs.head_repo }}
+          HEAD_SHA: ${{ steps.prepare.outputs.head_sha }}
+          MERGE_SHA: ${{ steps.prepare.outputs.merge_sha }}
         run: python3 .github/security/pr_security.py scan
 
   result:
     name: Report virus scan
     needs: [author, scan]
-    if: always() && needs.author.result == 'success'
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -92,9 +98,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ needs.author.outputs.head_sha }}
-          BASE_SHA: ${{ needs.author.outputs.base_sha }}
-          MERGE_SHA: ${{ needs.author.outputs.merge_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ needs.scan.outputs.base_sha || github.event.pull_request.base.sha }}
+          MERGE_SHA: ${{ needs.scan.outputs.merge_sha }}
           TRUSTED: ${{ needs.author.outputs.trusted }}
           SCAN_RESULT: ${{ needs.scan.result }}
         run: python3 .github/security/pr_security.py finish

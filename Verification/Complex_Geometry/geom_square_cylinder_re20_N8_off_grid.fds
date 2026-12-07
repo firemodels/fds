@@ -1,0 +1,30 @@
+&HEAD CHID='geom_square_cylinder_re20_N8_off_grid', TITLE='Steady 2D flow past a square GEOM cylinder at Re 20, 8 cells per side, moved 0.001 cell off the grid lines' /
+
+&MESH IJK=160,1,112, XB=-6.,14.,0.,0.125,-7.,7. /
+&TIME T_END=30. /
+&DUMP DT_DEVC=0.5, SIG_FIGS=8 /
+&MISC SIMULATION_MODE='DNS', GVEC=0.,0.,0., CONSTANT_SPECIFIC_HEAT_RATIO=.TRUE., BNDF_DEFAULT=.FALSE. /
+&WIND STRATIFICATION=.FALSE. /
+&RADI RADIATION=.FALSE. /
+
+Density 1 kg/m3 and viscosity 0.05 kg/m/s: Reynolds number 20 for a side of 1 m at 1 m/s
+&SPEC ID='BACKGROUND', BACKGROUND=.TRUE., MW=24.055144069133224, DIFFUSIVITY=0.05, VISCOSITY=0.05 /
+
+&SURF ID='INLET', VEL=-1., TAU_V=0.5, COLOR='GREEN' /
+&SURF ID='CYLINDER', COLOR='BLUE' /
+&VENT PBX=-6., SURF_ID='INLET' /
+&VENT PBX=14., SURF_ID='OPEN' /
+&VENT PBZ=-7., SURF_ID='MIRROR' /
+&VENT PBZ=7., SURF_ID='MIRROR' /
+
+Cylinder moved 0.001 of a cell in x and z: the slivers of cut cells along two of its faces are blocked
+&MOVE ID='off_grid', DX=0.000125, DZ=0.000125 /
+&GEOM ID='cylinder', SURF_ID='CYLINDER', XB=-0.5,0.5,-0.25,0.375,-0.5,0.5, MOVE_ID='off_grid' /
+
+Pressure and viscous force on the cylinder per unit depth, along x (drag) and z (lift)
+&DEVC ID='FPX', QUANTITY='WALL PRESSURE', SURF_ID='CYLINDER', SPATIAL_STATISTIC='SURFACE INTEGRAL', FORCE_DIRECTION=1.,0.,0., XB=-1.5,1.5,0.,0.125,-1.5,1.5 /
+&DEVC ID='FVX', QUANTITY='VISCOUS STRESS WALL', SURF_ID='CYLINDER', SPATIAL_STATISTIC='SURFACE INTEGRAL', FORCE_DIRECTION=1.,0.,0., XB=-1.5,1.5,0.,0.125,-1.5,1.5 /
+&DEVC ID='FPZ', QUANTITY='WALL PRESSURE', SURF_ID='CYLINDER', SPATIAL_STATISTIC='SURFACE INTEGRAL', FORCE_DIRECTION=0.,0.,1., XB=-1.5,1.5,0.,0.125,-1.5,1.5 /
+&DEVC ID='FVZ', QUANTITY='VISCOUS STRESS WALL', SURF_ID='CYLINDER', SPATIAL_STATISTIC='SURFACE INTEGRAL', FORCE_DIRECTION=0.,0.,1., XB=-1.5,1.5,0.,0.125,-1.5,1.5 /
+
+&TAIL /

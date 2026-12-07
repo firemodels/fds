@@ -8,6 +8,13 @@ Follow the [Developer Commit Guidelines](https://github.com/firemodels/fds/wiki/
 - Update relevant manuals and release notes; mark beta features. Soft-wrap prose, follow NIST SP 811, and compile edited guides with `make_guide.sh`. Keep generated binaries and non-release PDFs out of commits.
 - Keep changes and PRs small and focused, with no merge commits. Use descriptive commit prefixes such as `FDS Source`, `FDS User Guide`, or `Python`.
 
+## Documentation and code comments
+
+- Describe current behavior and usage directly. Keep change history, incident explanations, and commit-message-style prose out of general documentation and code comments.
+- Keep documentation general. Mention specific platform or dependency versions only when they are needed to explain a requirement or use the software, not to recount the incident that motivated a change.
+- Do not describe a policy or configuration as temporary unless an explicit plan establishes that it is temporary.
+- Use comments to explain non-obvious behavior, constraints, or technical rationale needed to understand the code. Do not add comments that merely announce an edit or explain why it was made. For workflows, document how they are triggered and what they check.
+
 ## Python dependency compatibility across Firemodels
 
 - Keep Python dependencies compatible across FDS, CFAST, and SMV on Linux, macOS, and Windows; scope platform- or Python-specific pins with environment markers.

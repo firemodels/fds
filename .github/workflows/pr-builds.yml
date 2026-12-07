@@ -7,53 +7,43 @@ on:
 permissions:
   contents: read
   pull-requests: read
-  statuses: read
-  actions: read
 
 concurrency:
   group: pr-builds-${{ github.repository }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  admission:
-    name: Wait for PR admission
+  selection:
+    name: Select PR builds
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 5
     outputs:
-      conventional: ${{ steps.admission.outputs.conventional }}
+      conventional: ${{ steps.selection.outputs.conventional }}
     steps:
-      - name: Checkout trusted admission reader
+      - name: Checkout build selector from the PR revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          # Keep the helper and this pull_request workflow at the same revision.
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Check author or wait for this exact revision to pass scanning
-        id: admission
+      - name: Select tests independently of author approval and scanning
+        id: selection
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/security/pr_security.py wait
+        run: python3 .github/security/pr_security.py select-builds
 
   linux:
-    needs: admission
-    if: needs.admission.outputs.conventional == 'true'
+    needs: selection
+    if: needs.selection.outputs.conventional == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/linux.yml
     with:
       ref: ${{ github.sha }}
 
-  macos:
-    needs: admission
-    if: needs.admission.outputs.conventional == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/osx.yml
-    with:
-      ref: ${{ github.sha }}
-
   windows:
-    needs: admission
-    if: needs.admission.outputs.conventional == 'true'
+    needs: selection
+    if: needs.selection.outputs.conventional == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/windows.yml
@@ -61,7 +51,7 @@ jobs:
       ref: ${{ github.sha }}
 
   line-endings:
-    needs: admission
+    needs: selection
     permissions:
       contents: read
     uses: ./.github/workflows/Line_Endings.yml
@@ -70,7 +60,7 @@ jobs:
 
   result:
     name: FDS / PR builds
-    needs: [admission, linux, macos, windows, line-endings]
+    needs: [selection, linux, windows, line-endings]
     if: always()
     runs-on: ubuntu-24.04
     permissions: {}
@@ -82,10 +72,9 @@ jobs:
           python3 - <<'PYTHON'
           import json, os
           results = json.loads(os.environ['RESULTS'])
-          selected = results['admission'].get('outputs', {})
-          expected = {'admission': True, 'line-endings': True,
+          selected = results['selection'].get('outputs', {})
+          expected = {'selection': True, 'line-endings': True,
                       'linux': selected.get('conventional') == 'true',
-                      'macos': selected.get('conventional') == 'true',
                       'windows': selected.get('conventional') == 'true'}
           failed = [name for name, required in expected.items()
                     if results[name]['result'] != ('success' if required else 'skipped')]

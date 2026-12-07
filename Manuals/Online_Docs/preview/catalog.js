@@ -35,8 +35,6 @@ function renderCatalog(manuals, language) {
   document.querySelector("h1").textContent = labels.title;
   document.querySelector(".eyebrow").textContent = labels.eyebrow;
   document.querySelector(".intro").textContent = labels.intro;
-  document.querySelector(".language-picker>span").textContent = labels.language;
-  document.querySelector("#catalog-language").setAttribute("aria-label", labels.language);
   document.querySelector(".brand small").textContent = labels.technical;
   document.querySelector(".skip-link").textContent = labels.skip;
   document.querySelector("footer").textContent = labels.footer;
@@ -102,23 +100,6 @@ function renderCatalog(manuals, language) {
       return available.length ? {...manual, editions: available} : null;
     }));
     const manuals = found.filter(Boolean);
-    const available = new Set(manuals.flatMap(m => m.editions.map(e => e.code)));
-    const picker = document.querySelector("#catalog-language");
-    const requested = new URL(location.href).searchParams.get("language") || picker.value || "en";
-    picker.replaceChildren(...Object.entries(registry.languages).filter(([code]) => available.has(code)).map(([code, label]) => {
-      const option = document.createElement("option");
-      option.value = code;
-      option.textContent = label;
-      return option;
-    }));
-    const language = available.has(requested) ? requested : (picker.value || "en");
-    picker.value = language;
-    renderCatalog(manuals, language);
-    picker.addEventListener("change", () => {
-      renderCatalog(manuals, picker.value);
-      const url = new URL(location.href);
-      url.searchParams.set("language", picker.value);
-      history.replaceState(null, "", url);
-    });
+    renderCatalog(manuals, "en");
   } catch { /* Keep the statically generated library on fetch failure. */ }
 })();
