@@ -1,0 +1,29 @@
+&HEAD CHID='poiseuille_pid_force_N16_mpi4', TITLE='Laminar channel flow driven by a PID-controlled force' /
+
+# Laminar flow of air between two walls 1 m apart (z=0 and z=1), periodic along x and y, starting from rest. A PID
+# control function holds the bulk velocity at 1 m/s by adjusting a force along x (CONTROL_FORCE(1)). With a viscosity
+# of 0.025 kg/m/s the steady velocity is u = 6 z (1-z) m/s, driven by a force of 0.3 N/m3.
+# Four meshes stacked in z, each on its own MPI process (run with 4 processes).
+
+&MESH IJK=16,4,4, XB=0.0,1.0,-0.125,0.125,0.00,0.25 /
+&MESH IJK=16,4,4, XB=0.0,1.0,-0.125,0.125,0.25,0.50 /
+&MESH IJK=16,4,4, XB=0.0,1.0,-0.125,0.125,0.50,0.75 /
+&MESH IJK=16,4,4, XB=0.0,1.0,-0.125,0.125,0.75,1.00 /
+
+&TIME T_END=60. /
+&DUMP DT_DEVC=0.1 /
+&MISC SIMULATION_MODE='DNS', NOISE=.FALSE., GVEC=0.,0.,0. /
+&RADI RADIATION=.FALSE. /
+
+&SPEC ID='LJ AIR', VISCOSITY=0.025, BACKGROUND=.TRUE. /
+
+&VENT PBX=0.0, SURF_ID='PERIODIC' /
+&VENT PBX=1.0, SURF_ID='PERIODIC' /
+&VENT PBY=-0.125, SURF_ID='PERIODIC' /
+&VENT PBY=0.125, SURF_ID='PERIODIC' /
+
+&DEVC ID='Ub', XB=0.0,1.0,-0.125,0.125,0.0,1.0, QUANTITY='U-VELOCITY', SPATIAL_STATISTIC='MEAN' /
+&CTRL ID='PID', FUNCTION_TYPE='PID', INPUT_ID='Ub', TARGET_VALUE=1., PROPORTIONAL_GAIN=0.1, CONTROL_FORCE(1)=T /
+&DEVC ID='u', XB=0.53125,0.53125,0.03125,0.03125,0.03125,0.96875, QUANTITY='U-VELOCITY', POINTS=16, Z_ID='z' /
+
+&TAIL /

@@ -66,18 +66,45 @@ class IdentityTests(unittest.TestCase):
                 os.chdir(original)
 
 
+class AuthorTests(unittest.TestCase):
+    def prepare(self, trusted=False):
+        pull = pull_request()
+        pull["user"]["id"] = 123 if trusted else 456
+
+        def api(path):
+            if path.endswith("/git/commits/" + MERGE):
+                return {"parents": [{"sha": sha} for sha in [BASE, HEAD]]}
+            return pull
+
+        with patch.object(security, "event_pull", return_value=("developer/fds", 7, HEAD, pull)), \
+                patch.object(security, "load_developers", return_value={123}), \
+                patch.object(security, "api", side_effect=api), \
+                patch.object(security.time, "sleep"), \
+                patch.object(security, "status") as status, patch.object(security, "outputs") as output:
+            security.prepare()
+            return status.call_args_list, output
+
+    def test_listed_author_gets_early_merge_permission_without_scan(self):
+        calls, output = self.prepare(trusted=True)
+        self.assertEqual([(c.args[1], c.args[2], c.args[3]) for c in calls],
+                         [(HEAD, security.ADMISSION, "pending"),
+                          (MERGE, security.ADMISSION, "success"), (HEAD, security.ADMISSION, "success")])
+        output.assert_called_once_with({"trusted": "true"})
+
+    def test_unlisted_author_completes_author_check_but_merge_waits_for_scan(self):
+        calls, output = self.prepare()
+        self.assertTrue(all(c.args[2:4] == (security.ADMISSION, "pending") for c in calls))
+        output.assert_called_once_with({"trusted": "false"})
+
 class PreparationTests(unittest.TestCase):
-    def prepare(self, pull=None, memberships=(False, False), event_sha=HEAD, parents=None, later_pull=None):
+    def prepare(self, pull=None, event_sha=HEAD, parents=None, later_pull=None):
         pull = pull or pull_request()
         sequence = [pull, later_pull] if later_pull is not None else [pull]
-        event = {"number": 7, "pull_request": {"head": {"sha": event_sha}},
-                 "sender": {"login": "sender", "type": "User"}}
+        event = {"number": 7, "pull_request": {"head": {"sha": event_sha}}}
 
         def api(path, **kwargs):
             if path.endswith("/git/commits/" + MERGE):
                 return {"parents": [{"sha": sha} for sha in (parents if parents is not None else [BASE, HEAD])]}
-            if "/files?" in path:
-                return [{"filename": "Source/main.f90"}]
             return copy.deepcopy(sequence.pop(0) if len(sequence) > 1 else sequence[0])
 
         with tempfile.TemporaryDirectory() as folder:
@@ -86,53 +113,33 @@ class PreparationTests(unittest.TestCase):
             with patch.dict(os.environ, {"GITHUB_EVENT_PATH": str(event_path), "GITHUB_REPOSITORY": "developer/fds"}), \
                     patch.object(security, "api", side_effect=api), \
                     patch.object(security, "status") as status, \
-                    patch.object(security, "trusted_developer", side_effect=memberships), \
+                    patch.object(security, "load_developers", side_effect=AssertionError("Scan must not read trust policy")), \
                     patch.object(security, "outputs") as output, patch.object(security.time, "sleep"):
-                security.prepare()
-                self.preparation_statuses = status.call_args_list
-                self.assertEqual(status.call_args_list[0].args[:2], ("developer/fds", event_sha))
+                security.prepare_scan()
+                status.assert_not_called()
                 return output.call_args.args[0]
 
-    def test_fork_owner_or_existing_collaborator_is_not_automatically_trusted(self):
-        pull = pull_request()
-        pull["author_association"] = "OWNER"
-        result = self.prepare(pull)
-        self.assertEqual(result["trusted"], "false")
-        self.assertEqual(result["merge_sha"], MERGE)
-
-    def test_only_pr_author_determines_trust(self):
-        self.assertEqual(self.prepare(memberships=(True, True))["trusted"], "true")
-        self.assertEqual(self.prepare(memberships=(True, False))["trusted"], "true")
-        self.assertEqual(self.prepare(memberships=(False, True))["trusted"], "false")
-
-    def test_developer_gets_head_and_merge_admission_before_scanning(self):
-        self.prepare(memberships=(True, False))
-        successes = [(call.args[1], call.args[2]) for call in self.preparation_statuses
-                     if call.args[3] == "success"]
-        self.assertEqual(successes, [(MERGE, security.ADMISSION), (HEAD, security.ADMISSION)])
-        scans = [call for call in self.preparation_statuses if call.args[2] == security.SCAN]
-        self.assertEqual([call.args[3] for call in scans], ["pending"])
-
-    def test_outsider_has_no_admission_until_scanner_finishes(self):
-        self.prepare(memberships=(False, True))
-        self.assertTrue(all(call.args[3] == "pending" for call in self.preparation_statuses))
-        admissions = [call.args[1] for call in self.preparation_statuses if call.args[2] == security.ADMISSION]
-        self.assertEqual(admissions, [HEAD, MERGE])
+    def test_scans_every_author_without_reading_trust_policy(self):
+        for account_id in (123, 456):
+            pull = pull_request()
+            pull["user"]["id"] = account_id
+            with self.subTest(account_id=account_id):
+                result = self.prepare(pull)
+                self.assertEqual(result["head_sha"], HEAD)
+                self.assertEqual(result["merge_sha"], MERGE)
 
     def test_stale_event_does_not_admit_a_new_revision(self):
         with self.assertRaisesRegex(ValueError, "stale"):
             self.prepare(event_sha="d" * 40)
 
-    def test_merged_developer_pr_still_prepares_scan_and_publishes_admission(self):
+    def test_merged_pr_still_prepares_scan(self):
         pull = pull_request()
         pull.update(state="closed", merged=True)
         for parents in ([BASE, HEAD], [BASE]):
             with self.subTest(parents=parents):
-                result = self.prepare(pull=pull, memberships=(True, True), parents=parents)
+                result = self.prepare(pull=pull, parents=parents)
                 self.assertEqual(result["head_sha"], HEAD)
                 self.assertEqual(result["merge_sha"], MERGE)
-                self.assertEqual([call.args[2] for call in self.preparation_statuses],
-                                 [security.SCAN, security.ADMISSION, security.ADMISSION])
 
     def test_merge_during_preparation_keeps_scanning(self):
         initial = pull_request()
@@ -142,7 +149,6 @@ class PreparationTests(unittest.TestCase):
         merged["base"]["sha"] = MERGE
         result = self.prepare(pull=initial, later_pull=merged, parents=[BASE])
         self.assertEqual(result["merge_sha"], MERGE)
-        self.assertFalse(any(call.args[3] in ("failure", "error") for call in self.preparation_statuses))
 
     def test_open_pr_still_requires_matching_merge_parents(self):
         self.assertEqual(self.prepare(parents=[BASE])["merge_sha"], "")
@@ -205,7 +211,7 @@ class AdmissionTests(unittest.TestCase):
         for trusted in (True, False):
             passed, calls = self.finish(trusted=trusted, current=current)
             self.assertTrue(passed)
-            expected = [security.SCAN] if trusted else [security.SCAN, security.ADMISSION, security.ADMISSION]
+            expected = [security.SCAN] + ([] if trusted else [security.ADMISSION, security.ADMISSION])
             self.assertEqual([call.args[2] for call in calls], expected)
             self.assertTrue(all(call.args[3] == "success" for call in calls))
 
@@ -221,27 +227,18 @@ class AdmissionTests(unittest.TestCase):
             self.assertEqual([call.args[2] for call in calls], [security.SCAN])
 
 
-class AdmissionWaitTests(unittest.TestCase):
-    def wait(self, states=("success",), current=None, run=None, target=None, timeout=3000, trusted=False):
-        requests = []
-        outcomes = iter(states)
-        current = current or pull_request()
-        pulls = copy.deepcopy(current if isinstance(current, list) else [current])
-        for pull in pulls:
-            pull["user"]["id"] = 123 if trusted else 456
+class BuildSelectionTests(unittest.TestCase):
+    def select(self, current=None, trusted=False):
+        current = copy.deepcopy(current or pull_request())
+        current["user"]["id"] = 123 if trusted else 456
         event = {"number": 7, "pull_request": {"head": {"sha": HEAD}, "base": {"sha": BASE}}}
 
         def api(path):
-            requests.append(path)
-            if "/status?" in path:
-                state = next(outcomes)
-                return {"statuses": [] if state is None else [{"context": security.ADMISSION, "state": state,
-                        "target_url": target or "https://github.com/developer/fds/actions/runs/123"}]}
-            if "/actions/runs/" in path:
-                return run or {"event": "pull_request_target", "path": ".github/workflows/pr-security.yml"}
             if "/files?" in path:
                 return [{"filename": "Source/main.f90"}]
-            return pulls.pop(0) if len(pulls) > 1 else pulls[0]
+            if path == "/repos/developer/fds/pulls/7":
+                return current
+            raise AssertionError("Build selection must not query security results: " + path)
 
         with tempfile.TemporaryDirectory() as folder:
             event_path = Path(folder) / "event.json"
@@ -250,85 +247,30 @@ class AdmissionWaitTests(unittest.TestCase):
                                          "GITHUB_SHA": MERGE}), \
                     patch.object(security, "api", side_effect=api), \
                     patch.object(security, "outputs") as output, patch.object(security.time, "sleep") as sleep, \
-                    patch.object(security, "load_developers", return_value={123}):
-                security.wait_for_admission(timeout=timeout)
-                return requests, output, sleep
-
-    def test_waits_until_exact_merge_is_admitted(self):
-        requests, output, sleep = self.wait(states=(None, "pending", "success"))
-        queried = [path for path in requests if "/status?" in path]
-        self.assertEqual(queried, [f"/repos/developer/fds/commits/{MERGE}/status?per_page=100"] * 3)
-        self.assertEqual(sleep.call_count, 2)
-        output.assert_called_once_with({"conventional": "true", "cmake": "true"})
-
-    def test_listed_developer_builds_start_without_scan_before_or_after_merge(self):
-        for merged in (False, True):
-            current = pull_request()
-            if merged:
-                current.update(state="closed", merged=True)
-                current["base"]["sha"] = "d" * 40
-                current["merge_commit_sha"] = "e" * 40
-            with self.subTest(merged=merged):
-                requests, output, sleep = self.wait(current=current, states=(), trusted=True)
-                self.assertFalse(any("/status?" in path for path in requests))
-                output.assert_called_once_with({"conventional": "true", "cmake": "true"})
+                    patch.object(security, "load_developers", side_effect=AssertionError("Builds must not check trust")):
+                security.select_builds()
                 sleep.assert_not_called()
+                output.assert_called_once_with({"conventional": "true", "cmake": "true"})
 
-    def test_external_builds_still_start_after_merge_once_scan_passes(self):
-        current = pull_request()
-        current.update(state="closed", merged=True)
-        current["base"]["sha"] = "d" * 40
-        requests, output, sleep = self.wait(current=current, states=("pending", "success"))
-        self.assertEqual(sleep.call_count, 1)
-        self.assertEqual(sum("/status?" in path for path in requests), 2)
-        output.assert_called_once_with({"conventional": "true", "cmake": "true"})
+    def test_all_authors_start_builds_without_security_results_before_and_after_merge(self):
+        for trusted in (True, False):
+            for merged in (False, True):
+                current = pull_request()
+                if merged:
+                    current.update(state="closed", merged=True)
+                    current["base"]["sha"] = "d" * 40
+                with self.subTest(trusted=trusted, merged=merged):
+                    self.select(current=current, trusted=trusted)
 
-    def test_merge_while_waiting_does_not_interrupt_external_builds(self):
-        merged = pull_request()
-        merged.update(state="closed", merged=True)
-        requests, output, sleep = self.wait(current=[pull_request(), merged], states=("pending", "success"))
-        self.assertEqual(sleep.call_count, 1)
-        output.assert_called_once_with({"conventional": "true", "cmake": "true"})
-
-    def test_merging_never_bypasses_required_external_scan(self):
-        current = pull_request()
-        current.update(state="closed", merged=True)
-        for state in ("failure", "error"):
-            with self.subTest(state=state), self.assertRaisesRegex(RuntimeError, "blocked"):
-                self.wait(current=current, states=(state,))
-
-    def test_merge_of_a_different_head_does_not_admit_stale_code(self):
-        current = pull_request()
-        current.update(state="closed", merged=True)
-        current["head"]["sha"] = "d" * 40
-        with self.assertRaisesRegex(RuntimeError, "stale revision"):
-            self.wait(current=current)
-
-    def test_failure_error_and_timeout_never_release_builds(self):
-        for state in ("failure", "error"):
-            with self.subTest(state=state), self.assertRaisesRegex(RuntimeError, "blocked"):
-                self.wait(states=(state,))
-        with self.assertRaisesRegex(RuntimeError, "Timed out"):
-            self.wait(timeout=0)
-
-    def test_status_must_reference_trusted_workflow_in_receiving_repository(self):
-        for target in ("https://github.com/outsider/fds/actions/runs/123", "https://example.com/123"):
-            with self.assertRaisesRegex(RuntimeError, "trusted workflow"):
-                self.wait(target=target)
-        for run in ({"event": "pull_request", "path": ".github/workflows/pr-security.yml"},
-                    {"event": "pull_request_target", "path": ".github/workflows/other.yml"}):
-            with self.assertRaisesRegex(RuntimeError, "security workflow"):
-                self.wait(run=run)
-
-    def test_changed_or_closed_pr_never_starts_tests(self):
+    def test_changed_or_closed_pr_never_starts_stale_tests(self):
         for field in ("head", "base", "state"):
             current = pull_request()
             if field == "state":
                 current[field] = "closed"
             else:
                 current[field]["sha"] = "d" * 40
-            with self.subTest(field=field), self.assertRaisesRegex(RuntimeError, "stale revision"):
-                self.wait(current=current)
+            with self.subTest(field=field), self.assertRaisesRegex((ValueError, RuntimeError), "stale"):
+                self.select(current=current)
 
 
 class ArchiveTests(unittest.TestCase):
@@ -480,7 +422,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertNotIn("uses", job)
         self.assertNotIn("virus-scan.yml", self.workflows)
 
-    def test_no_pr_code_is_checked_out_before_admission(self):
+    def test_security_and_build_selection_revisions(self):
         gate = self.workflows["pr-security.yml"]
         for job in gate["jobs"].values():
             for step in job["steps"]:
@@ -489,16 +431,19 @@ class WorkflowTests(unittest.TestCase):
                     self.assertIs(step["with"]["persist-credentials"], False)
                     self.assertIs(step["with"]["allow-unsafe-pr-checkout"], True)
                     self.assertNotIn("allow-unsafe-checkout", step["with"])
-        wait = self.workflows["pr-builds.yml"]["jobs"]["admission"]["steps"]
-        self.assertEqual(wait[0]["with"]["ref"], "${{ github.event.pull_request.base.sha }}")
-        self.assertIs(wait[0]["with"]["persist-credentials"], False)
-        self.assertIn("pr_security.py wait", wait[1]["run"])
 
-    def test_every_build_depends_on_admission_and_uses_exact_event_merge(self):
+        selection = self.workflows["pr-builds.yml"]["jobs"]["selection"]["steps"]
+        self.assertEqual(selection[0]["with"]["ref"], "${{ github.sha }}")
+        self.assertIs(selection[0]["with"]["persist-credentials"], False)
+        self.assertIn("pr_security.py select-builds", selection[1]["run"])
+
+    def test_every_build_depends_only_on_selection_and_uses_exact_event_merge(self):
         jobs = self.workflows["pr-builds.yml"]["jobs"]
-        for name in ("linux", "macos", "windows", "line-endings"):
+        self.assertNotIn("needs", jobs["selection"])
+        self.assertNotIn("if", jobs["selection"])
+        for name in ("linux", "windows", "line-endings"):
             with self.subTest(job=name):
-                self.assertEqual(jobs[name]["needs"], "admission")
+                self.assertEqual(jobs[name]["needs"], "selection")
                 self.assertNotIn("always()", jobs[name].get("if", ""))
                 self.assertEqual(jobs[name]["with"]["ref"], "${{ github.sha }}")
                 self.assertEqual(jobs[name]["permissions"], {"contents": "read"})
@@ -520,12 +465,17 @@ class WorkflowTests(unittest.TestCase):
     def test_developer_admission_does_not_depend_on_scan_and_failures_are_reported(self):
         jobs = self.workflows["pr-security.yml"]["jobs"]
         self.assertNotIn("needs", jobs["author"])
-        self.assertEqual(jobs["scan"]["needs"], "author")
-        self.assertEqual(jobs["scan"]["permissions"], {"contents": "read"})
-        self.assertIn("sudo freshclam", jobs["scan"]["steps"][1]["run"])
+        self.assertNotIn("needs", jobs["scan"])
+        self.assertNotIn("if", jobs["scan"])
+        self.assertEqual(jobs["scan"]["permissions"], {"contents": "read", "pull-requests": "read"})
+        self.assertIn("sudo freshclam", jobs["scan"]["steps"][2]["run"])
         self.assertEqual(jobs["result"]["needs"], ["author", "scan"])
-        self.assertIn("always()", jobs["result"]["if"])
+        self.assertEqual(jobs["result"]["if"], "always()")
         self.assertEqual(jobs["result"]["steps"][-1]["env"]["SCAN_RESULT"], "${{ needs.scan.result }}")
+        self.assertEqual(jobs["result"]["steps"][-1]["env"]["HEAD_SHA"],
+                         "${{ github.event.pull_request.head.sha }}")
+        self.assertNotIn("needs.author", json.dumps(jobs["scan"]))
+        self.assertIn("pr_security.py prepare-scan", jobs["scan"]["steps"][1]["run"])
 
     def test_build_summary_fails_for_failed_blocked_or_cancelled_required_jobs(self):
         job = self.workflows["pr-builds.yml"]["jobs"]["result"]
@@ -533,7 +483,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(job["if"], "always()")
         script = job["steps"][0]["run"].split("\n", 1)[1].rsplit("PYTHON", 1)[0]
         results = {name: {"result": "success"} for name in job["needs"]}
-        results["admission"]["outputs"] = {"conventional": "true"}
+        results["selection"]["outputs"] = {"conventional": "true"}
 
         def run(value):
             return subprocess.run([sys.executable, "-c", script],
@@ -546,8 +496,8 @@ class WorkflowTests(unittest.TestCase):
                 changed[name]["result"] = state
                 with self.subTest(job=name, state=state):
                     self.assertNotEqual(run(changed), 0)
-        results["admission"]["outputs"] = {"conventional": "false"}
-        for name in ("linux", "macos", "windows"):
+        results["selection"]["outputs"] = {"conventional": "false"}
+        for name in ("linux", "windows"):
             results[name]["result"] = "skipped"
         self.assertEqual(run(results), 0)
 

@@ -190,14 +190,6 @@ IF (MODE==2 .OR. LEVEL_SET_MODE==0) RETURN
 ALLOCATE(M%LS_WORK1(0:IBAR,0:JBAR))    ; CALL ChkMemErr('VEGE:LEVEL SET','LS_WORK1',IZERO)
 ALLOCATE(M%LS_WORK2(0:IBAR,0:JBAR))    ; CALL ChkMemErr('VEGE:LEVEL SET','LS_WORK2',IZERO)
 
-! Define spread rate across domain (including no burn areas)
-
-ALLOCATE(M%ROS_HEAD(IBAR,JBAR))    ; CALL ChkMemErr('VEGE:LEVEL SET','ROS_HEAD',IZERO)  ; ROS_HEAD => M%ROS_HEAD
-
-! Assign spread rates (i.e., vegetation types) to locations on terrain
-
-ROS_HEAD  = 0.0_EB
-
 ! Flux limiters
 ! LIMITER_LS=1 First order upwinding
 ! LIMITER_LS=2 SUPERBEE
@@ -219,15 +211,8 @@ ALLOCATE(M%MAG_ZT(IBAR,JBAR)); CALL ChkMemErr('VEGE:LEVEL SET','MAG_ZT',IZERO) ;
 
 ! Rothermel 'Phi' factors for effects of Wind and Slope on ROS
 
-ALLOCATE(M%PHI_WS(IBAR,JBAR))   ; CALL ChkMemErr('VEGE:LEVEL SET','PHI_W',IZERO)   ; PHI_WS => M%PHI_WS    ; PHI_WS = 0.0_EB
 ALLOCATE(M%PHI_S_X(IBAR,JBAR))  ; CALL ChkMemErr('VEGE:LEVEL SET','PHI_S_X',IZERO) ; PHI_S_X => M%PHI_S_X
 ALLOCATE(M%PHI_S_Y(IBAR,JBAR))  ; CALL ChkMemErr('VEGE:LEVEL SET','PHI_S_Y',IZERO) ; PHI_S_Y => M%PHI_S_Y
-
-! UMF = wind speed at mid-flame height
-
-ALLOCATE(M%UMF(IBAR,JBAR))    ; CALL ChkMemErr('VEGE:LEVEL SET','UMF',IZERO) ; M%UMF = 0._EB ; UMF => M%UMF
-ALLOCATE(M%THETA_ELPS(IBAR,JBAR))    ; CALL ChkMemErr('VEGE:LEVEL SET','THETA_ELPS',IZERO) ; THETA_ELPS => M%THETA_ELPS
-THETA_ELPS = 0.0_EB ! Normal to fireline
 
 ! ROS in X and Y directions
 
@@ -313,14 +298,12 @@ END SUBROUTINE INITIALIZE_LEVEL_SET_FIRESPREAD_2
 
 SUBROUTINE LEVEL_SET_FIRESPREAD(T,DT,NM)
 
-USE MATH_FUNCTIONS, ONLY: EVALUATE_RAMP
 USE PHYSICAL_FUNCTIONS, ONLY: GET_WIND_AT_HEIGHT
 INTEGER, INTENT(IN) :: NM
 REAL(EB), INTENT(IN) :: T,DT
 INTEGER :: IIG,IW,JJG,IC,OUTPUT_INDEX
 INTEGER :: KDUM,KWIND,ICF,IKT
-REAL(EB) :: UMF_TMP,PHX,PHY,MAG_PHI,PHI_S,PHI_W_X,PHI_W_Y,UMF_X,UMF_Y,ROS_MAG,UMF_MAG,&
-            WIND_FACTOR,ZWIND(2),U_Z(2),V_Z(2),REF_WIND_HEIGHT,WW
+REAL(EB) :: UMF_TMP,ROS_MAG,ZWIND(2),U_Z(2),V_Z(2),REF_WIND_HEIGHT,WW
 
 T_NOW = CURRENT_TIME()
 
@@ -407,80 +390,10 @@ DO JJG=1,JBAR
       IF (SF%VEG_LSET_WIND_HEIGHT<0._EB) &
          UMF_TMP = 1.83_EB / LOG((20.0_EB + 1.18_EB * SF%VEG_LSET_HT) /(0.43_EB * SF%VEG_LSET_HT))  ! Bova et al., Eq. A2
 
-      ! Factor 60 converts U from m/s to m/min which is used in elliptical model.
+      ! Wind at midflame height (m/s), used for the spread rate and for output
 
-      UMF_X = UMF_TMP * U_LS(IIG,JJG) * 60.0_EB
-      UMF_Y = UMF_TMP * V_LS(IIG,JJG) * 60.0_EB
-      UMF_MAG = SQRT(UMF_X**2 + UMF_Y**2)
-
-      ! Adjust wind for output slices
       U_LS(IIG,JJG) = UMF_TMP * U_LS(IIG,JJG)
       V_LS(IIG,JJG) = UMF_TMP * V_LS(IIG,JJG)
-
-      ! Compute wind factor affecting spread rate R(U) = R_0*(1+WIND_FACTOR)
-
-      IF (SF%I_RAMP_LS_WIND>0) THEN
-         WIND_FACTOR = EVALUATE_RAMP(UMF_MAG/60._EB,SF%I_RAMP_LS_WIND)
-      ELSE
-         WIND_FACTOR = SF%C_ROTH * ((3.281_EB * UMF_MAG)**SF%B_ROTH) * SF%BETA_ROTH ! Bova et al., Eq. A1
-      ENDIF
-
-
-      IF (UMF_MAG>TWENTY_EPSILON_EB) THEN
-         PHI_W_X = WIND_FACTOR*UMF_X/UMF_MAG
-         PHI_W_Y = WIND_FACTOR*UMF_Y/UMF_MAG
-      ELSE
-         PHI_W_X = 0.0_EB
-         PHI_W_Y = 0.0_EB
-      ENDIF
-
-      ! Include Rothermel slope factor
-
-      PHI_S = SQRT(PHI_S_X(IIG,JJG)+PHI_S_Y(IIG,JJG))
-
-      IF (PHI_S > 0.0_EB) THEN
-
-         PHX = PHI_W_X + PHI_S_X(IIG,JJG)
-         PHY = PHI_W_Y + PHI_S_Y(IIG,JJG)
-         MAG_PHI = SQRT(PHX**2 + PHY**2)
-
-         ! Total phi (phi_w + phi_s) for use in spread rate section
-
-         PHI_WS(IIG,JJG) = MAG_PHI
-
-         ! Theta_elps is angle of direction (0 to 2pi) of highest spread rate
-         ! 0<=theta_elps<=2pi as measured clockwise from Y-axis
-
-         THETA_ELPS(IIG,JJG) = ATAN2(PHY,PHX)
-
-         ! "Effective midflame windspeed" used in length-to-breadth ratio calculation (spread rate routine)
-         ! is the wind + slope effect obtained by solving Phi_w eqs. above for UMF
-         ! 8/8/13 - Changed phi_ws to Phi_s below to match Farsite, i.e., instead of adding phi_w and phi_s
-         ! and then calculating effective wind speed, phi_s is converted to an effected wind speed and added
-         ! to UMF calculated from the wind. Effective U has units of m/min in Wilson formula.
-         ! 0.3048 ~= 1/3.281
-
-         UMF_TMP = &
-         0.3048_EB/PHI_S*(SF%BETA_ROTH*PHI_S/SF%C_ROTH)**(1._EB/SF%B_ROTH)
-
-         UMF_X = UMF_X + UMF_TMP*PHI_S_X(IIG,JJG)
-         UMF_Y = UMF_Y + UMF_TMP*PHI_S_Y(IIG,JJG)
-
-      ELSE
-
-         PHI_WS(IIG,JJG) = SQRT(PHI_W_X**2 + PHI_W_Y**2)
-         THETA_ELPS(IIG,JJG) = ATAN2(PHI_W_Y,PHI_W_X)
-
-      ENDIF
-
-      UMF(IIG,JJG) = SQRT(UMF_X**2 + UMF_Y**2)  ! U in Eq. A6, Bova et al.
-
-      ! The following two lines convert ATAN2 output to compass system (0 to 2 pi CW from +Y-axis)
-
-      THETA_ELPS(IIG,JJG) = PIO2 - THETA_ELPS(IIG,JJG)
-      IF (THETA_ELPS(IIG,JJG) < 0.0_EB) THETA_ELPS(IIG,JJG) = 2.0_EB*PI + THETA_ELPS(IIG,JJG)
-
-      IF (SF%VEG_LSET_ROS_00 > 0._EB) ROS_HEAD(IIG,JJG) = SF%VEG_LSET_ROS_00*(1._EB + PHI_WS(IIG,JJG))  ! Bova et al., Eq. A3
 
    ENDDO
 ENDDO
@@ -746,10 +659,12 @@ END SUBROUTINE GET_BOUNDARY_VALUES
 
 SUBROUTINE LEVEL_SET_SPREAD_RATE
 
+USE MATH_FUNCTIONS, ONLY: EVALUATE_RAMP
 INTEGER :: I,J,IM1,IP1,JM1,JP1
-REAL(EB) :: DPHIDX,DPHIDY,F_EAST,F_WEST,F_NORTH,F_SOUTH,MAG_F
+REAL(EB) :: DPHIDX,DPHIDY,F_EAST,F_WEST,F_NORTH,F_SOUTH,MAG_F,ROS_MAG,SLOPE_DIR
 REAL(EB) :: COS_THETA,SIN_THETA,XSF,YSF,UMF_DUM
 REAL(EB) :: AROS,A_ELPS,A_ELPS2,BROS,B_ELPS2,B_ELPS,C_ELPS,DENOM,ROS_TMP,LB,LBD,HB
+REAL(EB) :: UMF_X,UMF_Y,UMF_MAG,UMF_TMP,WIND_FACTOR,PHI_W_X,PHI_W_Y,PHI_S,PHX,PHY,MAG_PHI,THETA_ELPS
 REAL(EB), DIMENSION(:) :: NORMAL_FIRELINE(2)
 
 IF (PREDICTOR) THEN
@@ -791,20 +706,87 @@ FLUX_ILOOP: DO J=1,JBAR
         YSF=0._EB
       ENDIF
 
+      SF => SURFACE(LS_SURF_INDEX(I,J))
+
       ! ROS does not change with wind or slope
-      IF (SURFACE(LS_SURF_INDEX(I,J))%VEG_LSET_ROS_FIXED) THEN
-         SR_X_LS(I,J) = SURFACE(LS_SURF_INDEX(I,J))%VEG_LSET_ROS_00*NORMAL_FIRELINE(1) !spread rate components
-         SR_Y_LS(I,J) = SURFACE(LS_SURF_INDEX(I,J))%VEG_LSET_ROS_00*NORMAL_FIRELINE(2)
+      IF (SF%VEG_LSET_ROS_FIXED) THEN
+         SR_X_LS(I,J) = SF%VEG_LSET_ROS_00*NORMAL_FIRELINE(1) !spread rate components
+         SR_Y_LS(I,J) = SF%VEG_LSET_ROS_00*NORMAL_FIRELINE(2)
       ELSE
-         ! Effective wind direction (theta) is clockwise from y-axis (Richards 1990)
-         COS_THETA = COS(THETA_ELPS(I,J))
-         SIN_THETA = SIN(THETA_ELPS(I,J))
+         ! Surfaces without level set spread have zero spread rate (SR_X_LS and SR_Y_LS are zeroed above)
+         IF (.NOT. SF%VEG_LSET_SPREAD) CYCLE
 
-         ROS_TMP = ROS_HEAD(I,J)
+         ! Richards/FARSITE ellipse model: build the effective wind+slope direction and magnitude, then project the
+         ! ellipse spread rates onto x-y components. Factor 60 converts U from m/s to m/min for the ellipse model.
 
-         ! Magnitude of wind speed at midflame height must be in units of m/s here
+         UMF_X = 60._EB*U_LS(I,J)
+         UMF_Y = 60._EB*V_LS(I,J)
+         UMF_MAG = SQRT(UMF_X**2 + UMF_Y**2)
 
-         UMF_DUM = UMF(I,J)/60.0_EB
+         ! Compute wind factor affecting spread rate R(U) = R_0*(1+WIND_FACTOR)
+
+         IF (SF%I_RAMP_LS_WIND>0) THEN
+            WIND_FACTOR = EVALUATE_RAMP(UMF_MAG/60._EB,SF%I_RAMP_LS_WIND)
+         ELSE
+            WIND_FACTOR = SF%C_ROTH * ((3.281_EB * UMF_MAG)**SF%B_ROTH) * SF%BETA_ROTH ! Bova et al., Eq. A1
+         ENDIF
+
+         IF (UMF_MAG>TWENTY_EPSILON_EB) THEN
+            PHI_W_X = WIND_FACTOR*UMF_X/UMF_MAG
+            PHI_W_Y = WIND_FACTOR*UMF_Y/UMF_MAG
+         ELSE
+            PHI_W_X = 0.0_EB
+            PHI_W_Y = 0.0_EB
+         ENDIF
+
+         ! Include Rothermel slope factor
+
+         PHI_S = SQRT(PHI_S_X(I,J)**2+PHI_S_Y(I,J)**2)
+
+         IF (PHI_S > 0.0_EB) THEN
+
+            ! Total phi (phi_w + phi_s) for the head fire spread rate
+
+            PHX = PHI_W_X + PHI_S_X(I,J)
+            PHY = PHI_W_Y + PHI_S_Y(I,J)
+            MAG_PHI = SQRT(PHX**2 + PHY**2)
+
+            ! THETA_ELPS is the direction of highest spread rate
+
+            THETA_ELPS = ATAN2(PHY,PHX)
+
+            ! "Effective midflame windspeed" used in length-to-breadth ratio calculation
+            ! is the wind + slope effect obtained by solving Phi_w eqs. above for UMF
+            ! 8/8/13 - Changed phi_ws to Phi_s below to match Farsite, i.e., instead of adding phi_w and phi_s
+            ! and then calculating effective wind speed, phi_s is converted to an effected wind speed and added
+            ! to UMF calculated from the wind. Effective U has units of m/min in Wilson formula.
+            ! 0.3048 ~= 1/3.281
+
+            UMF_TMP = 0.3048_EB/PHI_S*(PHI_S/(SF%C_ROTH*SF%BETA_ROTH))**(1._EB/SF%B_ROTH)
+
+            UMF_X = UMF_X + UMF_TMP*PHI_S_X(I,J)
+            UMF_Y = UMF_Y + UMF_TMP*PHI_S_Y(I,J)
+
+         ELSE
+
+            MAG_PHI = SQRT(PHI_W_X**2 + PHI_W_Y**2)
+            THETA_ELPS = ATAN2(PHI_W_Y,PHI_W_X)
+
+         ENDIF
+
+         ! Convert ATAN2 output to compass system (0 to 2 pi CW from +Y-axis, Richards 1990)
+
+         THETA_ELPS = PIO2 - THETA_ELPS
+         IF (THETA_ELPS < 0.0_EB) THETA_ELPS = 2.0_EB*PI + THETA_ELPS
+
+         COS_THETA = COS(THETA_ELPS)
+         SIN_THETA = SIN(THETA_ELPS)
+
+         ROS_TMP = SF%VEG_LSET_ROS_00*(1._EB + MAG_PHI)  ! Bova et al., Eq. A3
+
+         ! Magnitude of effective wind speed at midflame height must be in units of m/s here (U in Eq. A6, Bova et al.)
+
+         UMF_DUM = SQRT(UMF_X**2 + UMF_Y**2)/60.0_EB
 
          ! Length to breadth ratio of ellipse based on effective UMF (Bova et al., Eq. A6)
 
@@ -846,9 +828,12 @@ FLUX_ILOOP: DO J=1,JBAR
          SR_Y_LS(I,J) = DENOM * (-A_ELPS2*SIN_THETA*BROS - B_ELPS2*COS_THETA*AROS) + C_ELPS*COS_THETA  ! Bova et al., Eq. A9
 
          ! Project spread rates from slope to horizontal plane
-
-         IF (ABS(DZTDX(I,J)) > 0._EB) SR_X_LS(I,J) = SR_X_LS(I,J) * ABS(COS(ATAN(DZTDX(I,J))))
-         IF (ABS(DZTDY(I,J)) > 0._EB) SR_Y_LS(I,J) = SR_Y_LS(I,J) * ABS(COS(ATAN(DZTDY(I,J))))
+         ROS_MAG = SQRT(SR_X_LS(I,J)**2 + SR_Y_LS(I,J)**2)
+         IF (ROS_MAG > TWENTY_EPSILON_EB) THEN
+            SLOPE_DIR = (DZTDX(I,J)*SR_X_LS(I,J) + DZTDY(I,J)*SR_Y_LS(I,J))/ROS_MAG
+            SR_X_LS(I,J) = SR_X_LS(I,J)/SQRT(1._EB+SLOPE_DIR**2)
+            SR_Y_LS(I,J) = SR_Y_LS(I,J)/SQRT(1._EB+SLOPE_DIR**2)
+         ENDIF
 
       ENDIF
 

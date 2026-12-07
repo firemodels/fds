@@ -1467,6 +1467,7 @@ EDGE_DIRECTION_2: SELECT CASE(IEC)
                ZK  = MIN( REAL(MM%KBAR,EB)+ONE_M_EPS , MM%CELLSK(NINT((M%Z(KK)-MM%ZS)*MM%RDZINT))+1._EB )
                KKO = MIN(MM%KBAR,MAX(1,FLOOR(ZK)))
                ED%EDGE_INTERPOLATION_FACTOR(1) = ZK-KKO
+               ED%GHOST_WEIGHT(1) = WEIGHT_OF_OTHER_MESH(M%DY(JJ),MM%DY(JJO))
                ED%KKO_1 = KKO
             CASE(3)
                IF (IOR>0) ED%NOM_2 = -NOM
@@ -1476,6 +1477,7 @@ EDGE_DIRECTION_2: SELECT CASE(IEC)
                YJ  = MIN( REAL(MM%JBAR,EB)+ONE_M_EPS , MM%CELLSJ(NINT((M%Y(JJ)-MM%YS)*MM%RDYINT))+1._EB )
                JJO = MIN(MM%JBAR,MAX(1,FLOOR(YJ)))
                ED%EDGE_INTERPOLATION_FACTOR(2) = YJ-JJO
+               ED%GHOST_WEIGHT(2) = WEIGHT_OF_OTHER_MESH(M%DZ(KK),MM%DZ(KKO))
                ED%JJO_2 = JJO
                ED%KKO_2 = KKO
          END SELECT
@@ -1505,6 +1507,7 @@ EDGE_DIRECTION_2: SELECT CASE(IEC)
                ZK  = MIN( REAL(MM%KBAR,EB)+ONE_M_EPS , MM%CELLSK(NINT((M%Z(KK)-MM%ZS)*MM%RDZINT))+1._EB )
                KKO = MIN(MM%KBAR,MAX(1,FLOOR(ZK)))
                ED%EDGE_INTERPOLATION_FACTOR(2) = ZK-KKO
+               ED%GHOST_WEIGHT(2) = WEIGHT_OF_OTHER_MESH(M%DX(II),MM%DX(IIO))
                ED%KKO_2 = KKO
             CASE( 3)
                IF (IOR>0) ED%NOM_1 = -NOM
@@ -1513,6 +1516,7 @@ EDGE_DIRECTION_2: SELECT CASE(IEC)
                XI  = MIN( REAL(MM%IBAR,EB)+ONE_M_EPS , MM%CELLSI(NINT((M%X(II)-MM%XS)*MM%RDXINT))+1._EB )
                IIO = MIN(MM%IBAR,MAX(1,FLOOR(XI)))
                ED%EDGE_INTERPOLATION_FACTOR(1) = XI-IIO
+               ED%GHOST_WEIGHT(1) = WEIGHT_OF_OTHER_MESH(M%DZ(KK),MM%DZ(KKO))
                ED%IIO_1 = IIO
                ED%JJO_1 = JJO
                ED%KKO_1 = KKO
@@ -1542,6 +1546,7 @@ EDGE_DIRECTION_2: SELECT CASE(IEC)
                YJ  = MIN( REAL(MM%JBAR,EB)+ONE_M_EPS , MM%CELLSJ(NINT((M%Y(JJ)-MM%YS)*MM%RDYINT))+1._EB )
                JJO = MIN(MM%JBAR,MAX(1,FLOOR(YJ)))
                ED%EDGE_INTERPOLATION_FACTOR(1) = YJ-JJO
+               ED%GHOST_WEIGHT(1) = WEIGHT_OF_OTHER_MESH(M%DX(II),MM%DX(IIO))
                ED%JJO_1 = JJO
                ED%KKO_1 = KKO
             CASE( 2)
@@ -1551,6 +1556,7 @@ EDGE_DIRECTION_2: SELECT CASE(IEC)
                XI  = MIN( REAL(MM%IBAR,EB)+ONE_M_EPS , MM%CELLSI(NINT((M%X(II)-MM%XS)*MM%RDXINT))+1._EB )
                IIO = MIN(MM%IBAR,MAX(1,FLOOR(XI)))
                ED%EDGE_INTERPOLATION_FACTOR(2) = XI-IIO
+               ED%GHOST_WEIGHT(2) = WEIGHT_OF_OTHER_MESH(M%DY(JJ),MM%DY(JJO))
                ED%IIO_2 = IIO
                ED%JJO_2 = JJO
                ED%KKO_2 = KKO
@@ -1560,6 +1566,22 @@ EDGE_DIRECTION_2: SELECT CASE(IEC)
 END SELECT EDGE_DIRECTION_2
 
 END SUBROUTINE DEFINE_EDGE
+
+
+!> \brief Weight of the other mesh's velocity in the ghost value at an interpolated boundary
+!> \param DX_OWN Size of this mesh's cell normal to the boundary (m)
+!> \param DX_OTHER Size of the other mesh's cell normal to the boundary (m)
+!> \details The ghost cell center lies DX_OWN from this mesh's cell center, the other mesh's cell center lies
+!> (DX_OWN+DX_OTHER)/2 from it. Cells of equal size, to the round-off of their coordinates, get exactly 1.
+
+REAL(EB) FUNCTION WEIGHT_OF_OTHER_MESH(DX_OWN,DX_OTHER)
+
+REAL(EB), INTENT(IN) :: DX_OWN,DX_OTHER
+
+WEIGHT_OF_OTHER_MESH = 2._EB*DX_OWN/(DX_OWN+DX_OTHER)
+IF (ABS(WEIGHT_OF_OTHER_MESH-1._EB)<1.E-6_EB) WEIGHT_OF_OTHER_MESH = 1._EB
+
+END FUNCTION WEIGHT_OF_OTHER_MESH
 
 
 !> \brief Create arrays by which info is to exchanged across meshes

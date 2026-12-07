@@ -7,7 +7,7 @@ endif ()
 
 project(
     fds
-    VERSION 6.9.1
+    VERSION 6.11.2
     LANGUAGES Fortran
 )
 enable_language(Fortran)
@@ -29,6 +29,7 @@ set(MKL_LINK static CACHE STRING "Linking method for MKL (static or dynamic)")
 set_property(CACHE MKL_LINK PROPERTY STRINGS static dynamic)
 
 add_executable(fds
+    Source/vers.f90
     Source/main.f90
     Source/vers.f90
     Source/prec.f90
@@ -77,16 +78,16 @@ if (NOT(BUILD_DATE))
     string(TIMESTAMP BUILD_DATE "%b %d, %Y  %H:%M:%S ")
 endif()
 if (NOT(GIT_DATE))
-    execute_process(COMMAND git log -1 --format=%cd          OUTPUT_VARIABLE GIT_DATE       OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND git log -1 --format=%cd          WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE GIT_DATE       OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 endif()
 if (NOT(GIT_BRANCH))
-    execute_process(COMMAND git rev-parse --abbrev-ref HEAD  OUTPUT_VARIABLE GIT_BRANCH     OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND git rev-parse --abbrev-ref HEAD  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE GIT_BRANCH     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 endif()
 if (NOT(GIT_HASH))
-    execute_process(COMMAND git describe --long --abbrev=7   OUTPUT_VARIABLE GIT_HASH       OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND git describe --long --abbrev=7   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE GIT_HASH       OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 endif()
 if (NOT(GIT_DIRTY))
-    execute_process(COMMAND git diff --shortstat Source/*.f90 OUTPUT_VARIABLE GIT_DIRTY)
+    execute_process(COMMAND git diff --shortstat Source/*.f90 WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE GIT_DIRTY ERROR_QUIET)
 endif()
 if (GIT_DIRTY STREQUAL "")
     set(GIT_STAT "")
@@ -148,7 +149,11 @@ endif()
 # If we are using the old Intel Fortran compiler (ifort) suppress the warning
 # that this is an old compiler.
 if(CMAKE_Fortran_COMPILER_ID STREQUAL "Intel" )
-    target_compile_options(fds PRIVATE /Qdiag-disable:10448)
+    if(WIN32)
+        target_compile_options(fds PRIVATE /Qdiag-disable:10448)
+    else()
+        target_compile_options(fds PRIVATE -diag-disable=10448)
+    endif()
 endif()
 
 if(WIN32)
@@ -236,7 +241,9 @@ if(USE_SUNDIALS)
         set(EXAMPLES_ENABLE_F2003 OFF CACHE BOOL "" FORCE)
         set(EXAMPLES_INSTALL OFF CACHE BOOL "" FORCE)
         set(ENABLE_OPENMP ON CACHE BOOL "" FORCE)
-        set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+        if(NOT WIN32)
+            set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+        endif()
         if(HYPRE_FOUND)
             if(NOT USE_SYSTEM_HYPRE)
                 set(ENABLE_HYPRE OFF CACHE BOOL "" FORCE)

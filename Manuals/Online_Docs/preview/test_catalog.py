@@ -1,4 +1,4 @@
-"""Catalog publication checks without TeX, translation, or a browser."""
+"""Catalog publication checks without TeX or a browser."""
 import json
 from pathlib import Path
 import tempfile
@@ -22,8 +22,6 @@ class CatalogTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             self.edition(root, 'tech-guide', 'tech')
-            spanish = self.edition(root, 'tech-guide', 'tech', 'es')
-            (spanish / 'chapter.html').unlink()
             self.edition(root, 'user-guide', 'user', complete=False)
             self.edition(root, 'config-guide', 'user')
             entries = catalog_entries(root)
@@ -38,7 +36,7 @@ class CatalogTests(unittest.TestCase):
             doc = html.parse(str(root / 'index.html'))
             self.assertEqual(len(doc.xpath('//main/h1')), 1)
             self.assertEqual(doc.xpath('//section/h3/a/text()'), ['User Guide'])
-            self.assertEqual(doc.xpath('//select[@id="catalog-language"]/option/@value'), ['en'])
+            self.assertFalse(doc.xpath('//select'))
             self.assertFalse(doc.xpath('//section/nav'))
             for href in doc.xpath('//section//a/@href'):
                 self.assertTrue((root / href).is_file())
