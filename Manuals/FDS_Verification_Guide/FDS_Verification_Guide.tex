@@ -7490,27 +7490,25 @@ The level set model refers to an approach for solving parameterized fire spread 
 \subsection{Elliptical Fire Spread}
 One possible approach for advancing the fire front, and the default for level set in FDS, is to assume that point ignitions grow in an elliptical shape. Thus, the spread rate at any point along the front can be determined by assuming elliptical growth from this point (Huygens' principle)~\cite{Richards:1990,Finney:FARSITE}. The shape of the ellipse is determined by the Rothermel fire spread equation~\cite{Rothermel:1972} and empirical assumptions regarding the length-to-breadth ratio~\cite{Anderson:1983} and the head-to-backing fire spread ratio~\cite{Finney:FARSITE}. The orientation of the ellipse at a given point along the fireline is determined by the angle between the normal vector to the fireline and the vector summation of the wind and slope direction (with slope treated as an effective wind). Further details of the relevant equations and the solution technique employed in FDS can be found in Bova et al.~\cite{Bova:IJWF2015}.
 
-In the simplest configuration of a static uniform wind field (\ct{LEVEL_SET_MODE = 1}), a uniform slope, and a uniform fuel it is possible to solve the equations for elliptical spread directly and to calculate the spread in all directions from a point ignition. This allows verification of the algorithm in FDS. Four cases are configured to test the influence of wind and slope:
+In the simplest configuration of a static uniform wind field (\ct{LEVEL_SET_MODE = 1}), a uniform slope, and a uniform fuel it is possible to solve the equations for elliptical spread directly and to calculate the spread in all directions from a point ignition. This allows verification of the algorithm in FDS. Two cases are configured to test the influence of wind and slope, each containing two independent meshes: one with flat terrain and one with a \qty{30}{\degree} slope oriented to the northeast.
 
 \begin{itemize}
-  \item \ct{LS_ellipse_0ms_00deg.fds}: no wind and no slope;
-  \item \ct{LS_ellipse_5ms_00deg.fds}: a \SI[per-mode=symbol]{5}{\meter\per\second} wind from the west and no slope;
-  \item \ct{LS_ellipse_0ms_30deg.fds}: no wind and a \SI{30}{\degree} slope oriented to the northeast;
-  \item \ct{LS_ellipse_5ms_30deg.fds}: a \SI[per-mode=symbol]{5}{\meter\per\second} wind from the west and a \SI{30}{\degree} slope oriented to the northeast.
+  \item \ct{LS_ellipse_0ms.fds}: no wind;
+  \item \ct{LS_ellipse_5ms.fds}: a \qty[per-mode=symbol]{5}{\meter\per\second} wind from the west.
 \end{itemize}
 
-The cases involve a point ignition at $(x,y) = (0,0)$ and a fuel with an arbitrary zero-wind zero-slope spread rate (\ct{VEG_LSET_ROS_00}) of \SI[per-mode=symbol]{0.05}{\meter\per\second}. The fuel layer has the default packing ratio (\ct{VEG_LSET_BETA}) of 0.01 and surface-to-volume ratio (\ct{VEG_LSET_SIGMA}) of \SI[per-mode=reciprocal]{5000}{\per\meter}, which are used to calculate the effect of wind and slope on fire spread~\cite{Rothermel:1972}. The default fuel height (\ct{VEG_LSET_HT}) of \SI{0.2}{\meter} is also applied, which is used to calculate the mid-flame wind speed from the value of the wind aloft~\cite{Andrews:2012}.
+Each mesh is ignited in a single \qty{0.2}{\meter} grid cell at its center, and the fuel has an arbitrary zero-wind zero-slope spread rate (\ct{VEG_LSET_ROS_00}) of \qty[per-mode=symbol]{0.05}{\meter\per\second}. The fuel layer has the default packing ratio (\ct{VEG_LSET_BETA}) of 0.01 and surface-to-volume ratio (\ct{VEG_LSET_SIGMA}) of \qty[per-mode=reciprocal]{5000}{\per\meter}, which are used to calculate the effect of wind and slope on fire spread~\cite{Rothermel:1972}. The default fuel height (\ct{VEG_LSET_HT}) of \qty{0.2}{\meter} is also applied, which is used to calculate the mid-flame wind speed from the value of the wind aloft~\cite{Andrews:2012}.
 
 The shapes of the fire fronts are shown in Figure~\ref{fig:level_set_ellipse}. The empirical model gives spread rates along the sloped surface; these are projected onto the horizontal plane using the terrain slope in the direction of spread, $R_{\rm h} = R/\sqrt{1+s^2}$. The relative errors between the FDS cases and the empirical model are shown in Figure~\ref{fig:level_set_ellipse_error}.
 
 \begin{figure}[ht]
 \begin{center}
 \begin{tabular}{cc}
- \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_ellipse_00deg.pdf}&
- \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_ellipse_30deg.pdf}\\
+ \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_ellipse_0ms.pdf}&
+ \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_ellipse_5ms.pdf}\\
 \end{tabular}
 \end{center}
- \caption[Level set fire front ellipse shape]{Expected versus predicted shape of fire front, in horizontal projection, after a period of \SI{10}{\second}. The cases on the left are for zero slope, and those on the right have \SI{30}{\degree} slope oriented to the northeast.}
+ \caption[Level set fire front ellipse shape]{Expected versus predicted shape of fire front with the elliptical model. Perimeters are shown in horizontal projection after a period of \qty{10}{\second}. The cases on the left have no wind, and those on the right have a \qty[per-mode=symbol]{5}{\meter\per\second} wind from the west. Each plot compares flat terrain to a \qty{30}{\degree} slope oriented to the northeast, relative to the ignition point.}
 \label{fig:level_set_ellipse}
 \end{figure}
 
