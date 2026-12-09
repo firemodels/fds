@@ -181,6 +181,8 @@ $QFDS -p 3 -d Complex_Geometry thin_object_mass.fds
 $QFDS -p 2 -d Complex_Geometry geom_frozen_gas_unfreeze.fds
 $QFDS -d Complex_Geometry geom_helium_air_isothermal_1mesh.fds
 $QFDS -p 4 -d Complex_Geometry geom_helium_air_isothermal_4mesh.fds
+$QFDS -d Complex_Geometry geom_burner_blocked_edges_N16_1mesh.fds
+$QFDS -p 4 -d Complex_Geometry geom_burner_blocked_edges_N16_4mesh.fds
 $QFDS -d Complex_Geometry gable_building_wind_45deg_N32_1mesh.fds
 $QFDS -p 8 -d Complex_Geometry gable_building_wind_45deg_N32_8mesh.fds
 
