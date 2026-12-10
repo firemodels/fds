@@ -127,6 +127,19 @@ As a vector, this virtual wind acts in the direction of the slope
 \mathbf{U}_{\rm s} = \frac{U_{\rm s}}{\phi_{\rm S}} \left(\phi_{\mathrm{S},x},\phi_{\mathrm{S},y}\right)
 \end{equation}
 
+\subsection{Vector Model}
+
+As an alternative to the elliptical model, the spread rate can be computed directly in the direction of the unit normal to the fireline, $\hat{\mathbf{n}} = -\nabla \phi / |\nabla \phi|$, which is perpendicular to $(x_s,y_s)$. The midflame wind and the terrain slope are projected onto this direction, and only the components driving the front forward are retained
+\begin{gather}
+U_{\rm mf,n} = \max\left(0, \mathbf{U}_{\rm mf} \cdot \hat{\mathbf{n}}\right) \\[8pt]
+s_{\rm n} = \max\left(0, \nabla z \cdot \hat{\mathbf{n}}\right)
+\end{gather}
+The Rothermel wind and slope factors are then evaluated with these components, $\phi_{\rm W}(U_{\rm mf,n})$ from Eq.~\ref{eq:roth_wind} and $\phi_{\rm S}(s_{\rm n})$ from Eq.~\ref{eq:roth_slope} with $\tan \Phi = s_{\rm n}$, and the spread rate along the surface acts in the normal direction
+\begin{equation}
+(R_{x'},R_{y'}) = R_0 \, (1 + \phi_{\rm W} + \phi_{\rm S}) \, \hat{\mathbf{n}}
+\end{equation}
+This is the form used in other level set fire spread models, such as WRF-SFIRE. Flanking and backing fires spread at $R_0$. As with the elliptical model, the spread rates are projected onto the horizontal plane using the terrain slope in the direction of spread. Because $\hat{\mathbf{n}}$ is computed from the discrete gradient of the level set function, the spread rate in this model is more sensitive to the orientation of the fireline relative to the grid than the elliptical model.
+
 \subsection{Midflame Wind Speed}
 
 Both the elliptical growth model for two-dimensional spread and the Rothermel model for determining the maximum spread rate assume a reference wind speed at ``midflame'' height. This is not trivial to define and the default approach in FDS is to copy the assumption made in common operational fire models. This assumption is that the midflame height is one fuel bed height above the top of the fuel. Further, the wind speed at this height is inferred by assuming a logarithmic flow profile and sampling a reference wind speed, $\mathbf{U}_{\rm ref}$, at 6.1~m above the ground (equivalent to a standard 20~ft weather station measurement)~\cite{Andrews:2012}. The wind speed is then calculated as
