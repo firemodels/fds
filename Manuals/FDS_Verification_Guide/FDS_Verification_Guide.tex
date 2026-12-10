@@ -7522,6 +7522,44 @@ The shapes of the fire fronts are shown in Figure~\ref{fig:level_set_ellipse}. T
 \label{fig:level_set_ellipse_error}
 \end{figure}
 
+\subsection{Vector Fire Spread}
+\label{LS_vector}
+
+With \ct{LEVEL_SET_PROJECTION_MODE='VECTOR'} on the \ct{MISC} line, the fire front spreads along its normal, $\hat{\mathbf{n}}$, at the rate
+\begin{equation}
+R = R_0 \left( 1 + \phi_{\rm W}(U_{\rm mf,n}) + \phi_{\rm S}(s_{\rm n}) \right) \quad ; \quad
+U_{\rm mf,n} = \max\left(0, \mathbf{U}_{\rm mf} \cdot \hat{\mathbf{n}}\right) \quad ; \quad
+s_{\rm n} = \max\left(0, \nabla z \cdot \hat{\mathbf{n}}\right)
+\end{equation}
+where $\phi_{\rm W}$ and $\phi_{\rm S}$ are the Rothermel wind and slope factors, $\mathbf{U}_{\rm mf}$ is the midflame wind, and $\nabla z$ is the terrain gradient. The cases \ct{LS_vector_0ms.fds} and \ct{LS_vector_5ms.fds} are identical to the elliptical cases above except for this parameter.
+
+The front that grows from a point ignition is the Wulff shape of the horizontal normal spread rate, $F(\hat{\mathbf{n}}) = R/\sqrt{1+(\nabla z \cdot \hat{\mathbf{n}})^2}$: the region that lies behind every straight front $\mathbf{x} \cdot \hat{\mathbf{n}} = F(\hat{\mathbf{n}}) \, t$. Its extent in a direction $\hat{\mathbf{d}}$ after a time $t$ is
+\begin{equation}
+t \, \min_{\hat{\mathbf{n}} \cdot \hat{\mathbf{d}} > 0} \frac{F(\hat{\mathbf{n}})}{\hat{\mathbf{n}} \cdot \hat{\mathbf{d}}}
+\end{equation}
+The expected and predicted fronts, using the same domains and fuel parameters as the previous elliptical example, are shown in Figure~\ref{fig:level_set_vector}. The relative errors are in Figure~\ref{fig:level_set_vector_error}.
+
+\begin{figure}[ht]
+\begin{center}
+\begin{tabular}{cc}
+ \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_vector_0ms.pdf}&
+ \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_vector_5ms.pdf}\\
+\end{tabular}
+\end{center}
+ \caption[Level set fire front vector shape]{Expected versus predicted shape of fire front with the vector model. Perimeters are shown in horizontal projection after a period of \qty{10}{\second}. The cases on the left have no wind, and those on the right have a \qty[per-mode=symbol]{5}{\meter\per\second} wind from the west. Each plot compares flat terrain to a \qty{30}{\degree} slope oriented to the northeast, relative to the ignition point.}
+\label{fig:level_set_vector}
+\end{figure}
+
+\begin{figure}[ht]
+\begin{center}
+\begin{tabular}{c}
+ \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_vector_error.pdf}
+\end{tabular}
+\end{center}
+ \caption[Level set fire front vector error]{Relative error between FDS and the vector model. FDS spread rates are obtained from arrival times at devices placed \qty{4}{\meter} from the ignition point at compass angle increments of \qty{45}{\degree}.}
+\label{fig:level_set_vector_error}
+\end{figure}
+
 \subsection{Custom Wind Function}
 \label{LS_wind_ramp}
 

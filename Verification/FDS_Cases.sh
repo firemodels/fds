@@ -910,6 +910,8 @@ $QFDS -d WUI hot_rods.fds
 $QFDS -d WUI level_set_fuel_model_1.fds
 $QFDS -p 2 -d WUI LS_ellipse_0ms.fds
 $QFDS -p 2 -d WUI LS_ellipse_5ms.fds
+$QFDS -p 2 -d WUI LS_vector_0ms.fds
+$QFDS -p 2 -d WUI LS_vector_5ms.fds
 $QFDS -d WUI LS_terrain_open_boundary.fds
 $QFDS -d WUI LS_wind_ramp_lin.fds
 $QFDS -d WUI LS_wind_ramp_quad.fds
