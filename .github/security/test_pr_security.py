@@ -449,18 +449,28 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(jobs[name]["permissions"], {"contents": "read"})
                 self.assertNotIn("secrets", jobs[name])
 
-    def test_only_author_and_report_jobs_have_write_permissions(self):
+    def test_only_author_report_and_pages_jobs_have_write_permissions(self):
         for name, workflow in self.workflows.items():
             for job_name, job in workflow["jobs"].items():
                 permissions = job.get("permissions", workflow.get("permissions", {}))
                 writes = [key for key, value in permissions.items() if value == "write"]
                 if name == "pr-security.yml" and job_name in ("author", "result"):
                     self.assertEqual(writes, ["statuses"])
+                elif name == "deploy-online-docs.yml" and job_name == "deploy":
+                    self.assertEqual(permissions, {"contents": "read", "pages": "write", "id-token": "write"})
                 else:
                     self.assertEqual(writes, [])
                 if name != "pr-security.yml":
                     for step in job.get("steps", []):
                         self.assertNotIn("allow-unsafe-pr-checkout", step.get("with", {}))
+
+    def test_pages_deployment_is_manual_only_on_central_master(self):
+        workflow = self.workflows["deploy-online-docs.yml"]
+        self.assertEqual(set(workflow.get("on", workflow.get("true"))), {"workflow_dispatch"})
+        self.assertEqual(set(workflow["jobs"]), {"deploy"})
+        job = workflow["jobs"]["deploy"]
+        self.assertEqual(job["if"], "github.repository == 'firemodels/fds' && github.ref == 'refs/heads/master'")
+        self.assertEqual(job["environment"]["name"], "github-pages")
 
     def test_developer_admission_does_not_depend_on_scan_and_failures_are_reported(self):
         jobs = self.workflows["pr-security.yml"]["jobs"]

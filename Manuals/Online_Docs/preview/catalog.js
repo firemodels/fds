@@ -37,7 +37,7 @@ function renderCatalog(manuals, language) {
   document.querySelector(".intro").textContent = labels.intro;
   document.querySelector(".brand small").textContent = labels.technical;
   document.querySelector(".skip-link").textContent = labels.skip;
-  document.querySelector("footer").textContent = labels.footer;
+  document.querySelector(".footer-description").textContent = labels.footer;
   const sections = [];
   for (const [group, heading] of [["technical", labels.technicalGroup], ["user", labels.userGroup]]) {
     const members = manuals.filter(m => (m.key === "user") === (group === "user"));
