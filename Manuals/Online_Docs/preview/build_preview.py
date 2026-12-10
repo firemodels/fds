@@ -420,10 +420,10 @@ def reader_link(href, current, filename_map, id_files):
     return href
 
 
-def missing_reference_link(link, href, labels, id_files, filename_map):
-    """Recover omitted TeX4ht label anchors using the authoritative PDF metadata."""
+def internal_reference_link(link, href, labels, id_files, filename_map):
+    """Use PDF reference numbers and recover omitted TeX4ht label anchors."""
     url = urlsplit(href)
-    if (url.scheme or url.netloc or not url.fragment or url.fragment in id_files
+    if (url.scheme or url.netloc or not url.fragment
             or (url.path and url.path not in filename_map)):
         return href
     for comment in link.xpath('./comment()'):
@@ -431,8 +431,11 @@ def missing_reference_link(link, href, labels, id_files, filename_map):
         target = labels.get(match[1]) if match else None
         if target and target['destination'] and '\\' not in target['number']:
             for child in list(link):
-                link.remove(child)
+                if not isinstance(child, etree._Comment):
+                    link.remove(child)
             link.text = target['number']
+            if url.fragment in id_files:
+                return href
             return 'full-guide.pdf#nameddest=' + target['destination']
     return href
 
@@ -504,7 +507,7 @@ def make_reader(tex, site, fallbacks, pages=None, full=False, manual=TECH):
             if key is None:
                 continue
             href = link.get(key)
-            href = missing_reference_link(link, href, pdf_labels, id_files, filename_map)
+            href = internal_reference_link(link, href, pdf_labels, id_files, filename_map)
             link.set(key, reader_link(href, page['file'], filename_map, id_files))
             if 'full-guide.pdf' in href or href.startswith('external-manuals/'):
                 link.set('title', 'Open this reference in the full PDF manual')
