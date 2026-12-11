@@ -117,7 +117,6 @@ REAL(EB) :: WAYPOINTS(30,3) !< Duct waypoints (m)
 REAL(EB) :: CURVE_TEMP !< Temperature for fan curve
 LOGICAL :: DEBUG !< Flag indicating known values are output to smokeview for debugging
 LOGICAL :: ROUND !< Flag indicating DUCT has a round cross-section
-LOGICAL :: SQUARE !< Flag indicating DUCT has a square cross-section
 LOGICAL :: DAMPER !< Flag indicating that a damper is present in a DUCT.
 LOGICAL :: REVERSE !< Flag indicating that a specfied flow or FAN in a DUCT is from the second to the first node.
 LOGICAL :: AMBIENT !< Flag indicating a DUCTNODE is connected to the ambient.
