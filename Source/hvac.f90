@@ -153,7 +153,7 @@ NAMELIST /HVAC/ AIRCOIL_ID,AMBIENT,AREA,CLEAN_LOSS,COOLANT_SPECIFIC_HEAT,COOLANT
                 EFFICIENCY,FAN_ID,FILTER_ID,FIXED_Q,GEOM,GEOM2,ID,LEAK_ENTHALPY,LEAK_PRESSURE_EXPONENT,LEAK_REFERENCE_PRESSURE,&
                 LENGTH,LOADING,LOADING_MULTIPLIER,LOSS,&
                 MASS_FLOW,MAX_FLOW,MAX_PRESSURE,N_CELLS,NETWORK_ID,NODE_ID,PERIMETER,QUANTITY,QUANTITY_SPEC_ID,&
-                RAMP_ID,RAMP_LOSS,REVERSE,ROUGHNESS,ROUND,SPEC_ID,SQUARE,TAU_AC,TAU_FAN,TAU_VF,TRANSPORT_PARTICLES,&
+                RAMP_ID,RAMP_LOSS,REVERSE,ROUGHNESS,ROUND,SPEC_ID,TAU_AC,TAU_FAN,TAU_VF,TRANSPORT_PARTICLES,&
                 TYPE_ID,WAYPOINTS,VENT_ID,VENT2_ID,VOLUME_FLOW,XYZ
 
 TNOW=CURRENT_TIME()
@@ -268,17 +268,15 @@ DO NN=1,N_HVAC_READ
             CALL SHUTDOWN(MESSAGE); RETURN
          ENDIF
          IF (DIAMETER < 0._EB .AND. AREA < 0._EB .AND. PERIMETER < 0._EB) THEN
-            WRITE(MESSAGE,'(A,A,A,I5)') 'ERROR(505): Duct has no AREA, DIAMETER, or PERIMEER. Duct ID:',TRIM(ID),&
+            WRITE(MESSAGE,'(A,A,A,I5)') 'ERROR(505): Duct has no AREA, DIAMETER, or PERIMETER. Duct ID:',TRIM(ID),&
                                         ', HVAC line number:',NN
             CALL SHUTDOWN(MESSAGE); RETURN
          ENDIF
-         IF (SQUARE) ROUND = .FALSE.
-         IF (.NOT. ROUND .AND. .NOT. SQUARE) ROUND = .TRUE.
          ROUNDIF: IF (ROUND) THEN
             IF ( (AREA > 0._EB .AND. (DIAMETER > 0._EB .OR. PERIMETER > 0._EB)) .OR. &
                  (DIAMETER > 0._EB .AND. (AREA > 0._EB .OR. PERIMETER > 0._EB)) .OR. &
                  (PERIMETER > 0._EB .AND. (DIAMETER > 0._EB .OR. AREA > 0._EB))) THEN
-               WRITE(MESSAGE,'(A,A,A,A,I5)') 'ERROR(506): ROUND duct can only have one of AREA, DIAMETER, or PERIMITER set.',&
+               WRITE(MESSAGE,'(A,A,A,A,I5)') 'ERROR(506): ROUND duct can only have one of AREA, DIAMETER, or PERIMETER set.',&
                   ' Duct ID:',TRIM(ID),', HVAC line number:',NN
                CALL SHUTDOWN(MESSAGE); RETURN
             ENDIF
@@ -294,7 +292,7 @@ DO NN=1,N_HVAC_READ
             ENDIF               
          ELSE ROUNDIF
             IF (DIAMETER > 0._EB .AND. AREA > 0._EB .AND. PERIMETER > 0._EB) THEN
-               WRITE(MESSAGE,'(A,A,A,A,I5)') 'ERROR(507): SQUARE duct cannot have all of AREA, DIAMETER, or PERIMITER set.',&
+               WRITE(MESSAGE,'(A,A,A,A,I5)') 'ERROR(507): A rectangular duct cannot have all of AREA, DIAMETER, or PERIMETER set.',&
                   ' Duct ID:',TRIM(ID),', HVAC line number:',NN
             ENDIF
             IF (DIAMETER > 0._EB) THEN
@@ -812,7 +810,6 @@ REVERSE      = .FALSE.
 ROUGHNESS    = -1._EB
 ROUND        = .TRUE.
 SPEC_ID      = 'null'
-SQUARE       = .FALSE.
 TYPE_ID      = 'null'
 TAU_AC       = TAU_DEFAULT
 TAU_FAN      = TAU_DEFAULT
