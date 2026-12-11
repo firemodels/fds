@@ -952,11 +952,13 @@ INTEGER :: K, J, IFWRD, I
 LOGICAL :: DATARY,DATASW
 !                               ZERO OUT BOTTOM PLANE OF ARRAY FT
 
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(J,K) IF(M*N>=65536)
 DO  K=1,N
   DO  J=1,M
     FT(LDIMFT,J,K)=0._EB
   END DO
 END DO
+!$OMP END PARALLEL DO
 
 NOCOPY=.TRUE.
 DATARY=.TRUE.
@@ -1046,6 +1048,7 @@ DO IFWRD = 1,2
 END DO
 
 IF (.NOT.DATARY) THEN
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(I,J,K) IF(L*M*N>=65536)
   DO  K=1,N
     DO  J=1,M
       DO  I=1,L
@@ -1053,6 +1056,7 @@ IF (.NOT.DATARY) THEN
       END DO
     END DO
   END DO
+!$OMP END PARALLEL DO
 END IF
 RETURN
 END SUBROUTINE FSH03S
@@ -1083,20 +1087,16 @@ INTEGER :: K, J, I
 !                              F(I,J,K), I=1,...,L, J=1,...,M, K=1,...,N
 !                              INTO THE ARRAY G.
 
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(I,J,K) IF(L*M*N>=65536)
 DO  K = 1,N
   DO  J = 1,M
     DO  I = 1,L
       G(I,J,K) = F(I,J,K)
     END DO
+    IF (LDIMG>L) G(LDIMG,J,K) = 0._EB
   END DO
 END DO
-IF (LDIMG>L) THEN
-  DO  K=1,N
-    DO  J=1,M
-      G(LDIMG,J,K)=0._EB
-    END DO
-  END DO
-END IF
+!$OMP END PARALLEL DO
 RETURN
 END SUBROUTINE FSH04S
 
@@ -1128,6 +1128,7 @@ INTEGER :: K, J, I
 !                               DIMENSION LDIMF X MDIMF X N.
 
 
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(I,J,K) IF(L*M*N>=65536)
 DO  K = 1,N
   DO  J = 1,M
     DO  I = 1,L
@@ -1135,6 +1136,7 @@ DO  K = 1,N
     END DO
   END DO
 END DO
+!$OMP END PARALLEL DO
 
 RETURN
 END SUBROUTINE FSH05S
@@ -1196,21 +1198,18 @@ IF (MOD(LH,2)==0) THEN
 END IF
 SCALE=0.5_EB*SCALE
 END IF
-!                               FORWARD SUBSTITUTION
+!                               FORWARD AND BACKWARD SUBSTITUTION (FUSED FOR L1 LOCALITY)
+!$OMP PARALLEL DO SCHEDULE(STATIC) PRIVATE(I,J) IF(L*M>=65536)
 DO  J = 1,M
   FT(1,J) = SCALE*F(1,J)*FCTRD(1,J)
   DO  I = 2,L
     FT(I,J) = (SCALE*F(I,J)-A(I)*FT(I-1,J))*FCTRD(I,J)
   END DO
-END DO
-
-
-!                               BACKWARD SUBSTITUTION
-DO  J = 1,M
   DO  I = L - 1,1,-1
     FT(I,J) = FT(I,J) - C(I)*FCTRD(I,J)*FT(I+1,J)
   END DO
 END DO
+!$OMP END PARALLEL DO
 
 IF (LP==1) THEN
 
@@ -1635,84 +1634,213 @@ REAL(EB)    CH(M,N)
 REAL(EB)   WA(N)
 REAL(EB)  FAC(15)
 REAL(EB)         C(MDIMC,N)
-INTEGER :: NF, NA, L2, IW, K1, KH, IP, L1, IDO, IDL1, IX2, IX3, IX4, J, I
+INTEGER, PARAMETER :: M_BLK = 64
+INTEGER :: NF, NA, L2, IW, K1, KH, IP, L1, IDO, IDL1, IX2, IX3, IX4, J, I, M_START, M_END, MLEN
+REAL(EB) :: SCALE_LOC
+REAL(EB), ALLOCATABLE :: C_BLK(:,:), CH_BLK(:,:)
 
 NF = INT(FAC(2))
-NA = 1
-L2 = N
-IW = N
-DO  K1=1,NF
-  KH = NF-K1
-  IP = INT(FAC(KH+3))
-  L1 = L2/IP
-  IDO = N/L2
-  IDL1 = IDO*L1
-  IW = IW-(IP-1)*IDO
-  NA = 1-NA
-  SELECT CASE(IP)
-  CASE(4)
-    IX2 = IW+IDO
-    IX3 = IX2+IDO
-    IF (NA==0) THEN
-      CALL VRADF4(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2),WA(IX3))
-    ELSE
-      CALL VRADF4(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2),WA(IX3))
-    END IF
-  CASE(2)
-    IF (NA==0) THEN
-      CALL VRADF2(M,IDO,L1,C,MDIMC,CH,M,WA(IW))
-    ELSE
-      CALL VRADF2(M,IDO,L1,CH,M,C,MDIMC,WA(IW))
-    END IF
-  CASE(3)
-    IX2 = IW+IDO
-    IF (NA==0) THEN
-      CALL VRADF3(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2))
-    ELSE
-      CALL VRADF3(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2))
-    END IF
-  CASE(5)
-    IX2 = IW+IDO
-    IX3 = IX2+IDO
-    IX4 = IX3+IDO
-    IF (NA==0) THEN
-      CALL VRADF5(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2),WA(IX3),WA(IX4))
-    ELSE
-      CALL VRADF5(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2),WA(IX3),WA(IX4))
-    END IF
-  CASE DEFAULT
-    IF (IDO==1) NA = 1-NA
-    IF (NA==0) THEN
-      CALL VRADFG(M,IDO,IP,L1,IDL1,C,C,C,MDIMC,CH,CH,M,WA(IW))
-      NA = 1
-    ELSE
-      CALL VRADFG(M,IDO,IP,L1,IDL1,CH,CH,CH,M,C,C,MDIMC,WA(IW))
-      NA = 0
-    END IF
-  END SELECT
-  L2 = L1
-END DO
-OUTARY=.TRUE.
-IF (NOCOPY) THEN
-  SCALE=SCALE*SQRT(1.0_EB/REAL(N,EB))
-  IF (NA==0) THEN
-    OUTARY=.FALSE.
-  END IF
+SCALE_LOC = SQRT(1.0_EB/REAL(N,EB))
+
+IF (M <= M_BLK) THEN
+   NA = 1
+   L2 = N
+   IW = N
+   DO  K1=1,NF
+     KH = NF-K1
+     IP = INT(FAC(KH+3))
+     L1 = L2/IP
+     IDO = N/L2
+     IDL1 = IDO*L1
+     IW = IW-(IP-1)*IDO
+     NA = 1-NA
+     SELECT CASE(IP)
+     CASE(4)
+       IX2 = IW+IDO
+       IX3 = IX2+IDO
+       IF (NA==0) THEN
+         CALL VRADF4(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2),WA(IX3))
+       ELSE
+         CALL VRADF4(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2),WA(IX3))
+       END IF
+     CASE(2)
+       IF (NA==0) THEN
+         CALL VRADF2(M,IDO,L1,C,MDIMC,CH,M,WA(IW))
+       ELSE
+         CALL VRADF2(M,IDO,L1,CH,M,C,MDIMC,WA(IW))
+       END IF
+     CASE(3)
+       IX2 = IW+IDO
+       IF (NA==0) THEN
+         CALL VRADF3(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2))
+       ELSE
+         CALL VRADF3(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2))
+       END IF
+     CASE(5)
+       IX2 = IW+IDO
+       IX3 = IX2+IDO
+       IX4 = IX3+IDO
+       IF (NA==0) THEN
+         CALL VRADF5(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2),WA(IX3),WA(IX4))
+       ELSE
+         CALL VRADF5(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2),WA(IX3),WA(IX4))
+       END IF
+     CASE DEFAULT
+       IF (IDO==1) NA = 1-NA
+       IF (NA==0) THEN
+         CALL VRADFG(M,IDO,IP,L1,IDL1,C,C,C,MDIMC,CH,CH,M,WA(IW))
+         NA = 1
+       ELSE
+         CALL VRADFG(M,IDO,IP,L1,IDL1,CH,CH,CH,M,C,C,MDIMC,WA(IW))
+         NA = 0
+       END IF
+     END SELECT
+     L2 = L1
+   END DO
+   OUTARY=.TRUE.
+   IF (NOCOPY) THEN
+     SCALE=SCALE*SCALE_LOC
+     IF (NA==0) THEN
+       OUTARY=.FALSE.
+     END IF
+   ELSE
+     SCALE=SCALE_LOC
+     IF (NA/=1) THEN
+       DO  J=1,N
+         DO  I=1,M
+           C(I,J) = SCALE_LOC*CH(I,J)
+         END DO
+       END DO
+     ELSE
+       DO  J=1,N
+         DO  I=1,M
+           C(I,J)=SCALE_LOC*C(I,J)
+         END DO
+       END DO
+     END IF
+   END IF
 ELSE
-  SCALE=SQRT(1.0_EB/REAL(N,EB))
-  IF (NA/=1) THEN
-    DO  J=1,N
-      DO  I=1,M
-        C(I,J) = SCALE*CH(I,J)
-      END DO
-    END DO
-  ELSE
-    DO  J=1,N
-      DO  I=1,M
-        C(I,J)=SCALE*C(I,J)
-      END DO
-    END DO
-  END IF
+   !$OMP PARALLEL DEFAULT(SHARED) PRIVATE(M_START,M_END,MLEN,C_BLK,CH_BLK, &
+   !$OMP& K1,KH,IP,L1,L2,IDO,IDL1,IW,NA,IX2,IX3,IX4,I,J) IF(M*N>=65536)
+   ALLOCATE(C_BLK(M_BLK,N), CH_BLK(M_BLK,N))
+   !$OMP DO SCHEDULE(STATIC)
+   DO M_START = 1, M, M_BLK
+     M_END = MIN(M_START + M_BLK - 1, M)
+     MLEN  = M_END - M_START + 1
+     DO J = 1, N
+       DO I = 1, MLEN
+         C_BLK(I,J) = C(M_START+I-1,J)
+       END DO
+     END DO
+     NA = 1
+     L2 = N
+     IW = N
+     DO K1 = 1, NF
+       KH = NF - K1
+       IP = INT(FAC(KH+3))
+       L1 = L2/IP
+       IDO = N/L2
+       IDL1 = IDO*L1
+       IW = IW - (IP-1)*IDO
+       NA = 1 - NA
+       SELECT CASE(IP)
+       CASE(4)
+         IX2 = IW + IDO
+         IX3 = IX2 + IDO
+         IF (NA==0) THEN
+           CALL VRADF4(MLEN,IDO,L1,C_BLK,M_BLK,CH_BLK,M_BLK,WA(IW),WA(IX2),WA(IX3))
+         ELSE
+           CALL VRADF4(MLEN,IDO,L1,CH_BLK,M_BLK,C_BLK,M_BLK,WA(IW),WA(IX2),WA(IX3))
+         END IF
+       CASE(2)
+         IF (NA==0) THEN
+           CALL VRADF2(MLEN,IDO,L1,C_BLK,M_BLK,CH_BLK,M_BLK,WA(IW))
+         ELSE
+           CALL VRADF2(MLEN,IDO,L1,CH_BLK,M_BLK,C_BLK,M_BLK,WA(IW))
+         END IF
+       CASE(3)
+         IX2 = IW + IDO
+         IF (NA==0) THEN
+           CALL VRADF3(MLEN,IDO,L1,C_BLK,M_BLK,CH_BLK,M_BLK,WA(IW),WA(IX2))
+         ELSE
+           CALL VRADF3(MLEN,IDO,L1,CH_BLK,M_BLK,C_BLK,M_BLK,WA(IW),WA(IX2))
+         END IF
+       CASE(5)
+         IX2 = IW + IDO
+         IX3 = IX2 + IDO
+         IX4 = IX3 + IDO
+         IF (NA==0) THEN
+           CALL VRADF5(MLEN,IDO,L1,C_BLK,M_BLK,CH_BLK,M_BLK,WA(IW),WA(IX2),WA(IX3),WA(IX4))
+         ELSE
+           CALL VRADF5(MLEN,IDO,L1,CH_BLK,M_BLK,C_BLK,M_BLK,WA(IW),WA(IX2),WA(IX3),WA(IX4))
+         END IF
+       CASE DEFAULT
+         IF (IDO==1) NA = 1 - NA
+         IF (NA==0) THEN
+           CALL VRADFG(MLEN,IDO,IP,L1,IDL1,C_BLK,C_BLK,C_BLK,M_BLK,CH_BLK,CH_BLK,M_BLK,WA(IW))
+           NA = 1
+         ELSE
+           CALL VRADFG(MLEN,IDO,IP,L1,IDL1,CH_BLK,CH_BLK,CH_BLK,M_BLK,C_BLK,C_BLK,M_BLK,WA(IW))
+           NA = 0
+         END IF
+       END SELECT
+       L2 = L1
+     END DO
+     IF (NOCOPY) THEN
+       IF (NA==0) THEN
+         DO J = 1, N
+           DO I = 1, MLEN
+             CH(M_START+I-1,J) = CH_BLK(I,J)
+           END DO
+         END DO
+       ELSE
+         DO J = 1, N
+           DO I = 1, MLEN
+             C(M_START+I-1,J) = C_BLK(I,J)
+           END DO
+         END DO
+       END IF
+     ELSE
+       IF (NA/=1) THEN
+         DO J = 1, N
+           DO I = 1, MLEN
+             C(M_START+I-1,J) = SCALE_LOC*CH_BLK(I,J)
+           END DO
+         END DO
+       ELSE
+         DO J = 1, N
+           DO I = 1, MLEN
+             C(M_START+I-1,J) = SCALE_LOC*C_BLK(I,J)
+           END DO
+         END DO
+       END IF
+     END IF
+   END DO
+   !$OMP END DO
+   DEALLOCATE(C_BLK, CH_BLK)
+   !$OMP END PARALLEL
+
+   NA = 1
+   L2 = N
+   DO K1 = 1, NF
+     KH = NF - K1
+     IP = INT(FAC(KH+3))
+     L1 = L2/IP
+     IDO = N/L2
+     NA = 1 - NA
+     IF (IP/=2 .AND. IP/=3 .AND. IP/=4 .AND. IP/=5) THEN
+       IF (IDO==1) NA = 1 - NA
+       NA = 1 - NA
+     END IF
+     L2 = L1
+   END DO
+   OUTARY = .TRUE.
+   IF (NOCOPY) THEN
+     SCALE = SCALE*SCALE_LOC
+     IF (NA==0) OUTARY = .FALSE.
+   ELSE
+     SCALE = SCALE_LOC
+   END IF
 END IF
 RETURN
 END SUBROUTINE VRFTF1
@@ -3174,16 +3302,17 @@ REAL(EB)    CH(MDIMCh,IDO,3,L1)  ,CC(MDIMC,IDO,L1,3)
 REAL(EB)  WA1(IDO)
 REAL(EB)   WA2(IDO)
 INTEGER :: I,M,K,IDP2,IC
-REAL(EB) :: ARG,TAUR,TAUI
+REAL(EB) :: ARG,TAUR,TAUI,CR2,CI2,CR3,CI3,DR2,DI2,TR2,TI2,TR3,TI3
 
 ARG=2._EB*PI/3._EB
 TAUR=COS(ARG)
 TAUI=SIN(ARG)
-DO  M=1,MP
-   DO  K=1,L1
-       CH(M,1,1,K) = CC(M,1,K,1)+(CC(M,1,K,2)+CC(M,1,K,3))
+DO  K=1,L1
+   DO  M=1,MP
+       CR2 = CC(M,1,K,2)+CC(M,1,K,3)
+       CH(M,1,1,K) = CC(M,1,K,1)+CR2
        CH(M,1,3,K) = TAUI*(CC(M,1,K,3)-CC(M,1,K,2))
-       CH(M,IDO,2,K) = CC(M,1,K,1)+TAUR* (CC(M,1,K,2)+CC(M,1,K,3))
+       CH(M,IDO,2,K) = CC(M,1,K,1)+TAUR*CR2
    END DO
 END DO
 IF (IDO == 1) RETURN
@@ -3192,28 +3321,22 @@ DO  K=1,L1
    DO  I=3,IDO,2
       IC = IDP2-I
       DO  M=1,MP
-         CH(M,I-1,1,K) = CC(M,I-1,K,1)+((WA1(I-2)*CC(M,I-1,K,2)+  &
-               WA1(I-1)*CC(M,I,K,2))+(WA2(I-2)*CC(M,I-1,K,3)+WA2(I-1)* CC(M,I,K,3)))
-         CH(M,I,1,K) = CC(M,I,K,1)+((WA1(I-2)*CC(M,I,K,2)-WA1(I-1)*  &
-               CC(M,I-1,K,2))+(WA2(I-2)*CC(M,I,K,3)-WA2(I-1)* CC(M,I-1,K,3)))
-         CH(M,I-1,3,K) = (CC(M,I-1,K,1)+TAUR*((WA1(I-2)*  &
-               CC(M,I-1,K,2)+WA1(I-1)*CC(M,I,K,2))+(WA2(I-2)*  &
-               CC(M,I-1,K,3)+WA2(I-1)*CC(M,I,K,3))))+(TAUI*((WA1(I-2)*  &
-               CC(M,I,K,2)-WA1(I-1)*CC(M,I-1,K,2))-(WA2(I-2)*  &
-               CC(M,I,K,3)-WA2(I-1)*CC(M,I-1,K,3))))
-         CH(M,IC-1,2,K) = (CC(M,I-1,K,1)+TAUR*((WA1(I-2)*  &
-               CC(M,I-1,K,2)+WA1(I-1)*CC(M,I,K,2))+(WA2(I-2)*  &
-               CC(M,I-1,K,3)+WA2(I-1)*CC(M,I,K,3))))-(TAUI*((WA1(I-2)*  &
-               CC(M,I,K,2)-WA1(I-1)*CC(M,I-1,K,2))-(WA2(I-2)*  &
-               CC(M,I,K,3)-WA2(I-1)*CC(M,I-1,K,3))))
-         CH(M,I,3,K) = (CC(M,I,K,1)+TAUR*((WA1(I-2)*CC(M,I,K,2)-  &
-               WA1(I-1)*CC(M,I-1,K,2))+(WA2(I-2)*CC(M,I,K,3)-WA2(I-1)*  &
-               CC(M,I-1,K,3))))+(TAUI*((WA2(I-2)*CC(M,I-1,K,3)+WA2(I-1)*  &
-               CC(M,I,K,3))-(WA1(I-2)*CC(M,I-1,K,2)+WA1(I-1)* CC(M,I,K,2))))
-         CH(M,IC,2,K) = (TAUI*((WA2(I-2)*CC(M,I-1,K,3)+WA2(I-1)*  &
-               CC(M,I,K,3))-(WA1(I-2)*CC(M,I-1,K,2)+WA1(I-1)*  &
-               CC(M,I,K,2))))-(CC(M,I,K,1)+TAUR*((WA1(I-2)*CC(M,I,K,2)-  &
-               WA1(I-1)*CC(M,I-1,K,2))+(WA2(I-2)*CC(M,I,K,3)-WA2(I-1)* CC(M,I-1,K,3))))
+         CR2 = WA1(I-2)*CC(M,I-1,K,2)+WA1(I-1)*CC(M,I,K,2)
+         CI2 = WA1(I-2)*CC(M,I,K,2)-WA1(I-1)*CC(M,I-1,K,2)
+         CR3 = WA2(I-2)*CC(M,I-1,K,3)+WA2(I-1)*CC(M,I,K,3)
+         CI3 = WA2(I-2)*CC(M,I,K,3)-WA2(I-1)*CC(M,I-1,K,3)
+         DR2 = CR2+CR3
+         DI2 = CI2+CI3
+         TR2 = CC(M,I-1,K,1)+TAUR*DR2
+         TI2 = CC(M,I,K,1)+TAUR*DI2
+         TR3 = TAUI*(CI2-CI3)
+         TI3 = TAUI*(CR3-CR2)
+         CH(M,I-1,1,K) = CC(M,I-1,K,1)+DR2
+         CH(M,I,1,K)   = CC(M,I,K,1)+DI2
+         CH(M,I-1,3,K) = TR2+TR3
+         CH(M,IC-1,2,K) = TR2-TR3
+         CH(M,I,3,K)   = TI2+TI3
+         CH(M,IC,2,K)  = TI3-TI2
       END DO
    END DO
 END DO
@@ -3242,67 +3365,63 @@ REAL(EB)    WA1(IDO)
 REAL(EB)   WA2(IDO)
 REAL(EB)   WA3(IDO)
 INTEGER :: I,M,K,IDP2,IC
-REAL(EB) :: HSQT2
+REAL(EB) :: HSQT2,TR1,TR2,TR3,TR4,TI1,TI2,TI3,TI4,CR2,CI2,CR3,CI3,CR4,CI4
 
 HSQT2=SQRT(2.0_EB)*0.5_EB
-DO  M=1,MP
-   DO  K=1,L1
-      CH(M,1,1,K) = (CC(M,1,K,2)+CC(M,1,K,4)) +(CC(M,1,K,1)+CC(M,1,K,3))
-      CH(M,IDO,4,K) = (CC(M,1,K,1)+CC(M,1,K,3)) -(CC(M,1,K,2)+CC(M,1,K,4))
+DO  K=1,L1
+   DO  M=1,MP
+      TR1 = CC(M,1,K,2)+CC(M,1,K,4)
+      TR2 = CC(M,1,K,1)+CC(M,1,K,3)
+      CH(M,1,1,K)   = TR1+TR2
+      CH(M,IDO,4,K) = TR2-TR1
       CH(M,IDO,2,K) = CC(M,1,K,1)-CC(M,1,K,3)
-      CH(M,1,3,K) = CC(M,1,K,4)-CC(M,1,K,2)
+      CH(M,1,3,K)   = CC(M,1,K,4)-CC(M,1,K,2)
    END DO
 END DO
 
 IF (IDO < 2) RETURN
 IF (IDO > 2) THEN
    IDP2 = IDO+2
-   DO  M=1,MP
+   DO  K=1,L1
       DO  I=3,IDO,2
          IC = IDP2-I
-         DO  K=1,L1
-            CH(M,I-1,1,K) = ((WA1(I-2)*CC(M,I-1,K,2)+WA1(I-1)*  &
-                CC(M,I,K,2))+(WA3(I-2)*CC(M,I-1,K,4)+WA3(I-1)*  &
-                CC(M,I,K,4)))+(CC(M,I-1,K,1)+(WA2(I-2)*CC(M,I-1,K,3)+  &
-                WA2(I-1)*CC(M,I,K,3)))
-            CH(M,IC-1,4,K) = (CC(M,I-1,K,1)+(WA2(I-2)*CC(M,I-1,K,3)+  &
-                WA2(I-1)*CC(M,I,K,3)))-((WA1(I-2)*CC(M,I-1,K,2)+  &
-                WA1(I-1)*CC(M,I,K,2))+(WA3(I-2)*CC(M,I-1,K,4)+ WA3(I-1)*CC(M,I,K,4)))
-            CH(M,I,1,K) = ((WA1(I-2)*CC(M,I,K,2)-WA1(I-1)*  &
-                CC(M,I-1,K,2))+(WA3(I-2)*CC(M,I,K,4)-WA3(I-1)*  &
-                CC(M,I-1,K,4)))+(CC(M,I,K,1)+(WA2(I-2)*CC(M,I,K,3)-  &
-                WA2(I-1)*CC(M,I-1,K,3)))
-            CH(M,IC,4,K) = ((WA1(I-2)*CC(M,I,K,2)-WA1(I-1)*  &
-                CC(M,I-1,K,2))+(WA3(I-2)*CC(M,I,K,4)-WA3(I-1)*  &
-                CC(M,I-1,K,4)))-(CC(M,I,K,1)+(WA2(I-2)*CC(M,I,K,3)-  &
-                WA2(I-1)*CC(M,I-1,K,3)))
-            CH(M,I-1,3,K) = ((WA1(I-2)*CC(M,I,K,2)-WA1(I-1)*  &
-                CC(M,I-1,K,2))-(WA3(I-2)*CC(M,I,K,4)-WA3(I-1)*  &
-                CC(M,I-1,K,4)))+(CC(M,I-1,K,1)-(WA2(I-2)*CC(M,I-1,K,3)+  &
-                WA2(I-1)*CC(M,I,K,3)))
-            CH(M,IC-1,2,K) = (CC(M,I-1,K,1)-(WA2(I-2)*CC(M,I-1,K,3)+  &
-                WA2(I-1)*CC(M,I,K,3)))-((WA1(I-2)*CC(M,I,K,2)-WA1(I-1)*  &
-                CC(M,I-1,K,2))-(WA3(I-2)*CC(M,I,K,4)-WA3(I-1)* CC(M,I-1,K,4)))
-            CH(M,I,3,K) = ((WA3(I-2)*CC(M,I-1,K,4)+WA3(I-1)*  &
-                CC(M,I,K,4))-(WA1(I-2)*CC(M,I-1,K,2)+WA1(I-1)*  &
-                CC(M,I,K,2)))+(CC(M,I,K,1)-(WA2(I-2)*CC(M,I,K,3)-  &
-                WA2(I-1)*CC(M,I-1,K,3)))
-            CH(M,IC,2,K) = ((WA3(I-2)*CC(M,I-1,K,4)+WA3(I-1)*  &
-                CC(M,I,K,4))-(WA1(I-2)*CC(M,I-1,K,2)+WA1(I-1)*  &
-                CC(M,I,K,2)))-(CC(M,I,K,1)-(WA2(I-2)*CC(M,I,K,3)-WA2(I-1)*  &
-                CC(M,I-1,K,3)))
+         DO  M=1,MP
+            CR2 = WA1(I-2)*CC(M,I-1,K,2)+WA1(I-1)*CC(M,I,K,2)
+            CI2 = WA1(I-2)*CC(M,I,K,2)-WA1(I-1)*CC(M,I-1,K,2)
+            CR3 = WA2(I-2)*CC(M,I-1,K,3)+WA2(I-1)*CC(M,I,K,3)
+            CI3 = WA2(I-2)*CC(M,I,K,3)-WA2(I-1)*CC(M,I-1,K,3)
+            CR4 = WA3(I-2)*CC(M,I-1,K,4)+WA3(I-1)*CC(M,I,K,4)
+            CI4 = WA3(I-2)*CC(M,I,K,4)-WA3(I-1)*CC(M,I-1,K,4)
+            TR1 = CR2+CR4
+            TR4 = CR4-CR2
+            TI1 = CI2+CI4
+            TI4 = CI2-CI4
+            TR2 = CC(M,I-1,K,1)+CR3
+            TR3 = CC(M,I-1,K,1)-CR3
+            TI2 = CC(M,I,K,1)+CI3
+            TI3 = CC(M,I,K,1)-CI3
+            CH(M,I-1,1,K)  = TR1+TR2
+            CH(M,IC-1,4,K) = TR2-TR1
+            CH(M,I,1,K)    = TI1+TI2
+            CH(M,IC,4,K)   = TI1-TI2
+            CH(M,I-1,3,K)  = TI4+TR3
+            CH(M,IC-1,2,K) = TR3-TI4
+            CH(M,I,3,K)    = TR4+TI3
+            CH(M,IC,2,K)   = TR4-TI3
          END DO
       END DO
    END DO
    IF (MOD(IDO,2) == 1) RETURN
 ENDIF
 
-DO  M=1,MP
-   DO  K=1,L1
-      CH(M,IDO,1,K) = (HSQT2*(CC(M,IDO,K,2)-CC(M,IDO,K,4)))+ CC(M,IDO,K,1)
-      CH(M,IDO,3,K) = CC(M,IDO,K,1)-(HSQT2*(CC(M,IDO,K,2)- CC(M,IDO,K,4)))
-      CH(M,1,2,K) = (-HSQT2*(CC(M,IDO,K,2)+CC(M,IDO,K,4)))- CC(M,IDO,K,3)
-      CH(M,1,4,K) = (-HSQT2*(CC(M,IDO,K,2)+CC(M,IDO,K,4)))+ CC(M,IDO,K,3)
+DO  K=1,L1
+   DO  M=1,MP
+      TI1 = -HSQT2*(CC(M,IDO,K,2)+CC(M,IDO,K,4))
+      TR1 =  HSQT2*(CC(M,IDO,K,2)-CC(M,IDO,K,4))
+      CH(M,IDO,1,K) = TR1+CC(M,IDO,K,1)
+      CH(M,IDO,3,K) = CC(M,IDO,K,1)-TR1
+      CH(M,1,2,K)   = TI1-CC(M,IDO,K,3)
+      CH(M,1,4,K)   = TI1+CC(M,IDO,K,3)
    END DO
 END DO
 
@@ -3596,9 +3715,9 @@ DO  L=2,IPPH
     END DO
   END DO
 END DO
-DO  M=1,MP
+DO  J=2,IPPH
   DO  IK=1,IDL1
-    DO  J=2,IPPH
+    DO  M=1,MP
       CH2(M,IK,1) = CH2(M,IK,1)+C2(M,IK,J)
     END DO
   END DO
@@ -3717,89 +3836,214 @@ REAL(EB)  C(MDIMC,N)
 REAL(EB)    WA(N)
 REAL(EB)    FAC(15)
 REAL(EB)    CH(M,N)
-INTEGER :: I, NF, NA, L1, IW, K1, IP, L2, IDO, IDL1, IX2, IX3, IX4, J
+INTEGER, PARAMETER :: M_BLK = 64
+INTEGER :: I, NF, NA, L1, IW, K1, IP, L2, IDO, IDL1, IX2, IX3, IX4, J, M_START, M_END, MLEN
+REAL(EB) :: SCALE_LOC
+REAL(EB), ALLOCATABLE :: C_BLK(:,:), CH_BLK(:,:)
 
 NF = INT(FAC(2))
-NA = 0
-L1 = 1
-IW = 1
+SCALE_LOC = SQRT(1.0_EB/REAL(N,EB))
 
+IF (M <= M_BLK) THEN
+   NA = 0
+   L1 = 1
+   IW = 1
 
-DO  K1=1,NF
+   DO  K1=1,NF
+     IP = INT(FAC(K1+2))
+     L2 = IP*L1
+     IDO = N/L2
+     IDL1 = IDO*L1
+     SELECT CASE(IP)
+     CASE(4)
+       IX2 = IW+IDO
+       IX3 = IX2+IDO
+       IF (NA==0) THEN
+         CALL VRADB4(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2),WA(IX3))
+       ELSE
+         CALL VRADB4(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2),WA(IX3))
+       END IF
+       NA = 1-NA
+     CASE(2)
+       IF (NA==0) THEN
+         CALL VRADB2(M,IDO,L1,C,MDIMC,CH,M,WA(IW))
+       ELSE
+         CALL VRADB2(M,IDO,L1,CH,M,C,MDIMC,WA(IW))
+       END IF
+       NA = 1-NA
+     CASE(3)
+       IX2 = IW+IDO
+       IF (NA==0) THEN
+         CALL VRADB3(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2))
+       ELSE
+         CALL VRADB3(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2))
+       END IF
+       NA = 1-NA
+     CASE(5)
+       IX2 = IW+IDO
+       IX3 = IX2+IDO
+       IX4 = IX3+IDO
+       IF (NA==0) THEN
+         CALL VRADB5(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2),WA(IX3),WA(IX4))
+       ELSE
+         CALL VRADB5(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2),WA(IX3),WA(IX4))
+       END IF
+       NA = 1-NA
+     CASE DEFAULT
+       IF (NA==0) THEN
+         CALL VRADBG(M,IDO,IP,L1,IDL1,C,C,C,MDIMC,CH,CH,M,WA(IW))
+       ELSE
+         CALL VRADBG(M,IDO,IP,L1,IDL1,CH,CH,CH,M,C,C,MDIMC,WA(IW))
+       END IF
+       IF (IDO==1) NA = 1-NA
+     END SELECT
+     L1 = L2
+     IW = IW+(IP-1)*IDO
+   END DO
 
-  IP = INT(FAC(K1+2))
-  L2 = IP*L1
-  IDO = N/L2
-  IDL1 = IDO*L1
-  SELECT CASE(IP)
-  CASE(4)
-    IX2 = IW+IDO
-    IX3 = IX2+IDO
-    IF (NA==0) THEN
-      CALL VRADB4(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2),WA(IX3))
-    ELSE
-      CALL VRADB4(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2),WA(IX3))
-    END IF
-    NA = 1-NA
-  CASE(2)
-    IF (NA==0) THEN
-      CALL VRADB2(M,IDO,L1,C,MDIMC,CH,M,WA(IW))
-    ELSE
-      CALL VRADB2(M,IDO,L1,CH,M,C,MDIMC,WA(IW))
-    END IF
-    NA = 1-NA
-  CASE(3)
-    IX2 = IW+IDO
-    IF (NA==0) THEN
-      CALL VRADB3(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2))
-    ELSE
-      CALL VRADB3(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2))
-    END IF
-    NA = 1-NA
-  CASE(5)
-    IX2 = IW+IDO
-    IX3 = IX2+IDO
-    IX4 = IX3+IDO
-    IF (NA==0) THEN
-      CALL VRADB5(M,IDO,L1,C,MDIMC,CH,M,WA(IW),WA(IX2),WA(IX3),WA(IX4))
-    ELSE
-      CALL VRADB5(M,IDO,L1,CH,M,C,MDIMC,WA(IW),WA(IX2),WA(IX3),WA(IX4))
-    END IF
-    NA = 1-NA
-  CASE DEFAULT
-    IF (NA==0) THEN
-      CALL VRADBG(M,IDO,IP,L1,IDL1,C,C,C,MDIMC,CH,CH,M,WA(IW))
-    ELSE
-      CALL VRADBG(M,IDO,IP,L1,IDL1,CH,CH,CH,M,C,C,MDIMC,WA(IW))
-    END IF
-    IF (IDO==1) NA = 1-NA
-  END SELECT
-  L1 = L2
-  IW = IW+(IP-1)*IDO
-END DO
-
-
-OUTARY=.TRUE.
-IF (NOCOPY) THEN
-  SCALE=SCALE*SQRT(1.0_EB/REAL(N,EB))
-  IF (NA==1) THEN
-    OUTARY=.FALSE.
-  END IF
+   OUTARY=.TRUE.
+   IF (NOCOPY) THEN
+     SCALE=SCALE*SCALE_LOC
+     IF (NA==1) THEN
+       OUTARY=.FALSE.
+     END IF
+   ELSE
+     SCALE=SCALE_LOC
+     IF (NA/=0) THEN
+       DO  J=1,N
+         DO  I=1,M
+           C(I,J) = SCALE_LOC*CH(I,J)
+         END DO
+       END DO
+     ELSE
+       DO  J=1,N
+         DO  I=1,M
+           C(I,J)=SCALE_LOC*C(I,J)
+         END DO
+       END DO
+     END IF
+   END IF
 ELSE
-  SCALE=SQRT(1.0_EB/REAL(N,EB))
-  IF (NA/=0) THEN
-    DO  J=1,N
-      DO  I=1,M
-        C(I,J) = SCALE*CH(I,J)
-      END DO
-    END DO
-  ELSE
-    DO  J=1,N
-      DO  I=1,M
-        C(I,J)=SCALE*C(I,J)
-      END DO
-    END DO
-  END IF
+   !$OMP PARALLEL DEFAULT(SHARED) PRIVATE(M_START,M_END,MLEN,C_BLK,CH_BLK, &
+   !$OMP& K1,IP,L1,L2,IDO,IDL1,IW,NA,IX2,IX3,IX4,I,J) IF(M*N>=65536)
+   ALLOCATE(C_BLK(M_BLK,N), CH_BLK(M_BLK,N))
+   !$OMP DO SCHEDULE(STATIC)
+   DO M_START = 1, M, M_BLK
+     M_END = MIN(M_START + M_BLK - 1, M)
+     MLEN  = M_END - M_START + 1
+     DO J = 1, N
+       DO I = 1, MLEN
+         C_BLK(I,J) = C(M_START+I-1,J)
+       END DO
+     END DO
+     NA = 0
+     L1 = 1
+     IW = 1
+     DO K1 = 1, NF
+       IP = INT(FAC(K1+2))
+       L2 = IP*L1
+       IDO = N/L2
+       IDL1 = IDO*L1
+       SELECT CASE(IP)
+       CASE(4)
+         IX2 = IW + IDO
+         IX3 = IX2 + IDO
+         IF (NA==0) THEN
+           CALL VRADB4(MLEN,IDO,L1,C_BLK,M_BLK,CH_BLK,M_BLK,WA(IW),WA(IX2),WA(IX3))
+         ELSE
+           CALL VRADB4(MLEN,IDO,L1,CH_BLK,M_BLK,C_BLK,M_BLK,WA(IW),WA(IX2),WA(IX3))
+         END IF
+         NA = 1 - NA
+       CASE(2)
+         IF (NA==0) THEN
+           CALL VRADB2(MLEN,IDO,L1,C_BLK,M_BLK,CH_BLK,M_BLK,WA(IW))
+         ELSE
+           CALL VRADB2(MLEN,IDO,L1,CH_BLK,M_BLK,C_BLK,M_BLK,WA(IW))
+         END IF
+         NA = 1 - NA
+       CASE(3)
+         IX2 = IW + IDO
+         IF (NA==0) THEN
+           CALL VRADB3(MLEN,IDO,L1,C_BLK,M_BLK,CH_BLK,M_BLK,WA(IW),WA(IX2))
+         ELSE
+           CALL VRADB3(MLEN,IDO,L1,CH_BLK,M_BLK,C_BLK,M_BLK,WA(IW),WA(IX2))
+         END IF
+         NA = 1 - NA
+       CASE(5)
+         IX2 = IW + IDO
+         IX3 = IX2 + IDO
+         IX4 = IX3 + IDO
+         IF (NA==0) THEN
+           CALL VRADB5(MLEN,IDO,L1,C_BLK,M_BLK,CH_BLK,M_BLK,WA(IW),WA(IX2),WA(IX3),WA(IX4))
+         ELSE
+           CALL VRADB5(MLEN,IDO,L1,CH_BLK,M_BLK,C_BLK,M_BLK,WA(IW),WA(IX2),WA(IX3),WA(IX4))
+         END IF
+         NA = 1 - NA
+       CASE DEFAULT
+         IF (NA==0) THEN
+           CALL VRADBG(MLEN,IDO,IP,L1,IDL1,C_BLK,C_BLK,C_BLK,M_BLK,CH_BLK,CH_BLK,M_BLK,WA(IW))
+         ELSE
+           CALL VRADBG(MLEN,IDO,IP,L1,IDL1,CH_BLK,CH_BLK,CH_BLK,M_BLK,C_BLK,C_BLK,M_BLK,WA(IW))
+         END IF
+         IF (IDO==1) NA = 1 - NA
+       END SELECT
+       L1 = L2
+       IW = IW + (IP-1)*IDO
+     END DO
+     IF (NOCOPY) THEN
+       IF (NA==1) THEN
+         DO J = 1, N
+           DO I = 1, MLEN
+             CH(M_START+I-1,J) = CH_BLK(I,J)
+           END DO
+         END DO
+       ELSE
+         DO J = 1, N
+           DO I = 1, MLEN
+             C(M_START+I-1,J) = C_BLK(I,J)
+           END DO
+         END DO
+       END IF
+     ELSE
+       IF (NA/=0) THEN
+         DO J = 1, N
+           DO I = 1, MLEN
+             C(M_START+I-1,J) = SCALE_LOC*CH_BLK(I,J)
+           END DO
+         END DO
+       ELSE
+         DO J = 1, N
+           DO I = 1, MLEN
+             C(M_START+I-1,J) = SCALE_LOC*C_BLK(I,J)
+           END DO
+         END DO
+       END IF
+     END IF
+   END DO
+   !$OMP END DO
+   DEALLOCATE(C_BLK, CH_BLK)
+   !$OMP END PARALLEL
+
+   NA = 0
+   L1 = 1
+   DO K1 = 1, NF
+     IP = INT(FAC(K1+2))
+     L2 = IP*L1
+     IDO = N/L2
+     IF (IP==2 .OR. IP==3 .OR. IP==4 .OR. IP==5) THEN
+       NA = 1 - NA
+     ELSE
+       IF (IDO==1) NA = 1 - NA
+     END IF
+     L1 = L2
+   END DO
+   OUTARY = .TRUE.
+   IF (NOCOPY) THEN
+     SCALE = SCALE*SCALE_LOC
+     IF (NA==1) OUTARY = .FALSE.
+   ELSE
+     SCALE = SCALE_LOC
+   END IF
 END IF
 RETURN
 END SUBROUTINE VRFTB1
@@ -3885,46 +4129,43 @@ REAL(EB)   WA1(IDO)
 REAL(EB)    WA2(IDO)
 REAL(EB)    CC(MDIMC,IDO,3,L1)
 INTEGER :: I, M, K, IDP2, IC
-REAL(EB) :: ARG, TAUR, TAUI
+REAL(EB) :: ARG, TAUR, TAUI, TR2, TI2, CR2, CI2, CR3, CI3, DR2, DI2, DR3, DI3
 
 ARG=2._EB*PI/3._EB
 TAUR=COS(ARG)
 TAUI=SIN(ARG)
-DO  M=1,MP
-   DO  K=1,L1
-      CH(M,1,K,1) = CC(M,1,1,K)+2._EB*CC(M,IDO,2,K)
-      CH(M,1,K,2) = CC(M,1,1,K)+(2._EB*TAUR)*CC(M,IDO,2,K) -(2._EB*TAUI)*CC(M,1,3,K)
-      CH(M,1,K,3) = CC(M,1,1,K)+(2._EB*TAUR)*CC(M,IDO,2,K) +2._EB*TAUI*CC(M,1,3,K)
+DO  K=1,L1
+   DO  M=1,MP
+      TR2 = 2._EB*CC(M,IDO,2,K)
+      CR2 = CC(M,1,1,K)+TAUR*TR2
+      CI3 = (2._EB*TAUI)*CC(M,1,3,K)
+      CH(M,1,K,1) = CC(M,1,1,K)+TR2
+      CH(M,1,K,2) = CR2-CI3
+      CH(M,1,K,3) = CR2+CI3
    END DO
 END DO
 IF (IDO == 1) RETURN
 IDP2 = IDO+2
-DO  M=1,MP
+DO  K=1,L1
    DO  I=3,IDO,2
       IC = IDP2-I
-      DO  K=1,L1
-         CH(M,I-1,K,1) = CC(M,I-1,1,K)+(CC(M,I-1,3,K)+CC(M,IC-1,2,K))
-         CH(M,I,K,1) = CC(M,I,1,K)+(CC(M,I,3,K)-CC(M,IC,2,K))
-         CH(M,I-1,K,2) = WA1(I-2)*  &
-               ((CC(M,I-1,1,K)+TAUR*(CC(M,I-1,3,K)+CC(M,IC-1,2,K)))-  &
-               (TAUI*(CC(M,I,3,K)+CC(M,IC,2,K)))) -WA1(I-1)*  &
-               ((CC(M,I,1,K)+TAUR*(CC(M,I,3,K)-CC(M,IC,2,K)))+  &
-               (TAUI*(CC(M,I-1,3,K)-CC(M,IC-1,2,K))))
-         CH(M,I,K,2) = WA1(I-2)*  &
-               ((CC(M,I,1,K)+TAUR*(CC(M,I,3,K)-CC(M,IC,2,K)))+  &
-               (TAUI*(CC(M,I-1,3,K)-CC(M,IC-1,2,K)))) +WA1(I-1)*  &
-               ((CC(M,I-1,1,K)+TAUR*(CC(M,I-1,3,K)+CC(M,IC-1,2,K)))-  &
-               (TAUI*(CC(M,I,3,K)+CC(M,IC,2,K))))
-         CH(M,I-1,K,3) = WA2(I-2)*  &
-               ((CC(M,I-1,1,K)+TAUR*(CC(M,I-1,3,K)+CC(M,IC-1,2,K)))+  &
-               (TAUI*(CC(M,I,3,K)+CC(M,IC,2,K)))) -WA2(I-1)*  &
-               ((CC(M,I,1,K)+TAUR*(CC(M,I,3,K)-CC(M,IC,2,K)))-  &
-               (TAUI*(CC(M,I-1,3,K)-CC(M,IC-1,2,K))))
-         CH(M,I,K,3) = WA2(I-2)*  &
-               ((CC(M,I,1,K)+TAUR*(CC(M,I,3,K)-CC(M,IC,2,K)))-  &
-               (TAUI*(CC(M,I-1,3,K)-CC(M,IC-1,2,K)))) +WA2(I-1)*  &
-               ((CC(M,I-1,1,K)+TAUR*(CC(M,I-1,3,K)+CC(M,IC-1,2,K)))+  &
-               (TAUI*(CC(M,I,3,K)+CC(M,IC,2,K))))
+      DO  M=1,MP
+         TR2 = CC(M,I-1,3,K)+CC(M,IC-1,2,K)
+         TI2 = CC(M,I,3,K)-CC(M,IC,2,K)
+         CR2 = CC(M,I-1,1,K)+TAUR*TR2
+         CI2 = CC(M,I,1,K)+TAUR*TI2
+         CR3 = TAUI*(CC(M,I-1,3,K)-CC(M,IC-1,2,K))
+         CI3 = TAUI*(CC(M,I,3,K)+CC(M,IC,2,K))
+         DR2 = CR2-CI3
+         DR3 = CR2+CI3
+         DI2 = CI2+CR3
+         DI3 = CI2-CR3
+         CH(M,I-1,K,1) = CC(M,I-1,1,K)+TR2
+         CH(M,I,K,1)   = CC(M,I,1,K)+TI2
+         CH(M,I-1,K,2) = WA1(I-2)*DR2-WA1(I-1)*DI2
+         CH(M,I,K,2)   = WA1(I-2)*DI2+WA1(I-1)*DR2
+         CH(M,I-1,K,3) = WA2(I-2)*DR3-WA2(I-1)*DI3
+         CH(M,I,K,3)   = WA2(I-2)*DI3+WA2(I-1)*DR3
       END DO
    END DO
 END DO
@@ -3956,60 +4197,66 @@ REAL(EB)    WA2(IDO)
 REAL(EB)   WA3(IDO)
 REAL(EB)    CC(MDIMC,IDO,4,L1)
 INTEGER :: I, M, K, IDP2, IC
-REAL(EB) :: SQRT2
+REAL(EB) :: SQRT2, TR1, TR2, TR3, TR4, TI1, TI2, TI3, TI4, CR2, CI2, CR3, CI3, CR4, CI4
 
 SQRT2=SQRT(2.0_EB)
-DO  M=1,MP
-   DO  K=1,L1
-      CH(M,1,K,3) = (CC(M,1,1,K)+CC(M,IDO,4,K)) -(CC(M,IDO,2,K)+CC(M,IDO,2,K))
-      CH(M,1,K,1) = (CC(M,1,1,K)+CC(M,IDO,4,K)) +(CC(M,IDO,2,K)+CC(M,IDO,2,K))
-      CH(M,1,K,4) = (CC(M,1,1,K)-CC(M,IDO,4,K)) +(CC(M,1,3,K)+CC(M,1,3,K))
-      CH(M,1,K,2) = (CC(M,1,1,K)-CC(M,IDO,4,K)) -(CC(M,1,3,K)+CC(M,1,3,K))
+DO  K=1,L1
+   DO  M=1,MP
+      TR1 = CC(M,1,1,K)-CC(M,IDO,4,K)
+      TR2 = CC(M,1,1,K)+CC(M,IDO,4,K)
+      TR3 = CC(M,IDO,2,K)+CC(M,IDO,2,K)
+      TR4 = CC(M,1,3,K)+CC(M,1,3,K)
+      CH(M,1,K,3) = TR2-TR3
+      CH(M,1,K,1) = TR2+TR3
+      CH(M,1,K,4) = TR1+TR4
+      CH(M,1,K,2) = TR1-TR4
    END DO
 END DO
 IF (IDO<2) RETURN
 IF (IDO>2) THEN
    IDP2 = IDO+2
-   DO  M=1,MP
+   DO  K=1,L1
       DO  I=3,IDO,2
          IC = IDP2-I
-         DO  K=1,L1
-            CH(M,I-1,K,1) = (CC(M,I-1,1,K)+CC(M,IC-1,4,K))  &
-                +(CC(M,I-1,3,K)+CC(M,IC-1,2,K))
-            CH(M,I,K,1) = (CC(M,I,1,K)-CC(M,IC,4,K)) +(CC(M,I,3,K)-CC(M,IC,2,K))
-            CH(M,I-1,K,2)=WA1(I-2)*((CC(M,I-1,1,K)-CC(M,IC-1,4,K))  &
-                -(CC(M,I,3,K)+CC(M,IC,2,K)))-WA1(I-1)  &
-                *((CC(M,I,1,K)+CC(M,IC,4,K))+(CC(M,I-1,3,K)-CC(M,IC-1,2,K)))
-            CH(M,I,K,2)=WA1(I-2)*((CC(M,I,1,K)+CC(M,IC,4,K))  &
-                +(CC(M,I-1,3,K)-CC(M,IC-1,2,K)))+WA1(I-1)  &
-                *((CC(M,I-1,1,K)-CC(M,IC-1,4,K))-(CC(M,I,3,K)+CC(M,IC,2,K)))
-            CH(M,I-1,K,3)=WA2(I-2)*((CC(M,I-1,1,K)+CC(M,IC-1,4,K))  &
-                -(CC(M,I-1,3,K)+CC(M,IC-1,2,K)))-WA2(I-1)  &
-                *((CC(M,I,1,K)-CC(M,IC,4,K))-(CC(M,I,3,K)-CC(M,IC,2,K)))
-            CH(M,I,K,3)=WA2(I-2)*((CC(M,I,1,K)-CC(M,IC,4,K))  &
-                -(CC(M,I,3,K)-CC(M,IC,2,K)))+WA2(I-1)  &
-                *((CC(M,I-1,1,K)+CC(M,IC-1,4,K))-(CC(M,I-1,3,K) +CC(M,IC-1,2,K)))
-            CH(M,I-1,K,4)=WA3(I-2)*((CC(M,I-1,1,K)-CC(M,IC-1,4,K))  &
-                +(CC(M,I,3,K)+CC(M,IC,2,K)))-WA3(I-1)  &
-                *((CC(M,I,1,K)+CC(M,IC,4,K))-(CC(M,I-1,3,K)-CC(M,IC-1,2,K)))
-            CH(M,I,K,4)=WA3(I-2)*((CC(M,I,1,K)+CC(M,IC,4,K))  &
-                -(CC(M,I-1,3,K)-CC(M,IC-1,2,K)))+WA3(I-1)  &
-                *((CC(M,I-1,1,K)-CC(M,IC-1,4,K))+(CC(M,I,3,K)+CC(M,IC,2,K)))
+         DO  M=1,MP
+            TR1 = CC(M,I-1,1,K)-CC(M,IC-1,4,K)
+            TR2 = CC(M,I-1,1,K)+CC(M,IC-1,4,K)
+            TR3 = CC(M,I-1,3,K)+CC(M,IC-1,2,K)
+            TI4 = CC(M,I-1,3,K)-CC(M,IC-1,2,K)
+            TI1 = CC(M,I,1,K)-CC(M,IC,4,K)
+            TI2 = CC(M,I,1,K)+CC(M,IC,4,K)
+            TI3 = CC(M,I,3,K)-CC(M,IC,2,K)
+            TR4 = CC(M,I,3,K)+CC(M,IC,2,K)
+            CR2 = TR1-TR4
+            CI2 = TI2+TI4
+            CR3 = TR2-TR3
+            CI3 = TI1-TI3
+            CR4 = TR1+TR4
+            CI4 = TI2-TI4
+            CH(M,I-1,K,1) = TR2+TR3
+            CH(M,I,K,1)   = TI1+TI3
+            CH(M,I-1,K,2) = WA1(I-2)*CR2-WA1(I-1)*CI2
+            CH(M,I,K,2)   = WA1(I-2)*CI2+WA1(I-1)*CR2
+            CH(M,I-1,K,3) = WA2(I-2)*CR3-WA2(I-1)*CI3
+            CH(M,I,K,3)   = WA2(I-2)*CI3+WA2(I-1)*CR3
+            CH(M,I-1,K,4) = WA3(I-2)*CR4-WA3(I-1)*CI4
+            CH(M,I,K,4)   = WA3(I-2)*CI4+WA3(I-1)*CR4
          END DO
       END DO
    END DO
    IF (MOD(IDO,2) == 1) RETURN
 ENDIF
 
-DO  M=1,MP
-   DO  K=1,L1
-      CH(M,IDO,K,1) = (CC(M,IDO,1,K)+CC(M,IDO,3,K))  &
-         +(CC(M,IDO,1,K)+CC(M,IDO,3,K))
-      CH(M,IDO,K,2) = SQRT2*((CC(M,IDO,1,K)-CC(M,IDO,3,K))  &
-         -(CC(M,1,2,K)+CC(M,1,4,K)))
-      CH(M,IDO,K,3) = (CC(M,1,4,K)-CC(M,1,2,K)) +(CC(M,1,4,K)-CC(M,1,2,K))
-      CH(M,IDO,K,4) = -SQRT2*((CC(M,IDO,1,K)-CC(M,IDO,3,K))  &
-         +(CC(M,1,2,K)+CC(M,1,4,K)))
+DO  K=1,L1
+   DO  M=1,MP
+      TR1 = CC(M,IDO,1,K)+CC(M,IDO,3,K)
+      TR2 = CC(M,IDO,1,K)-CC(M,IDO,3,K)
+      TI1 = CC(M,1,2,K)+CC(M,1,4,K)
+      TI2 = CC(M,1,4,K)-CC(M,1,2,K)
+      CH(M,IDO,K,1) = TR1+TR1
+      CH(M,IDO,K,2) = SQRT2*(TR2-TI1)
+      CH(M,IDO,K,3) = TI2+TI2
+      CH(M,IDO,K,4) = -SQRT2*(TR2+TI1)
    END DO
 END DO
 
@@ -4261,9 +4508,9 @@ DO  L=2,IPPH
     END DO
   END DO
 END DO
-DO  M=1,MP
+DO  J=2,IPPH
   DO  IK=1,IDL1
-    DO  J=2,IPPH
+    DO  M=1,MP
       CH2(M,IK,1) = CH2(M,IK,1)+CH2(M,IK,J)
     END DO
   END DO
@@ -5005,10 +5252,9 @@ DO ISING = 1,2
     DO  I = 1,L
       W(I) = 0._EB
     END DO
-    DO  I = 1,L
+    DO  K = 1,N
       DO  J = 1,M
-        DO  K = 1,N
-!MCG              W(I) = W(I) + SAVE(ISM+J)*F(I,J,K)
+        DO  I = 1,L
           W(I) = W(I) + HY(J)*SAVE(ISM+J)*F(I,J,K)
         END DO
       END DO
