@@ -2984,24 +2984,6 @@ Where a coarse mesh meets a fine mesh, the coarse mesh takes the diffusive flux 
 \end{figure}
 
 
-\section{Laminar Channel Flow across Coarse and Fine Meshes}
-\label{poiseuille_coarse_fine_N10}
-\label{poiseuille_fine_coarse_N10}
-
-At a mesh interface, each mesh stores the tangential velocity of the first layer of cells of the neighboring mesh in its ghost cells, and it computes the shear stress and the vorticity on the cell edges of the interface from the difference between this ghost value and the velocity of its own gas cell. Where the cells on the two sides of the interface differ in size, the two velocities are half the sum of the two cell sizes apart, while the difference is divided by the cell size of the mesh itself. The ghost value is therefore taken at the center of the ghost cell on the straight line through the two velocities, so that both meshes use the velocity gradient over the true distance. Without this, where one mesh has cells half the size of the other, the fine mesh computes 1.5 times the shear stress at the interface and the coarse mesh 0.75 times.
-
-Two cases test this with the steady laminar flow of air between two walls 1~m apart, periodic along the flow and driven by a body force $f$ of 1~N/m$^3$ (\ct{FORCE_VECTOR}). The viscosity $\mu$ is 0.025~kg/(m$\cdot$s), so that the exact velocity is $u=20\,z\,(1-z)$~m/s, where $z$ is the distance from the lower wall in meters. The lower 0.6~m of the channel is one mesh and the upper 0.4~m another. In \ct{poiseuille_coarse_fine_N10}, the lower mesh has 10~cm cells and the upper mesh 5~cm cells; in \ct{poiseuille_fine_coarse_N10}, it is the reverse. Both cases are two-dimensional, run in DNS mode for 60~s, by which time the flow is steady, and record the velocity at the cell centers of both meshes, as shown in Fig.~\ref{fig:poiseuille_coarse_fine}. The test requires that the velocity agree with the exact solution within 0.06~m/s at every point. On a uniform grid of 10~cm cells, the error is about $f\,\delta z^2/(8\mu)=0.05$~m/s at every cell center; the two cases have at most 0.050~m/s in their coarse cells and 0.012~m/s in their fine cells. Their volume flow is 1.4~\% and 1.1~\% above the exact value of 3.33~m$^2$/s per meter of width, between the values for uniform grids of 10~cm cells (2.0~\%) and 5~cm cells (0.5~\%). Before the ghost value was corrected, the velocity was up to 0.67~m/s too high with the coarse mesh below and up to 0.56~m/s too low with the fine mesh below, and the volume flow was 11.7~\% too high and 7.9~\% too low.
-
-\begin{figure}[!ht]
-\begin{tabular*}{\textwidth}{lr}
-\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_coarse_fine_N10} &
-\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_fine_coarse_N10}
-\end{tabular*}
-\caption[The \ct{poiseuille_coarse_fine} test cases]{Velocity across a channel with a coarse mesh below a fine mesh (left) and a fine mesh below a coarse mesh (right), at the cell centers of each mesh, and the exact solution.}
-\label{fig:poiseuille_coarse_fine}
-\end{figure}
-
-
 \section{Wind on a Building across Mesh Interfaces}
 \label{gable_building_wind_45deg}
 
