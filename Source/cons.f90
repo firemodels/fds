@@ -617,7 +617,7 @@ REAL(EB), ALLOCATABLE, DIMENSION(:) :: DSUM,USUM,PSUM
 INTEGER :: LEVEL_SET_MODE=0               !< Indicator of the type of level set calculation to be done
 LOGICAL :: LEVEL_SET_COUPLED_FIRE=.TRUE.  !< Indicator for fire and wind level set coupling
 LOGICAL :: LEVEL_SET_COUPLED_WIND=.TRUE.  !< Indicator for fire and wind level set coupling
-LOGICAL :: LEVEL_SET_ELLIPSE=.TRUE.       !< Placeholder for future level set spread formulations
+INTEGER :: LEVEL_SET_PROJECTION_INDEX=1   !< Level set projection: 1 for Richards/FARSITE ellipse, 2 for WRF-like vector
 
 ! Parameters for Terrain and Wind simulation needs
 

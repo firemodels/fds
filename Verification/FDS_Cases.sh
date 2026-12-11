@@ -181,6 +181,8 @@ $QFDS -p 3 -d Complex_Geometry thin_object_mass.fds
 $QFDS -p 2 -d Complex_Geometry geom_frozen_gas_unfreeze.fds
 $QFDS -d Complex_Geometry geom_helium_air_isothermal_1mesh.fds
 $QFDS -p 4 -d Complex_Geometry geom_helium_air_isothermal_4mesh.fds
+$QFDS -d Complex_Geometry geom_burner_blocked_edges_N16_1mesh.fds
+$QFDS -p 4 -d Complex_Geometry geom_burner_blocked_edges_N16_4mesh.fds
 $QFDS -d Complex_Geometry gable_building_wind_45deg_N32_1mesh.fds
 $QFDS -p 8 -d Complex_Geometry gable_building_wind_45deg_N32_8mesh.fds
 
@@ -906,10 +908,10 @@ $QFDS -p 2 -d WUI ground_vegetation_load.fds
 $QFDS -p 2 -d WUI ground_vegetation_radi.fds
 $QFDS -d WUI hot_rods.fds
 $QFDS -d WUI level_set_fuel_model_1.fds
-$QFDS -d WUI LS_ellipse_0ms_00deg.fds
-$QFDS -d WUI LS_ellipse_5ms_00deg.fds
-$QFDS -d WUI LS_ellipse_0ms_30deg.fds
-$QFDS -d WUI LS_ellipse_5ms_30deg.fds
+$QFDS -p 2 -d WUI LS_ellipse_0ms.fds
+$QFDS -p 2 -d WUI LS_ellipse_5ms.fds
+$QFDS -p 2 -d WUI LS_vector_0ms.fds
+$QFDS -p 2 -d WUI LS_vector_5ms.fds
 $QFDS -d WUI LS_terrain_open_boundary.fds
 $QFDS -d WUI LS_wind_ramp_lin.fds
 $QFDS -d WUI LS_wind_ramp_quad.fds
