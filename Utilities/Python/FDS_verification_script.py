@@ -106,6 +106,7 @@ print("mass_balance_gas_volume...");        safe_run("./scripts/mass_balance_gas
 print("mass_balance_reac...");              safe_run("./scripts/mass_balance_reac.py")
 print("natconh...");                        safe_run("./scripts/natconh.py")
 print("natconv...");                        safe_run("./scripts/natconv.py")
+print("openmp_histograms...");              safe_run("./scripts/openmp_histograms.py")
 print("openmp_timing_benchmarks...");       safe_run("./scripts/openmp_timing_benchmarks.py")
 print("particle_size_distribution...");     safe_run("./scripts/particle_size_distribution.py")
 print("plate_view_factor...");              safe_run("./scripts/plate_view_factor.py")
