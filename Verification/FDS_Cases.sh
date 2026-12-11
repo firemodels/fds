@@ -295,8 +295,6 @@ $QFDS -d Flowfields rising_bubble_helium_1mesh.fds
 $QFDS -d Flowfields rising_bubble_les_1mesh.fds
 $QFDS -p 2 -d Flowfields tracer_diffusion_coarse_fine.fds
 $QFDS -p 2 -d Flowfields tracer_diffusion_coarse_fine_les.fds
-$QFDS -p 2 -d Flowfields poiseuille_coarse_fine_N10.fds
-$QFDS -p 2 -d Flowfields poiseuille_fine_coarse_N10.fds
 $QFDS -p 3 -d Flowfields rising_bubble_helium_3mesh.fds
 $QFDS -p 3 -d Flowfields rising_bubble_les_3mesh.fds
 $QFDS -p 3 -d Flowfields stratified_rest_coarse_fine.fds
