@@ -556,13 +556,20 @@ In the strong study demonstrated here, a single mesh of dimension 180 by 160 by 
 
 \subsection{OpenMP Efficiency}
 
-To confirm the speedup provided by OpenMP, a series of test cases\footnote{The input files are available in the \href{https://github.com/firemodels/fds/tree/master/Verification/Timing_Benchmarks}{FDS GitHub repository}.} are run for two mesh sizes ($64^3$ and $128^3$), varying the number of OpenMP threads.  The setup is a simple channel flow carrying two extra species to mimic the scalar transport performed in typical fire problems. The results are shown in Fig.~\ref{fig:openmp_timing_benchmarks}.  Generally, users can expect a factor of 2 speedup using 4~cores (default setting).
+To confirm the speedup provided by OpenMP, a series of test cases\footnote{The input files are available in the \href{https://github.com/firemodels/fds/tree/master/Verification/Timing_Benchmarks}{FDS GitHub repository}.} are run for two mesh sizes ($64^3$ and $128^3$), varying the number of OpenMP threads.  The setup is a simple channel flow carrying two extra species to mimic the scalar transport performed in typical fire problems. The results are shown in Fig.~\ref{fig:openmp_timing_benchmarks} with a breakdown of the speedup for various major subroutines. 
 
 \begin{figure}[ht!]
 \centering
-\includegraphics[width=3.2in]{SCRIPT_FIGURES/openmp_timing_benchmarks}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/openmp_timing_benchmarks}
 \caption[OpenMP timing study]{Benchmark timing comparison for the OpenMP test cases.}
 \label{fig:openmp_timing_benchmarks}
+\end{figure}
+
+\begin{figure}[ht!]
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/openmp_histogram_64}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/openmp_histogram_128}
+\caption[OpenMP timing breakdown]{Speedup of the various subroutines using 8 OpenMP threads vs 1.}
+\label{fig:openmp_histograms}
 \end{figure}
 
 
