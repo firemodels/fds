@@ -1,0 +1,49 @@
+&HEAD CHID='geom_bar_blowing_suction_tilted_N20', TITLE='Bar blowing at one end and sucking at the other in a closed box, tilted' /
+
+A bar 1 m long with a square section 0.25 m on a side, 20 cells long, in a closed box 2 m x 1 m x 1 m. Its
+-x end sucks at 1 m/s, its +x end blows at 1 m/s and its sides are inert.
+The bar is turned about an axis oblique to the grid, so that some of the blocked cut cells along the edges of
+its ends hold parts of an end and of a side. The volume flows of the sucking and blowing faces must be
+0.0625 m3/s, and the mass of gas in the box and the background pressure must not change.
+
+&MESH IJK=40,20,20, XB=0.0,2.0,0.0,1.0,0.0,1.0 /
+
+&TIME T_END=2. /
+&DUMP DT_DEVC=0.05, SIG_FIGS=15 /
+&MISC SIMULATION_MODE='DNS', NOISE=.FALSE., STRATIFICATION=.FALSE., GVEC=0.,0.,0. /
+&PRES SOLVER='UGLMAT' /
+&RADI RADIATION=.FALSE. /
+
+&SPEC ID='GAS', BACKGROUND=.TRUE., MW=28.97, VISCOSITY=0.005, CONDUCTIVITY=0.0075, DIFFUSIVITY=0.005 /
+
+&SURF ID='SUCK', VEL= 1., TAU_V=0., COLOR='GREEN' /
+&SURF ID='BLOW', VEL=-1., TAU_V=0., COLOR='BLUE' /
+
+&GEOM ID='BLOCK', SURF_ID='SUCK','BLOW','INERT',
+      VERTS=0.493073500255,0.571053307109,0.447463497155,
+            0.522127759141,0.499577590504,0.685259779667,
+            0.578013106290,0.798889227267,0.505567342229,
+            0.607067365177,0.727413510662,0.743363624741,
+            1.426378281060,0.274890772771,0.244411928876,
+            1.455432539946,0.203415056165,0.482208211387,
+            1.511317887095,0.502726692929,0.302515773950,
+            1.540372145982,0.431250976323,0.540312056461,
+      FACES=1,4,3,1,
+            1,2,4,1,
+            5,7,8,2,
+            5,8,6,2,
+            1,6,2,3,
+            1,5,6,3,
+            3,4,8,3,
+            3,8,7,3,
+            1,7,5,3,
+            1,3,7,3,
+            2,6,8,3,
+            2,8,4,3 /
+
+&DEVC ID='dM', QUANTITY='DENSITY', SPATIAL_STATISTIC='VOLUME INTEGRAL', XB=0.0,2.0,0.0,1.0,0.0,1.0, RELATIVE=.TRUE. /
+&DEVC ID='dP', QUANTITY='BACKGROUND PRESSURE', XYZ=0.25,0.25,0.25, RELATIVE=.TRUE. /
+&DEVC ID='Q_SUCK', QUANTITY='NORMAL VELOCITY', SURF_ID='SUCK', SPATIAL_STATISTIC='SURFACE INTEGRAL', XB=0.0,2.0,0.0,1.0,0.0,1.0 /
+&DEVC ID='Q_BLOW', QUANTITY='NORMAL VELOCITY', SURF_ID='BLOW', SPATIAL_STATISTIC='SURFACE INTEGRAL', XB=0.0,2.0,0.0,1.0,0.0,1.0 /
+
+&TAIL /

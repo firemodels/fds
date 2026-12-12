@@ -8207,6 +8207,30 @@ The heat release rate of the burner faces within a quarter of a cell of the top 
    \label{fig:geom_burner_blocked_edges}
 \end{figure}
 
+\subsection{Blowing and Suction Through Faces of Blocked Cut Cells}
+\label{geom_bar_blowing_suction}
+\label{geom_bar_blowing_suction_shift_0p002_N20}
+\label{geom_bar_blowing_suction_shift_0p0095_N20}
+\label{geom_bar_blowing_suction_shift_0p0105_N20}
+\label{geom_bar_blowing_suction_30deg_N20}
+\label{geom_bar_blowing_suction_tilted_N20}
+
+When FDS blocks a small cut cell (Section~\ref{geom_burner_blocked_edges}), the faces it shares with neighboring gas cells become part of the \ct{GEOM} surface. If that surface has a normal velocity $u_0$ (\ct{VEL}), each of these faces takes the component along its own normal, $u_f=u_0\,\mathbf{n}_t\cdot\mathbf{n}_f$, where $\mathbf{n}_t$ is the normal of the \ct{GEOM} triangle it replaces and $\mathbf{n}_f$ that of the face. On a plane surface this preserves the volume flow. Near an edge of the \ct{GEOM} it may not, and FDS then adjusts the velocities so that the volume flow of the surface is $u_0$ times its area. The faces carry no tangential velocity, so where the surface is not aligned with the grid the momentum of the flow through them is approximate.
+
+The test cases have a bar, 1~m long and 0.25~m $\times$ 0.25~m in section, in a closed box 2~m $\times$ 1~m $\times$ 1~m with 5~cm cells. One end of the bar sucks and the other blows at 1~m/s; its sides are inert. In the three \ct{geom_bar_blowing_suction_shift} cases the bar is moved along its axis by a fraction $s$ of a cell, which leaves cut cells of thickness $s$ at the blowing end. They are blocked for $s=0.002$ and $s=0.0095$, but not for $s=0.0105$. The bar is turned 30\unit{\degree} about the vertical axis in \ct{geom_bar_blowing_suction_30deg_N20} and about an oblique axis in \ct{geom_bar_blowing_suction_tilted_N20}. In both, cut cells along the edges of its ends are blocked.
+
+The box is closed and the gas stays at the ambient temperature, so the volume flows in and out must balance: the mass of gas in the box and the background pressure must not change. Over the 2~s runs their largest changes must stay within $10^{-10}$~kg and $10^{-6}$~Pa. In the turned and tilted cases the volume flows of the sucking and of the blowing faces must each be 0.0625~m$^3$/s within a relative error of $10^{-5}$ at the end of the run. The results are shown in Fig.~\ref{fig:geom_bar_blowing_suction}.
+
+\begin{figure}[ht]
+   \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_bar_blowing_suction_mass} &
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_bar_blowing_suction_pressure} \\
+      \multicolumn{2}{c}{\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_bar_blowing_suction_flow}}
+   \end{tabular*}
+   \caption[The \ct{geom_bar_blowing_suction} test cases]{Change of the mass of gas in the box (top left) and of the background pressure (top right) for the bar moved off the grid by $s$ of a cell, turned 30\unit{\degree} and tilted, and volume flows of the sucking and blowing faces of the turned and the tilted bar (bottom), for the \ct{geom_bar_blowing_suction} cases.}
+   \label{fig:geom_bar_blowing_suction}
+\end{figure}
+
 \FloatBarrier
 
 \section{Restart Function}

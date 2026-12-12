@@ -183,6 +183,11 @@ $QFDS -d Complex_Geometry geom_helium_air_isothermal_1mesh.fds
 $QFDS -p 4 -d Complex_Geometry geom_helium_air_isothermal_4mesh.fds
 $QFDS -d Complex_Geometry geom_burner_blocked_edges_N16_1mesh.fds
 $QFDS -p 4 -d Complex_Geometry geom_burner_blocked_edges_N16_4mesh.fds
+$QFDS -d Complex_Geometry geom_bar_blowing_suction_shift_0p002_N20.fds
+$QFDS -d Complex_Geometry geom_bar_blowing_suction_shift_0p0095_N20.fds
+$QFDS -d Complex_Geometry geom_bar_blowing_suction_shift_0p0105_N20.fds
+$QFDS -d Complex_Geometry geom_bar_blowing_suction_30deg_N20.fds
+$QFDS -d Complex_Geometry geom_bar_blowing_suction_tilted_N20.fds
 $QFDS -d Complex_Geometry gable_building_wind_45deg_N32_1mesh.fds
 $QFDS -p 8 -d Complex_Geometry gable_building_wind_45deg_N32_8mesh.fds
 
