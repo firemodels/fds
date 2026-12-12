@@ -2294,7 +2294,6 @@ TYPE EDGE_TYPE
    REAL(EB), DIMENSION(-2:2) :: OMEGA=-1.E6_EB                !< Vorticity at boundary with one of four orientations
    REAL(EB), DIMENSION(-2:2) :: TAU=-1.E6_EB                  !< Strain at boundary with one of four orientations
    REAL(EB), DIMENSION(2) :: EDGE_INTERPOLATION_FACTOR=1._EB  !< Strain at boundary with one of four orientations
-   REAL(EB), DIMENSION(2) :: GHOST_WEIGHT=1._EB               !< Weight of other mesh's velocity in ghost value, each direction
    REAL(EB) :: U_AVG=-1.E6_EB                                 !< Stored velocity component at edge (m/s)
    REAL(EB) :: V_AVG=-1.E6_EB                                 !< Stored velocity component at edge (m/s)
    REAL(EB) :: W_AVG=-1.E6_EB                                 !< Stored velocity component at edge (m/s)

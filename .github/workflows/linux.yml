@@ -45,9 +45,9 @@ jobs:
     - uses: marcfehling/setup-oneapi@v0
       with:
         components: |
-          ifx@2026.1.0
-          impi@2021.18.0
-          mkl@2026.1.0
+          ifx@2026.2.0
+          impi@2021.19.0
+          mkl@2026.2.0
         prune: false       
          
     - uses: actions/checkout@v7.0.1
