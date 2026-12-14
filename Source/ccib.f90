@@ -18911,13 +18911,13 @@ END SUBROUTINE GET_H_MATRIX_CC
 
 SUBROUTINE FV_RC_LEGACY_ROW(NM,IF_,IPZ,NM1,UNK_OWNER,IND,IND_LOC,ISIDE,BIJ,FOUND)
 ! RC face in the pressure matrix. IND is the two legacy unknowns, ISIDE the side on this mesh.
-! UNK_OWNER>0 selects the side that holds that unknown. UNK_OWNER==0 selects the interior side
-! of a boundary face, which is the row of a seam tail (a seam tail has no owner CV).
+! UNK_OWNER>0 selects the side that holds that unknown; the caller has checked its zone. UNK_OWNER==0 selects
+! the interior side of a boundary face, which is the row of a seam tail (a seam tail has no owner CV).
 INTEGER, INTENT(IN) :: NM,IF_,IPZ,NM1,UNK_OWNER
 INTEGER, INTENT(OUT) :: IND(LOW_IND:HIGH_IND),IND_LOC(LOW_IND:HIGH_IND),ISIDE
 REAL(EB), INTENT(OUT) :: BIJ
 LOGICAL, INTENT(OUT) :: FOUND
-INTEGER :: IRC,I,J,K,X1AXIS,II,JJ,KK,ICV
+INTEGER :: IRC,I,J,K,X1AXIS,II,JJ,KK
 TYPE(MESH_TYPE), POINTER :: M
 TYPE(CC_RCFACE_TYPE), POINTER :: RCF
 
@@ -18941,9 +18941,6 @@ IF (UNK_OWNER>0) THEN
    ELSE
       RETURN
    ENDIF
-   ICV = M%FV%FACE%OWNER_CV(IF_)
-   IF (ICV<1) RETURN
-   II = M%FV%CV%IJK(IAXIS,ICV); JJ = M%FV%CV%IJK(JAXIS,ICV); KK = M%FV%CV%IJK(KAXIS,ICV)
 ELSE
    I = RCF%IJK(IAXIS); J = RCF%IJK(JAXIS); K = RCF%IJK(KAXIS); X1AXIS = RCF%IJK(KAXIS+1)
    II = I; JJ = J; KK = K
@@ -18966,8 +18963,8 @@ ELSE
    CASE DEFAULT
       RETURN
    END SELECT
+   IF (ZONE_SOLVE(PRESSURE_ZONE(II,JJ,KK))%CONNECTED_ZONE_PARENT /= IPZ) RETURN
 ENDIF
-IF (ZONE_SOLVE(PRESSURE_ZONE(II,JJ,KK))%CONNECTED_ZONE_PARENT /= IPZ) RETURN
 IND_LOC = IND - ZONE_SOLVE(IPZ)%UNKH_IND(NM1)
 CALL GET_FV_FACE_PRESSURE_BIJ(NM,IF_,BIJ)
 IF (BIJ<=TWO_EPSILON_EB) RETURN
@@ -22182,11 +22179,12 @@ TYPE(MESH_TYPE), POINTER :: M
 TYPE(CC_FV_TYPE), POINTER :: FV
 INTEGER, ALLOCATABLE, DIMENSION(:,:) :: FACE_LIST,FACELAUX
 REAL(EB), ALLOCATABLE,DIMENSION(:)   :: FACE_AREA,FACEARAUX
-! Global link list, the same on every process, sorted by GR(1:4) = axis and centroid in micrometres. GI: 1 type
+! Global link list, the same on every process, sorted by GR(1:4) = axis and centroid in whole micrometres. GI: 1 type
 ! (CC_FTYPE_CFGAS or RGGAS), 2 owner mesh, 3:5 ICF,JCF,0 or I,J,K there, 6 id, 7 group (founder id, 0 = unlinked),
-! 8 piece 1 of the same cut face. GR: 5:7 piece-1 centroid, 8 area, 9 slot area. REC: this process's records
-! (see ADD_LINK_REC).
+! 8 piece 1 of the same cut face. GR: 5:7 centroid of piece 1 or of the Cartesian face, not rounded, 8 area, 9 slot
+! area. REC: this process's records (see ADD_LINK_REC).
 INTEGER, PARAMETER :: NFR=11
+REAL(EB), PARAMETER :: KEY_TOL=1.E-3_EB ! Micrometres. Two meshes compute the centroid of a face they share within it.
 INTEGER, ALLOCATABLE, DIMENSION(:,:) :: GI
 REAL(EB), ALLOCATABLE, DIMENSION(:,:) :: GR,REC
 
@@ -22659,7 +22657,8 @@ SUBROUTINE L2G_BUILD
 INTEGER :: N,NA,G
 INTEGER, ALLOCATABLE :: ORD(:)
 REAL(EB), ALLOCATABLE :: R(:,:),RA(:,:)
-ALLOCATE(R(14,64))
+REAL(EB) :: K4(4)
+ALLOCATE(R(17,64))
 N = 0
 DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
    M => MESHES(NM)
@@ -22670,22 +22669,23 @@ DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       DO JCF=1,CF%NFACE
          IF (N==SIZE(R,2)) CALL LGROW(R)
          N = N+1
-         R(1:4,N) = PIECE_KEY(CF,JCF)
+         K4 = PIECE_KEY(CF,JCF)
+         R(1:4,N) = ANINT(K4)
          R(5:8,N) = (/REAL(NM,EB),REAL(ICF,EB),REAL(JCF,EB),MERGE(1._EB,0._EB,CC_FV_UNKF_CF(NM,ICF,JCF)>0)/)
          R(9:14,N) = (/PIECE_KEY(CF,1),CF%AREA(JCF), &
                        SLOT_ACRT(CF%IJK(IAXIS),CF%IJK(JAXIS),CF%IJK(KAXIS),CF%IJK(KAXIS+1))/)
+         R(15:17,N) = K4(2:4)
       ENDDO
    ENDDO
 ENDDO
-CALL L2G_GATHER(14,R,N,RA,NA)
+CALL L2G_GATHER(17,R,N,RA,NA)
 CALL KEY_SORT(RA,5,NA,ORD)
 ALLOCATE(GI(8,MAX(1,NA)),GR(9,MAX(1,NA)))
 GN = 0
 DO N=1,NA
    G = ORD(N)
-   IF (GN>0) THEN
-      IF (KEY_CMP(GR(1:4,GN),RA(1:4,G))==0) CYCLE
-   ENDIF
+   K4 = (/RA(1,G),RA(15:17,G)/)
+   IF (L2G_FIND(K4)>0) CYCLE
    GN = GN+1
    GR(:,GN) = (/RA(1:4,G),RA(10:12,G),RA(13:14,G)/)
    GI(:,GN) = (/CC_FTYPE_CFGAS,NINT(RA(5:7,G)),0,GN,0,0/)
@@ -22716,11 +22716,11 @@ SUBROUTINE RECORD_L2_PICK
 ! separates the two sides of a piece symmetric in itself.
 INTEGER :: ICAND,BEST,AX,AXB
 REAL(EB) :: KP(4),KT(4),KB(4),D2,D2B
-KP = PIECE_KEY(CF,JCF)
+KP = ANINT(PIECE_KEY(CF,JCF))
 BEST = 0
 DO ICAND=1,COUNT
    IF (L2_TARGET_IN_OBST(ICAND)) CYCLE
-   KT = TARGET_KEY(ICAND)
+   KT = ANINT(TARGET_KEY(ICAND))
    D2 = SUM((KT-KP)**2)
    AX = MAXLOC(ABS(FACE_LIST(2:4,ICAND)-(/I,J,K/)),DIM=1)
    IF (BEST>0) THEN
@@ -22792,14 +22792,19 @@ ENDDO
 END SUBROUTINE FORCE_UNLINKED_FACES
 
 SUBROUTINE ADD_LINK_REC(SIDE,IC)
-! Record of piece (ICF,JCF): 1:4 its key, 5 side (0 pick, 1 low, 2 high), 6 mesh, 7 target type (candidate IC),
-! 8:10 target centroid, 11 target slot area.
+! Record of piece (ICF,JCF): 1:4 its key in the list, 5 side (0 pick, 1 low, 2 high), 6 mesh, 7 target type
+! (candidate IC), 8:10 target centroid, not rounded, 11 target slot area.
 INTEGER, INTENT(IN) :: SIDE,IC
-REAL(EB) :: K4(4)
+INTEGER :: G
+REAL(EB) :: KP(4),K4(4)
 IF (NREC==SIZE(REC,2)) CALL LGROW(REC)
 NREC = NREC+1
+KP = PIECE_KEY(CF,JCF)
+G = L2G_FIND(KP)
+KP = ANINT(KP)
+IF (G>0) KP = GR(1:4,G)
 K4 = TARGET_KEY(IC)
-REC(:,NREC) = (/PIECE_KEY(CF,JCF),REAL(SIDE,EB),REAL(NM,EB),REAL(FACE_LIST(1,IC),EB),K4(2:4), &
+REC(:,NREC) = (/KP,REAL(SIDE,EB),REAL(NM,EB),REAL(FACE_LIST(1,IC),EB),K4(2:4), &
                 SLOT_ACRT(FACE_LIST(2,IC),FACE_LIST(3,IC),FACE_LIST(4,IC),X1AXIS)/)
 END SUBROUTINE ADD_LINK_REC
 
@@ -22908,7 +22913,7 @@ SUBROUTINE L2G_ADD_TARGETS(RD,ND)
 ! Cartesian faces met for the first time join the list, unlinked, owner unknown until L2G_STORE.
 INTEGER, INTENT(IN) :: ND
 REAL(EB), INTENT(IN) :: RD(:,:)
-INTEGER :: N,NN,G
+INTEGER :: N,NN,G,GN_OLD
 INTEGER, ALLOCATABLE :: ORD(:),GI2(:,:)
 REAL(EB), ALLOCATABLE :: GR2(:,:)
 REAL(EB) :: K4(4)
@@ -22922,18 +22927,20 @@ DO N=1,ND
    IF (L2G_FIND(K4)>0) CYCLE
    NN = NN+1
    GIDMAX = GIDMAX+1
-   GR2(:,NN) = (/K4,0._EB,0._EB,0._EB,RD(11,N),RD(11,N)/)
+   GR2(:,NN) = (/ANINT(K4),K4(2:4),RD(11,N),RD(11,N)/)
    GI2(:,NN) = (/CC_FTYPE_RGGAS,0,0,0,0,GIDMAX,0,0/)
 ENDDO
 IF (NN==GN) RETURN
 CALL KEY_SORT(GR2,4,NN,ORD)
 DEALLOCATE(GI,GR)
 ALLOCATE(GI(8,NN),GR(9,NN))
+GN_OLD = GN
 GN = 0
 DO N=1,NN
    G = ORD(N)
-   IF (GN>0) THEN
-      IF (KEY_CMP(GR(1:4,GN),GR2(1:4,G))==0) CYCLE
+   IF (G>GN_OLD) THEN
+      K4 = (/GR2(1,G),GR2(5:7,G)/)
+      IF (L2G_FIND(K4)>0) CYCLE
    ENDIF
    GN = GN+1
    GI(:,GN) = GI2(:,G)
@@ -23135,17 +23142,36 @@ CALL MPI_ALLGATHERV(SR,NF*NS,MPI_DOUBLE_PRECISION,RA,CNT,DSP,MPI_DOUBLE_PRECISIO
 END SUBROUTINE L2G_GATHER
 
 INTEGER FUNCTION L2G_FIND(K4)
-! List index of key K4, 0 if absent.
+! List index of the face with axis and centroid K4, 0 if absent. Round-off decides how a coordinate halfway between two
+! whole micrometres is rounded, so such a coordinate is looked up both ways.
+REAL(EB), INTENT(IN) :: K4(4)
+INTEGER :: DI,DJ,DK
+REAL(EB) :: KL(4),KH(4),KEY(4)
+KL = ANINT(K4-KEY_TOL)
+KH = ANINT(K4+KEY_TOL)
+DO DK=0,NINT(KH(4)-KL(4))
+   DO DJ=0,NINT(KH(3)-KL(3))
+      DO DI=0,NINT(KH(2)-KL(2))
+         KEY = KL+REAL((/0,DI,DJ,DK/),EB)
+         L2G_FIND = L2G_FIND_KEY(KEY)
+         IF (L2G_FIND>0) RETURN
+      ENDDO
+   ENDDO
+ENDDO
+END FUNCTION L2G_FIND
+
+INTEGER FUNCTION L2G_FIND_KEY(K4)
+! List index of key K4, in whole micrometres, 0 if absent.
 REAL(EB), INTENT(IN) :: K4(4)
 INTEGER :: LO,HI,MID,C
-L2G_FIND = 0
+L2G_FIND_KEY = 0
 LO = 1
 HI = GN
 DO WHILE (LO<=HI)
    MID = (LO+HI)/2
    C = KEY_CMP(GR(1:4,MID),K4)
    IF (C==0) THEN
-      L2G_FIND = MID
+      L2G_FIND_KEY = MID
       RETURN
    ENDIF
    IF (C<0) THEN
@@ -23154,14 +23180,14 @@ DO WHILE (LO<=HI)
       HI = MID-1
    ENDIF
 ENDDO
-END FUNCTION L2G_FIND
+END FUNCTION L2G_FIND_KEY
 
 FUNCTION PIECE_KEY(C,JC) RESULT(K4)
 ! Axis and centroid of cut piece JC, in micrometres.
 TYPE(CC_CUTFACE_TYPE), INTENT(IN) :: C
 INTEGER, INTENT(IN) :: JC
 REAL(EB) :: K4(4)
-K4 = (/REAL(C%IJK(KAXIS+1),EB),ANINT(C%XYZCEN(IAXIS:KAXIS,JC)*1.E6_EB)/)
+K4 = (/REAL(C%IJK(KAXIS+1),EB),C%XYZCEN(IAXIS:KAXIS,JC)*1.E6_EB/)
 END FUNCTION PIECE_KEY
 
 FUNCTION CART_KEY(AX,TI,TJ,TK) RESULT(K4)
@@ -23172,7 +23198,7 @@ K4 = (/REAL(AX,EB),M%XC(TI),M%YC(TJ),M%ZC(TK)/)
 IF (AX==IAXIS) K4(2) = M%X(TI)
 IF (AX==JAXIS) K4(3) = M%Y(TJ)
 IF (AX==KAXIS) K4(4) = M%Z(TK)
-K4(2:4) = ANINT(K4(2:4)*1.E6_EB)
+K4(2:4) = K4(2:4)*1.E6_EB
 END FUNCTION CART_KEY
 
 FUNCTION TARGET_KEY(IC) RESULT(K4)

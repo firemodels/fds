@@ -8198,6 +8198,20 @@ Two gases of different molecular weight that start at the same temperature must 
    \label{fig:geom_helium_air_isothermal}
 \end{figure}
 
+\subsection{Heat Conduction Across a Tilted Cavity}
+\label{geom_tilted_cavity_conduction}
+
+A cavity in a \ct{GEOM} block, $L=2$~mm wide and $H=16$~mm long, is turned 72\unit{\degree} from the grid. One long wall is held at 30~\unit{\degreeCelsius} and the other at 20~\unit{\degreeCelsius}; the ends are insulated. The gas has a thermal conductivity of $k=0.018216$~W/(m$\cdot$K). At a Rayleigh number of 11 it does not convect, and the steady heat flow between the walls per unit depth is $k \, \Delta T \, H/L=1.457\times 10^{-3}$~kW/m. The two-dimensional domain is divided into sixteen meshes, so that mesh boundaries cross the cavity and small cut faces are linked to faces of other meshes. The cells are 125~$\mu$m wide, which puts the centers of many faces halfway between two whole micrometers, the unit in which FDS sorts the faces it matches across meshes.
+
+The heat flow at both walls is compared with the exact value in Fig.~\ref{fig:geom_tilted_cavity_conduction}. The test requires an agreement within 2~\% at the end of the run.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_tilted_cavity_conduction}
+   \caption[The \ct{geom_tilted_cavity_conduction} test case]{Heat flow per unit depth from the hot wall and to the cold wall of the \ct{geom_tilted_cavity_conduction} case.}
+   \label{fig:geom_tilted_cavity_conduction}
+\end{figure}
+
 \subsection{Burner on a Block Whose Edge Cells Are Blocked}
 \label{geom_burner_blocked_edges}
 \label{geom_burner_blocked_edges_N16_1mesh}
