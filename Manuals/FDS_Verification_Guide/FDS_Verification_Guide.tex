@@ -3181,6 +3181,17 @@ FDS has a feature with which users can stop and restart simulations. When a simu
 \label{device_restart_fig}
 \end{figure}
 
+\section{The Time Shrink Feature}
+\label{time_shrink_test}
+
+This case test that the \ct{TIME_SHRINK_FACTOR} feature is properly accounted for when using time-based ramps or devices. This simple case places a hot surface on the floor of the domain. The case runs for 30~s with \ct{TIME_SHRINK_FACTOR=10}. The hot surface temperature has a ramp to linearly increase the temperature from 20~\unit{\degreeCelsius} to 110~\unit{\degreeCelsius}. A device outputs the wall temperature and that device uses the \ct{NO_UPDATE_DEVC} feature with a timer that has a setpoint of 10~s.  If \ct{TIME_SHRINK_FACTOR} is properly accounted for the wall temperature device should rise from 20~\unit{\degreeCelsius} at 0~s to 50~\unit{\degreeCelsius} at 10~s and then stay at that value.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[height=2.2in]{SCRIPT_FIGURES/time_shrink_test}
+    \caption[Result of the \ct{time_shrink_test} test case]{Wall temperature in the \ct{time_shrink_test} test case.}
+    \label{time_shrink_test_fig}
+\end{figure}
 
 \chapter{Thermal Radiation}
 

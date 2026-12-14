@@ -205,6 +205,7 @@ $QFDS -d Controls rms_cov_corr.fds
 $QFDS -d Controls rms_example.fds
 $QFDS -d Controls special_time_ramps.fds
 $QFDS -p 4 -d Controls spreading_fire.fds
+$QFDS -d Controls time_shrink_test.fds
 # if [ "$QUEUE" == "" ]; then
 #     QUEUE='batch'
 # fi
