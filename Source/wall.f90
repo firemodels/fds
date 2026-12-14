@@ -3418,7 +3418,7 @@ IF_DO_EVAPORATION: IF (DO_EVAPORATION) THEN
       X_SV(N) = X_L(N)*X_SV(N)               ! Volume fraction of MATL component N in the surface vapor based on Raoult's law
 
       ! Calculate sums to be used to compute B number
-      IF (.NOT.SPEC_ID_ALREADY_USED(N)) SUM_Y_GAS = SUM_Y_GAS + Y_GAS(N)
+      IF (.NOT.ANY(SMIX_INDEX(1:N-1)==SMIX_INDEX(N))) SUM_Y_GAS = SUM_Y_GAS + Y_GAS(N)
       SPEC_ID_ALREADY_USED(N) = .TRUE.
 
    ENDDO MATERIAL_LOOP_0
@@ -3436,7 +3436,7 @@ IF_DO_EVAPORATION: IF (DO_EVAPORATION) THEN
    ENDDO MATERIAL_LOOP_1
 
    IF (SUM_Y_SV<ONE_M_EPS) THEN
-      B_NUMBER = MAX(0._EB,(SUM_Y_SV-SUM(Y_GAS(1:N_MATS)))/(1._EB-SUM_Y_SV))
+      B_NUMBER = MAX(0._EB,(SUM_Y_SV-SUM_Y_GAS)/(1._EB-SUM_Y_SV))
    ELSE
       B_NUMBER = 1.E6_EB  ! Fictitiously high B number intended to push mass flux to its upper limit
    ENDIF
