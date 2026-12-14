@@ -1742,7 +1742,7 @@ The WALE (Wall Adapting Local Eddy-viscosity) model of Nicoud and Ducros \cite{N
 \subsubsection[Prescribed Dilatation and Strain]{Prescribed Dilatation and Strain}
 \label{wale_dilatation}
 
-The case \ct{wale_dilatation} verifies the WALE eddy viscosity for velocity gradients with nonzero trace. The prescribed field is $\bu=(x^2,y^2,z^2)/(2L\tau)$, with $L=1$~m and $\tau=1$~s. Spatial velocity ramps specify the quadratic profile at every cell face of a uniform grid with spacing $\Delta=0.25$~m. The centered differences therefore recover the exact diagonal gradient $g_{ij}=\operatorname{diag}(x,y,z)/(L\tau)$ at cell centers. The gas-phase equations are not advanced: \ct{SOLID_PHASE_ONLY=T} and \ct{FREEZE_VELOCITY=T} retain the initialized field while its viscosity is recorded. This is a test of the constitutive model, rather than a solution of the coupled flow equations.
+The case \ct{wale_dilatation} verifies the WALE eddy viscosity~\cite{Nicoud:1999,Lodato:2009} for velocity gradients with nonzero trace. The prescribed field is $\bu=(x^2,y^2,z^2)/(2L\tau)$, with $L=1$~m and $\tau=1$~s. Spatial velocity ramps specify the quadratic profile at every cell face of a uniform grid with spacing $\Delta=0.25$~m. The centered differences therefore recover the exact diagonal gradient $g_{ij}=\operatorname{diag}(x,y,z)/(L\tau)$ at cell centers. The gas-phase equations are not advanced: \ct{SOLID_PHASE_ONLY=T} and \ct{FREEZE_VELOCITY=T} retain the initialized field while its viscosity is recorded. This is a test of the constitutive model, rather than a solution of the coupled flow equations.
 
 Two lines of devices sample gradients of the form
 \begin{equation}
