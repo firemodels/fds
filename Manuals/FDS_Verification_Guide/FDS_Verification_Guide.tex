@@ -8163,6 +8163,59 @@ as shown in Fig.~\ref{sphere_leak_fig}.
 \label{sphere_leak_fig}
 \end{figure}
 
+\subsection{Obstructions Crossing a Complex Geometry}
+\label{geom_obst_compartments}
+
+In these cases, obstructions (\ct{OBST}) divide the gas above a complex geometry (\ct{GEOM}) into sealed compartments. They test that no gas crosses an obstruction where it meets the cut cells, and that the heat released at its surface stays on the correct side. The case \ct{geom_obst_compartments} uses obstructions one cell thick, and \ct{geom_thin_obst_compartments} uses obstructions of zero thickness. Each case has eight closed boxes, 1~m on a side, with 5~cm cells. The floor of each box is a \ct{GEOM} that rises by 12\unit{\degree} in four boxes and by 72\unit{\degree} in the other four. The four obstructions are a wall along the slope, a wall across the slope, a horizontal slab, and a wall with a slab on top. A tracer gas with the same properties as the background gas fills one side of each obstruction. Two sides and the top of each box move tangentially and stir the gas. The obstructions release a heat flux $\dot{q}''=0.1$~\unit{kW/m^2} on both sides and all other surfaces are adiabatic. There is no thermal radiation.
+
+The mass fraction of the tracer must remain 1 on one side of the obstruction and 0 on the other. The gas has a constant specific heat, $c_p$, so that the pressure rise in a sealed compartment of volume $V$ depends only on the heat added to it, whatever the temperature distribution:
+\be
+   \Delta p = \left( \gamma - 1 \right) \frac{\dot{q}'' A \, t}{V} \quad ; \quad \gamma - 1 = \frac{R/W}{c_p-R/W}
+\ee
+where $W$ is the molecular weight of the gas and $A$ is the area of the obstruction in contact with the gas of the compartment, computed from the exact shape of the floor. Figure~\ref{geom_obst_compartments_fig} compares the computed pressures with this expression. In the plots, 1 denotes the side of the obstruction that holds the tracer and 2 the other side. The cases \ct{geom_obst_compartments_split} and \ct{geom_thin_obst_compartments_split} repeat the calculations with each box split into two meshes. The mesh boundary is parallel to the slope in the boxes with the 12\unit{\degree} floor and cuts across it in the other four. The results are shown in Fig.~\ref{geom_obst_compartments_split_fig}. The cases pass if the tracer mass fraction stays 1 on the side of each obstruction that holds the tracer and 0 on the other side, to within 0.001, and if the computed pressure rise in each compartment is within 2~\% of the exact value.
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_tracer} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_tracer}
+\end{tabular*}
+\caption[The \ct{geom_obst_compartments} test cases]{Pressure rise in the compartments with obstructions one cell thick (top) and of zero thickness (middle), and tracer mass fraction with obstructions one cell thick (bottom left) and of zero thickness (bottom right).}
+\label{geom_obst_compartments_fig}
+\end{figure}
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_split_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_split_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_split_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_split_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_split_tracer} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_split_tracer}
+\end{tabular*}
+\caption[The \ct{geom_obst_compartments_split} test cases]{The results of Fig.~\ref{geom_obst_compartments_fig} with each box split into two meshes.}
+\label{geom_obst_compartments_split_fig}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Gas Pockets Sealed between a Complex Geometry and an Obstruction}
+\label{geom_obst_pocket}
+
+A block (\ct{OBST}) with two holes in its underside sits partly buried in a floor (\ct{GEOM}). The floor rises to 3~cm below the top of the holes, which leaves two gas pockets that are 30~\% of one 10~cm cell and of two cells. FDS normally merges cut cells this small with a neighboring gas cell, but the first pocket has no neighbor and the cells of the second have only each other. They are filled with a tracer gas, and air flows around the block. The floor and the block release a heat flux of 0.01~\unit{kW/m^2}. The case passes if the tracer mass fraction stays 1 in the pockets and 0 in the air around the block, to within 0.001, and if the pressure rise in each pocket is within 2~\% of the expression of Section~\ref{geom_obst_compartments}. The case \ct{geom_obst_pocket} has one box of a single mesh and one box in which the mesh boundary cuts the two-cell pocket in half. The results are shown in Fig.~\ref{geom_obst_pocket_fig}.
+
+\begin{figure}[ht]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_pocket_pres} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_pocket_tracer}
+\end{tabular*}
+\caption[The \ct{geom_obst_pocket} test case]{Pressure rise (left) and tracer mass fraction (right) in gas pockets sealed between a \ct{GEOM} and an \ct{OBST}.}
+\label{geom_obst_pocket_fig}
+\end{figure}
+
 \subsection{Sprinklers}
 \label{obst_geom_sprk}
 
