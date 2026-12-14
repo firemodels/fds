@@ -1738,6 +1738,38 @@ The WALE (Wall Adapting Local Eddy-viscosity) model of Nicoud and Ducros \cite{N
    \caption[Integrated and spectral energy decay for CBC experiment using the WALE model]{\label{fig_wale_cbc} WALE model results (analogous to Fig.~\ref{fig_cbc_energy}) for integrated kinetic energy (left) and spectra (right).}
 \end{figure}
 
+\clearpage
+\subsubsection[Prescribed Dilatation and Strain]{Prescribed Dilatation and Strain}
+\label{wale_dilatation}
+
+The case \ct{wale_dilatation} verifies the WALE eddy viscosity for velocity gradients with nonzero trace. The prescribed field is $\bu=(x^2,y^2,z^2)/(2L\tau)$, with $L=1$~m and $\tau=1$~s. Spatial velocity ramps specify the quadratic profile at every cell face of a uniform grid with spacing $\Delta=0.25$~m. The centered differences therefore recover the exact diagonal gradient $g_{ij}=\operatorname{diag}(x,y,z)/(L\tau)$ at cell centers. The gas-phase equations are not advanced: \ct{SOLID_PHASE_ONLY=T} and \ct{FREEZE_VELOCITY=T} retain the initialized field while its viscosity is recorded. This is a test of the constitutive model, rather than a solution of the coupled flow equations.
+
+Two lines of devices sample gradients of the form
+\begin{equation}
+g_{ij}=\operatorname{diag}(a+b,a,a-b)
+\quad ; \quad \nabla\cdot\bu=3a
+\end{equation}
+where $a$ ranges from $-1.5$~s$^{-1}$ to $1.5$~s$^{-1}$. The first line has $b=0$ and tests isotropic compression, zero strain, and isotropic expansion. The second has $b=1$~s$^{-1}$ and tests dilatation combined with unequal normal strains, including a zero-divergence state at $a=0$. The WALE tensor contractions for these gradients are
+\begin{equation}
+S_{ij}S_{ij}=3a^2+2b^2
+\quad ; \quad S^d_{ij}S^d_{ij}=8a^2b^2+\frac{2}{3}b^4
+\end{equation}
+Thus, with $C_{\rm w}=0.60$, the exact kinematic eddy viscosity is
+\begin{equation}
+\nu_{\rm t}=(C_{\rm w}\Delta)^2
+\frac{\left(8a^2b^2+\frac{2}{3}b^4\right)^{3/2}}
+{\left(3a^2+2b^2\right)^{5/2}+\left(8a^2b^2+\frac{2}{3}b^4\right)^{5/4}}
+\end{equation}
+with $\nu_{\rm t}=0$ when $a=b=0$. For isotropic expansion or compression, $S^d_{ij}=0$ and the eddy viscosity vanishes for every value of $a$. With unequal normal strains, it is nonzero and depends on the dilatation.
+
+The prescribed gas properties give a density of 1~kg/m$^3$ and a molecular kinematic viscosity of $10^{-5}$~m$^2$/s. The devices subtract this molecular contribution from \ct{KINEMATIC VISCOSITY}. Figure~\ref{fig:wale_dilatation} compares the resulting eddy viscosity with the analytical values tabulated in \ct{wale_dilatation.csv}. The absolute error tolerance is $10^{-8}$~m$^2$/s at each sampled point on both lines.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/wale_dilatation}
+\caption[WALE viscosity with prescribed dilatation and strain]{\label{fig:wale_dilatation} WALE kinematic eddy viscosity for isotropic dilatation ($b=0$) and dilatation combined with unequal normal strains ($b=1$~s$^{-1}$).}
+\end{figure}
+
 
 
 \section{Jet Centerline Velocity Decay}
