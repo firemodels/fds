@@ -89,6 +89,9 @@ $QFDS -d Complex_Geometry geom_bad_inverted_normals.fds
 $QFDS -p 4 -d Complex_Geometry geom_particle_cascade_2.fds
 $QFDS -d Complex_Geometry geom_simple.fds
 $QFDS -d Complex_Geometry geom_obst.fds
+$QFDS -p 8 -d Complex_Geometry geom_obst_compartments.fds
+$QFDS -p 16 -d Complex_Geometry geom_obst_compartments_split.fds
+$QFDS -p 3 -d Complex_Geometry geom_obst_pocket.fds
 $QFDS -d Complex_Geometry geom_mult.fds
 $QFDS -d Complex_Geometry geom_part_init.fds
 $QFDS -d Complex_Geometry geom_sphere1a.fds
@@ -111,6 +114,8 @@ $QFDS -d Complex_Geometry geom_texture3a.fds
 $QFDS -d Complex_Geometry geom_texture3b.fds
 $QFDS -d Complex_Geometry geom_texture4a.fds
 $QFDS -d Complex_Geometry geom_texture4b.fds
+$QFDS -p 8 -d Complex_Geometry geom_thin_obst_compartments.fds
+$QFDS -p 16 -d Complex_Geometry geom_thin_obst_compartments_split.fds
 $QFDS -d Complex_Geometry sphere_helium_1mesh.fds
 $QFDS -p 3 -d Complex_Geometry sphere_helium_3meshes.fds
 $QFDS -p 3 -d Complex_Geometry sphere_helium_conserve_3meshes.fds
