@@ -1113,46 +1113,34 @@ SUBROUTINE WALE_VISCOSITY(NU_T,G_IJ,DELTA)
 
 REAL(EB), INTENT(OUT) :: NU_T
 REAL(EB), INTENT(IN) :: G_IJ(3,3),DELTA
-REAL(EB) :: S_IJ(3,3),O_IJ(3,3),S2,O2,IV_SO,SD2,DENOM
-INTEGER :: I,J,K,L
+REAL(EB) :: S_IJ(3,3),G2_IJ(3,3),SD_IJ(3,3),S2,SD2,TRACE_G2,DENOM
+INTEGER :: I,J,K
 
-! compute strain and rotation tensors
+! Compute strain and the square of the velocity gradient tensor.
 
+G2_IJ = 0._EB
 DO J=1,3
    DO I=1,3
       S_IJ(I,J) = 0.5_EB * ( G_IJ(I,J) + G_IJ(J,I) )
-      O_IJ(I,J) = 0.5_EB * ( G_IJ(I,J) - G_IJ(J,I) )
-   ENDDO
-ENDDO
-
-! contraction of strain and rotation tensors
-
-S2 = 0._EB
-O2 = 0._EB
-DO J=1,3
-   DO I=1,3
-      S2 = S2 + S_IJ(I,J)*S_IJ(I,J)
-      O2 = O2 + O_IJ(I,J)*O_IJ(I,J)
-   ENDDO
-ENDDO
-
-! fourth order contraction
-
-IV_SO = 0._EB
-DO L=1,3
-   DO K=1,3
-      DO J=1,3
-         DO I=1,3
-            IV_SO = IV_SO + S_IJ(I,K)*S_IJ(K,J)*O_IJ(J,L)*O_IJ(L,I)
-         ENDDO
+      DO K=1,3
+         G2_IJ(I,J) = G2_IJ(I,J) + G_IJ(I,K)*G_IJ(K,J)
       ENDDO
    ENDDO
 ENDDO
 
-! using Caley-Hamilton theorem
+! The traceless symmetric square retains dilatation terms for nonzero velocity divergence.
 
-SD2 = ONSI*(S2*S2 + O2*O2) + TWTH*S2*O2 + 2._EB*IV_SO
-IF (SD2 < 0.0) SD2 = 0._EB
+TRACE_G2 = ONTH*(G2_IJ(1,1)+G2_IJ(2,2)+G2_IJ(3,3))
+S2 = 0._EB
+SD2 = 0._EB
+DO J=1,3
+   DO I=1,3
+      SD_IJ(I,J) = 0.5_EB*(G2_IJ(I,J)+G2_IJ(J,I))
+      IF (I==J) SD_IJ(I,J) = SD_IJ(I,J) - TRACE_G2
+      S2 = S2 + S_IJ(I,J)*S_IJ(I,J)
+      SD2 = SD2 + SD_IJ(I,J)*SD_IJ(I,J)
+   ENDDO
+ENDDO
 
 DENOM = S2**2.5_EB + SD2**1.25_EB
 IF (DENOM>TWENTY_EPSILON_EB) THEN
