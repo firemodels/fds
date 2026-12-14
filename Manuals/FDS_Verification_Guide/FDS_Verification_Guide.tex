@@ -7717,6 +7717,11 @@ Figure \ref{fig:geom_obst} was created using the following \ct{MOVE} and \ct{GEO
 
 \FloatBarrier
 
+\subsection[Repeated geometries]{Repeated Geometries}
+\label{geom_mult}
+
+The case \ct{geom_mult} tests translation and rotation of repeated \ct{GEOM} boxes. Each box is 0.8~m by 0.6~m by 1~m, with its positive $y$ face colored red. A translation multiplier places three boxes at $x=-3$, $0$, and $3$~m along $y=-5$~m. A second multiplier creates ten boxes around a circle of radius 3~m centered at $(0,0)$, with an angular spacing of 36\unit{\degree}. A \ct{MOVE_ID} on the second \ct{GEOM} first rotates the original box by 90\unit{\degree} and translates it to $x=3$~m. The \ct{MOVE_ID} on its \ct{MULT} then rotates the placed box around the circle. All ten red faces must point toward the circle center. There must be thirteen boxes in total, each of volume 0.48~\unit{m^3}; index zero includes the first box, and no extra copy is placed at 360\unit{\degree}. The script \ct{geom_mult.py} checks the vertices, surface assignments, and outward face normals in the geometry output.
+
 \subsection{Self-generated Sphere Geometry}
 
 Figure \ref{fig:geom_sphere} was created using \ct{LEVEL=n}\

@@ -89,6 +89,7 @@ $QFDS -d Complex_Geometry geom_bad_inverted_normals.fds
 $QFDS -p 4 -d Complex_Geometry geom_particle_cascade_2.fds
 $QFDS -d Complex_Geometry geom_simple.fds
 $QFDS -d Complex_Geometry geom_obst.fds
+$QFDS -d Complex_Geometry geom_mult.fds
 $QFDS -d Complex_Geometry geom_part_init.fds
 $QFDS -d Complex_Geometry geom_sphere1a.fds
 $QFDS -d Complex_Geometry geom_sphere1c.fds

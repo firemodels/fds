@@ -1186,7 +1186,7 @@ TYPE GEOMETRY_TYPE
               READ_BINARY=.FALSE.,IS_TERRAIN=.FALSE.,HAVE_NODE=.FALSE.
    INTEGER :: N_VERTS_BASE,N_FACES_BASE,N_VOLUS_BASE,N_VERTS,N_EDGES,N_FACES,N_VOLUS,NSUB_GEOMS,GEOM_TYPE,IJK(3),N_LEVELS,&
               DEVC_INDEX=-1,CTRL_INDEX=-1,PROP_INDEX=-1,DEVC_INDEX_O=-1,CTRL_INDEX_O=-1,MATL_INDEX=-1,&
-              CYLINDER_NSEG_THETA,CYLINDER_NSEG_AXIS,CELL_BLOCK_IOR=0
+              CYLINDER_NSEG_THETA,CYLINDER_NSEG_AXIS,CELL_BLOCK_IOR=0,MULT_INDEX=0
    INTEGER, DIMENSION(3) :: RGB=-1
    REAL(EB) :: GEOM_VOLUME,GEOM_AREA,GEOM_XYZCEN(3),OMEGA=0._EB,XYZ0(3),AZIM_BASE,ELEV_BASE,SCALE_BASE(3),XYZ_BASE(3),&
                AZIM,ELEV,SCALE(3),XYZ(3),AZIM_DOT,ELEV_DOT,SCALE_DOT(3),XYZ_DOT(3),GAXIS(3),GROTATE,GROTATE_DOT,GROTATE_BASE,&
@@ -1952,6 +1952,7 @@ TYPE MULTIPLIER_TYPE
    INTEGER  :: N_LOWER                              !< Lower bound of n index
    INTEGER  :: N_UPPER                              !< Upper bound of n index
    INTEGER  :: N_COPIES                             !< Total number of copies of the original item
+   INTEGER  :: MOVE_INDEX=0                         !< Transformation repeated by a GEOM multiplier
    LOGICAL, ALLOCATABLE, DIMENSION(:,:,:) :: SKIP   !< Flag to skip copies in one of three directions
    CHARACTER(LABEL_LENGTH) :: ID                    !< Identifying string
    LOGICAL :: SEQUENTIAL=.FALSE.                    !< Flag indicating of the MULT creates a series of copies or 3D array
