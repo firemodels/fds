@@ -8226,6 +8226,9 @@ as shown in Fig.~\ref{sphere_leak_fig}.
 
 \subsection{Obstructions Crossing a Complex Geometry}
 \label{geom_obst_compartments}
+\label{geom_obst_compartments_split}
+\label{geom_thin_obst_compartments}
+\label{geom_thin_obst_compartments_split}
 
 In these cases, obstructions (\ct{OBST}) divide the gas above a complex geometry (\ct{GEOM}) into sealed compartments. They test that no gas crosses an obstruction where it meets the cut cells, and that the heat released at its surface stays on the correct side. The case \ct{geom_obst_compartments} uses obstructions one cell thick, and \ct{geom_thin_obst_compartments} uses obstructions of zero thickness. Each case has eight closed boxes, 1~m on a side, with 5~cm cells. The floor of each box is a \ct{GEOM} that rises by 12\unit{\degree} in four boxes and by 72\unit{\degree} in the other four. The four obstructions are a wall along the slope, a wall across the slope, a horizontal slab, and a wall with a slab on top. A tracer gas with the same properties as the background gas fills one side of each obstruction. Two sides and the top of each box move tangentially and stir the gas. The obstructions release a heat flux $\dot{q}''=0.1$~\unit{kW/m^2} on both sides and all other surfaces are adiabatic. There is no thermal radiation.
 
