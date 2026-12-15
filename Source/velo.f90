@@ -293,14 +293,14 @@ SELECT_TURB: SELECT CASE (TURB_MODEL)
 
 END SELECT SELECT_TURB
 
-! Compute resolved kinetic energy per unit mass
+! Average squared face velocities to match the kinetic energy gradient in the rotational advection stencil.
 
 DO K=1,KBAR
    DO J=1,JBAR
       DO I=1,IBAR
-         U2 = 0.25_EB*(UU(I-1,J,K)+UU(I,J,K))**2
-         V2 = 0.25_EB*(VV(I,J-1,K)+VV(I,J,K))**2
-         W2 = 0.25_EB*(WW(I,J,K-1)+WW(I,J,K))**2
+         U2 = 0.5_EB*(UU(I-1,J,K)**2+UU(I,J,K)**2)
+         V2 = 0.5_EB*(VV(I,J-1,K)**2+VV(I,J,K)**2)
+         W2 = 0.5_EB*(WW(I,J,K-1)**2+WW(I,J,K)**2)
          KRES(I,J,K) = 0.5_EB*(U2+V2+W2)
       ENDDO
    ENDDO
