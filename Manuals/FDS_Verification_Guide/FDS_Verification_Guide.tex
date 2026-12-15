@@ -1738,6 +1738,38 @@ The WALE (Wall Adapting Local Eddy-viscosity) model of Nicoud and Ducros \cite{N
    \caption[Integrated and spectral energy decay for CBC experiment using the WALE model]{\label{fig_wale_cbc} WALE model results (analogous to Fig.~\ref{fig_cbc_energy}) for integrated kinetic energy (left) and spectra (right).}
 \end{figure}
 
+\clearpage
+\subsubsection[Prescribed Dilatation and Strain]{Prescribed Dilatation and Strain}
+\label{wale_dilatation}
+
+The case \ct{wale_dilatation} verifies the WALE eddy viscosity~\cite{Nicoud:1999,Lodato:2009} for velocity gradients with nonzero trace. The prescribed field is $\bu=(x^2,y^2,z^2)/(2L\tau)$, with $L=1$~m and $\tau=1$~s. Spatial velocity ramps specify the quadratic profile at every cell face of a uniform grid with spacing $\Delta=0.25$~m. The centered differences therefore recover the exact diagonal gradient $g_{ij}=\operatorname{diag}(x,y,z)/(L\tau)$ at cell centers. The gas-phase equations are not advanced: \ct{SOLID_PHASE_ONLY=T} and \ct{FREEZE_VELOCITY=T} retain the initialized field while its viscosity is recorded. This is a test of the constitutive model, rather than a solution of the coupled flow equations.
+
+Two lines of devices sample gradients of the form
+\begin{equation}
+g_{ij}=\operatorname{diag}(a+b,a,a-b)
+\quad ; \quad \nabla\cdot\bu=3a
+\end{equation}
+where $a$ ranges from $-1.5$~s$^{-1}$ to $1.5$~s$^{-1}$. The first line has $b=0$ and tests isotropic compression, zero strain, and isotropic expansion. The second has $b=1$~s$^{-1}$ and tests dilatation combined with unequal normal strains, including a zero-divergence state at $a=0$. The WALE tensor contractions for these gradients are
+\begin{equation}
+S_{ij}S_{ij}=3a^2+2b^2
+\quad ; \quad S^d_{ij}S^d_{ij}=8a^2b^2+\frac{2}{3}b^4
+\end{equation}
+Thus, with $C_{\rm w}=0.60$, the exact kinematic eddy viscosity is
+\begin{equation}
+\nu_{\rm t}=(C_{\rm w}\Delta)^2
+\frac{\left(8a^2b^2+\frac{2}{3}b^4\right)^{3/2}}
+{\left(3a^2+2b^2\right)^{5/2}+\left(8a^2b^2+\frac{2}{3}b^4\right)^{5/4}}
+\end{equation}
+with $\nu_{\rm t}=0$ when $a=b=0$. For isotropic expansion or compression, $S^d_{ij}=0$ and the eddy viscosity vanishes for every value of $a$. With unequal normal strains, it is nonzero and depends on the dilatation.
+
+The prescribed gas properties give a density of 1~kg/m$^3$ and a molecular kinematic viscosity of $10^{-5}$~m$^2$/s. The devices subtract this molecular contribution from \ct{KINEMATIC VISCOSITY}. Figure~\ref{fig:wale_dilatation} compares the resulting eddy viscosity with the analytical values tabulated in \ct{wale_dilatation.csv}. For each device line, the mean of the 13 sampled eddy viscosities is compared with the mean of the corresponding analytical values, with an absolute error tolerance of $10^{-8}$~m$^2$/s.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/wale_dilatation}
+\caption[WALE viscosity with prescribed dilatation and strain]{\label{fig:wale_dilatation} WALE kinematic eddy viscosity for isotropic dilatation ($b=0$) and dilatation combined with unequal normal strains ($b=1$~s$^{-1}$).}
+\end{figure}
+
 
 
 \section{Jet Centerline Velocity Decay}
@@ -2984,24 +3016,6 @@ Where a coarse mesh meets a fine mesh, the coarse mesh takes the diffusive flux 
 \end{figure}
 
 
-\section{Laminar Channel Flow across Coarse and Fine Meshes}
-\label{poiseuille_coarse_fine_N10}
-\label{poiseuille_fine_coarse_N10}
-
-At a mesh interface, each mesh stores the tangential velocity of the first layer of cells of the neighboring mesh in its ghost cells, and it computes the shear stress and the vorticity on the cell edges of the interface from the difference between this ghost value and the velocity of its own gas cell. Where the cells on the two sides of the interface differ in size, the two velocities are half the sum of the two cell sizes apart, while the difference is divided by the cell size of the mesh itself. The ghost value is therefore taken at the center of the ghost cell on the straight line through the two velocities, so that both meshes use the velocity gradient over the true distance. Without this, where one mesh has cells half the size of the other, the fine mesh computes 1.5 times the shear stress at the interface and the coarse mesh 0.75 times.
-
-Two cases test this with the steady laminar flow of air between two walls 1~m apart, periodic along the flow and driven by a body force $f$ of 1~N/m$^3$ (\ct{FORCE_VECTOR}). The viscosity $\mu$ is 0.025~kg/(m$\cdot$s), so that the exact velocity is $u=20\,z\,(1-z)$~m/s, where $z$ is the distance from the lower wall in meters. The lower 0.6~m of the channel is one mesh and the upper 0.4~m another. In \ct{poiseuille_coarse_fine_N10}, the lower mesh has 10~cm cells and the upper mesh 5~cm cells; in \ct{poiseuille_fine_coarse_N10}, it is the reverse. Both cases are two-dimensional, run in DNS mode for 60~s, by which time the flow is steady, and record the velocity at the cell centers of both meshes, as shown in Fig.~\ref{fig:poiseuille_coarse_fine}. The test requires that the velocity agree with the exact solution within 0.06~m/s at every point. On a uniform grid of 10~cm cells, the error is about $f\,\delta z^2/(8\mu)=0.05$~m/s at every cell center; the two cases have at most 0.050~m/s in their coarse cells and 0.012~m/s in their fine cells. Their volume flow is 1.4~\% and 1.1~\% above the exact value of 3.33~m$^2$/s per meter of width, between the values for uniform grids of 10~cm cells (2.0~\%) and 5~cm cells (0.5~\%). Before the ghost value was corrected, the velocity was up to 0.67~m/s too high with the coarse mesh below and up to 0.56~m/s too low with the fine mesh below, and the volume flow was 11.7~\% too high and 7.9~\% too low.
-
-\begin{figure}[!ht]
-\begin{tabular*}{\textwidth}{lr}
-\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_coarse_fine_N10} &
-\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_fine_coarse_N10}
-\end{tabular*}
-\caption[The \ct{poiseuille_coarse_fine} test cases]{Velocity across a channel with a coarse mesh below a fine mesh (left) and a fine mesh below a coarse mesh (right), at the cell centers of each mesh, and the exact solution.}
-\label{fig:poiseuille_coarse_fine}
-\end{figure}
-
-
 \section{Wind on a Building across Mesh Interfaces}
 \label{gable_building_wind_45deg}
 
@@ -3199,6 +3213,17 @@ FDS has a feature with which users can stop and restart simulations. When a simu
 \label{device_restart_fig}
 \end{figure}
 
+\section{The Time Shrink Feature}
+\label{time_shrink_test}
+
+This case test that the \ct{TIME_SHRINK_FACTOR} feature is properly accounted for when using time-based ramps or devices. This simple case places a hot surface on the floor of the domain. The case runs for 30~s with \ct{TIME_SHRINK_FACTOR=10}. The hot surface temperature has a ramp to linearly increase the temperature from 20~\unit{\degreeCelsius} to 110~\unit{\degreeCelsius}. A device outputs the wall temperature and that device uses the \ct{NO_UPDATE_DEVC} feature with a timer that has a setpoint of 10~s.  If \ct{TIME_SHRINK_FACTOR} is properly accounted for the wall temperature device should rise from 20~\unit{\degreeCelsius} at 0~s to 50~\unit{\degreeCelsius} at 10~s and then stay at that value.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[height=2.2in]{SCRIPT_FIGURES/time_shrink_test}
+    \caption[Result of the \ct{time_shrink_test} test case]{Wall temperature in the \ct{time_shrink_test} test case.}
+    \label{time_shrink_test_fig}
+\end{figure}
 
 \chapter{Thermal Radiation}
 
@@ -7490,27 +7515,25 @@ The level set model refers to an approach for solving parameterized fire spread 
 \subsection{Elliptical Fire Spread}
 One possible approach for advancing the fire front, and the default for level set in FDS, is to assume that point ignitions grow in an elliptical shape. Thus, the spread rate at any point along the front can be determined by assuming elliptical growth from this point (Huygens' principle)~\cite{Richards:1990,Finney:FARSITE}. The shape of the ellipse is determined by the Rothermel fire spread equation~\cite{Rothermel:1972} and empirical assumptions regarding the length-to-breadth ratio~\cite{Anderson:1983} and the head-to-backing fire spread ratio~\cite{Finney:FARSITE}. The orientation of the ellipse at a given point along the fireline is determined by the angle between the normal vector to the fireline and the vector summation of the wind and slope direction (with slope treated as an effective wind). Further details of the relevant equations and the solution technique employed in FDS can be found in Bova et al.~\cite{Bova:IJWF2015}.
 
-In the simplest configuration of a static uniform wind field (\ct{LEVEL_SET_MODE = 1}), a uniform slope, and a uniform fuel it is possible to solve the equations for elliptical spread directly and to calculate the spread in all directions from a point ignition. This allows verification of the algorithm in FDS. Four cases are configured to test the influence of wind and slope:
+In the simplest configuration of a static uniform wind field (\ct{LEVEL_SET_MODE = 1}), a uniform slope, and a uniform fuel it is possible to solve the equations for elliptical spread directly and to calculate the spread in all directions from a point ignition. This allows verification of the algorithm in FDS. Two cases are configured to test the influence of wind and slope, each containing two independent meshes: one with flat terrain and one with a \qty{30}{\degree} slope oriented to the northeast.
 
 \begin{itemize}
-  \item \ct{LS_ellipse_0ms_00deg.fds}: no wind and no slope;
-  \item \ct{LS_ellipse_5ms_00deg.fds}: a \SI[per-mode=symbol]{5}{\meter\per\second} wind from the west and no slope;
-  \item \ct{LS_ellipse_0ms_30deg.fds}: no wind and a \SI{30}{\degree} slope oriented to the northeast;
-  \item \ct{LS_ellipse_5ms_30deg.fds}: a \SI[per-mode=symbol]{5}{\meter\per\second} wind from the west and a \SI{30}{\degree} slope oriented to the northeast.
+  \item \ct{LS_ellipse_0ms.fds}: no wind;
+  \item \ct{LS_ellipse_5ms.fds}: a \qty[per-mode=symbol]{5}{\meter\per\second} wind from the west.
 \end{itemize}
 
-The cases involve a point ignition at $(x,y) = (0,0)$ and a fuel with an arbitrary zero-wind zero-slope spread rate (\ct{VEG_LSET_ROS_00}) of \SI[per-mode=symbol]{0.05}{\meter\per\second}. The fuel layer has the default packing ratio (\ct{VEG_LSET_BETA}) of 0.01 and surface-to-volume ratio (\ct{VEG_LSET_SIGMA}) of \SI[per-mode=reciprocal]{5000}{\per\meter}, which are used to calculate the effect of wind and slope on fire spread~\cite{Rothermel:1972}. The default fuel height (\ct{VEG_LSET_HT}) of \SI{0.2}{\meter} is also applied, which is used to calculate the mid-flame wind speed from the value of the wind aloft~\cite{Andrews:2012}.
+Each mesh is ignited in a single \qty{0.2}{\meter} grid cell at its center, and the fuel has an arbitrary zero-wind zero-slope spread rate (\ct{VEG_LSET_ROS_00}) of \qty[per-mode=symbol]{0.05}{\meter\per\second}. The fuel layer has the default packing ratio (\ct{VEG_LSET_BETA}) of 0.01 and surface-to-volume ratio (\ct{VEG_LSET_SIGMA}) of \qty[per-mode=reciprocal]{5000}{\per\meter}, which are used to calculate the effect of wind and slope on fire spread~\cite{Rothermel:1972}. The default fuel height (\ct{VEG_LSET_HT}) of \qty{0.2}{\meter} is also applied, which is used to calculate the mid-flame wind speed from the value of the wind aloft~\cite{Andrews:2012}.
 
 The shapes of the fire fronts are shown in Figure~\ref{fig:level_set_ellipse}. The empirical model gives spread rates along the sloped surface; these are projected onto the horizontal plane using the terrain slope in the direction of spread, $R_{\rm h} = R/\sqrt{1+s^2}$. The relative errors between the FDS cases and the empirical model are shown in Figure~\ref{fig:level_set_ellipse_error}.
 
 \begin{figure}[ht]
 \begin{center}
 \begin{tabular}{cc}
- \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_ellipse_00deg.pdf}&
- \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_ellipse_30deg.pdf}\\
+ \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_ellipse_0ms.pdf}&
+ \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_ellipse_5ms.pdf}\\
 \end{tabular}
 \end{center}
- \caption[Level set fire front ellipse shape]{Expected versus predicted shape of fire front, in horizontal projection, after a period of \SI{10}{\second}. The cases on the left are for zero slope, and those on the right have \SI{30}{\degree} slope oriented to the northeast.}
+ \caption[Level set fire front ellipse shape]{Expected versus predicted shape of fire front with the elliptical model. Perimeters are shown in horizontal projection after a period of \qty{10}{\second}. The cases on the left have no wind, and those on the right have a \qty[per-mode=symbol]{5}{\meter\per\second} wind from the west. Each plot compares flat terrain to a \qty{30}{\degree} slope oriented to the northeast, relative to the ignition point.}
 \label{fig:level_set_ellipse}
 \end{figure}
 
@@ -7522,6 +7545,44 @@ The shapes of the fire fronts are shown in Figure~\ref{fig:level_set_ellipse}. T
 \end{center}
  \caption[Level set fire front ellipse error]{Relative error between FDS and empirical model. FDS spread rates are obtained from arrival times at devices placed \SI{4}{\meter} from the ignition point at compass angle increments of \SI{45}{\degree}.}
 \label{fig:level_set_ellipse_error}
+\end{figure}
+
+\subsection{Vector Fire Spread}
+\label{LS_vector}
+
+With \ct{LEVEL_SET_PROJECTION_MODE='VECTOR'} on the \ct{MISC} line, the fire front spreads along its normal, $\hat{\mathbf{n}}$, at the rate
+\begin{equation}
+R = R_0 \left( 1 + \phi_{\rm W}(U_{\rm mf,n}) + \phi_{\rm S}(s_{\rm n}) \right) \quad ; \quad
+U_{\rm mf,n} = \max\left(0, \mathbf{U}_{\rm mf} \cdot \hat{\mathbf{n}}\right) \quad ; \quad
+s_{\rm n} = \max\left(0, \nabla z \cdot \hat{\mathbf{n}}\right)
+\end{equation}
+where $\phi_{\rm W}$ and $\phi_{\rm S}$ are the Rothermel wind and slope factors, $\mathbf{U}_{\rm mf}$ is the midflame wind, and $\nabla z$ is the terrain gradient. The cases \ct{LS_vector_0ms.fds} and \ct{LS_vector_5ms.fds} are identical to the elliptical cases above except for this parameter.
+
+The front that grows from a point ignition is the Wulff shape of the horizontal normal spread rate, $F(\hat{\mathbf{n}}) = R/\sqrt{1+(\nabla z \cdot \hat{\mathbf{n}})^2}$: the region that lies behind every straight front $\mathbf{x} \cdot \hat{\mathbf{n}} = F(\hat{\mathbf{n}}) \, t$. Its extent in a direction $\hat{\mathbf{d}}$ after a time $t$ is
+\begin{equation}
+t \, \min_{\hat{\mathbf{n}} \cdot \hat{\mathbf{d}} > 0} \frac{F(\hat{\mathbf{n}})}{\hat{\mathbf{n}} \cdot \hat{\mathbf{d}}}
+\end{equation}
+The expected and predicted fronts, using the same domains and fuel parameters as the previous elliptical example, are shown in Figure~\ref{fig:level_set_vector}. The relative errors are in Figure~\ref{fig:level_set_vector_error}.
+
+\begin{figure}[ht]
+\begin{center}
+\begin{tabular}{cc}
+ \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_vector_0ms.pdf}&
+ \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_vector_5ms.pdf}\\
+\end{tabular}
+\end{center}
+ \caption[Level set fire front vector shape]{Expected versus predicted shape of fire front with the vector model. Perimeters are shown in horizontal projection after a period of \qty{10}{\second}. The cases on the left have no wind, and those on the right have a \qty[per-mode=symbol]{5}{\meter\per\second} wind from the west. Each plot compares flat terrain to a \qty{30}{\degree} slope oriented to the northeast, relative to the ignition point.}
+\label{fig:level_set_vector}
+\end{figure}
+
+\begin{figure}[ht]
+\begin{center}
+\begin{tabular}{c}
+ \includegraphics[height=2.2in]{SCRIPT_FIGURES/level_set_vector_error.pdf}
+\end{tabular}
+\end{center}
+ \caption[Level set fire front vector error]{Relative error between FDS and the vector model. FDS spread rates are obtained from arrival times at devices placed \qty{4}{\meter} from the ignition point at compass angle increments of \qty{45}{\degree}.}
+\label{fig:level_set_vector_error}
 \end{figure}
 
 \subsection{Custom Wind Function}
@@ -7687,6 +7748,11 @@ Figure \ref{fig:geom_obst} was created using the following \ct{MOVE} and \ct{GEO
 \end{figure}
 
 \FloatBarrier
+
+\subsection[Repeated geometries]{Repeated Geometries}
+\label{geom_mult}
+
+The case \ct{geom_mult} tests translation and rotation of repeated \ct{GEOM} boxes. Each box is 0.8~m by 0.6~m by 1~m, with its positive $y$ face colored red. A translation multiplier places three boxes at $x=-3$, $0$, and $3$~m along $y=-5$~m. A second multiplier creates ten boxes around a circle of radius 3~m centered at $(0,0)$, with an angular spacing of 36\unit{\degree}. A \ct{MOVE_ID} on the second \ct{GEOM} first rotates the original box by 90\unit{\degree} and translates it to $x=3$~m. The \ct{MOVE_ID} on its \ct{MULT} then rotates the placed box around the circle. All ten red faces must point toward the circle center. There must be thirteen boxes in total, each of volume 0.48~\unit{m^3}; index zero includes the first box, and no extra copy is placed at 360\unit{\degree}. The script \ct{geom_mult.py} checks the vertices, surface assignments, and outward face normals in the geometry output.
 
 \subsection{Self-generated Sphere Geometry}
 
@@ -8129,6 +8195,62 @@ as shown in Fig.~\ref{sphere_leak_fig}.
 \label{sphere_leak_fig}
 \end{figure}
 
+\subsection{Obstructions Crossing a Complex Geometry}
+\label{geom_obst_compartments}
+\label{geom_obst_compartments_split}
+\label{geom_thin_obst_compartments}
+\label{geom_thin_obst_compartments_split}
+
+In these cases, obstructions (\ct{OBST}) divide the gas above a complex geometry (\ct{GEOM}) into sealed compartments. They test that no gas crosses an obstruction where it meets the cut cells, and that the heat released at its surface stays on the correct side. The case \ct{geom_obst_compartments} uses obstructions one cell thick, and \ct{geom_thin_obst_compartments} uses obstructions of zero thickness. Each case has eight closed boxes, 1~m on a side, with 5~cm cells. The floor of each box is a \ct{GEOM} that rises by 12\unit{\degree} in four boxes and by 72\unit{\degree} in the other four. The four obstructions are a wall along the slope, a wall across the slope, a horizontal slab, and a wall with a slab on top. A tracer gas with the same properties as the background gas fills one side of each obstruction. Two sides and the top of each box move tangentially and stir the gas. The obstructions release a heat flux $\dot{q}''=0.1$~\unit{kW/m^2} on both sides and all other surfaces are adiabatic. There is no thermal radiation.
+
+The mass fraction of the tracer must remain 1 on one side of the obstruction and 0 on the other. The gas has a constant specific heat, $c_p$, so that the pressure rise in a sealed compartment of volume $V$ depends only on the heat added to it, whatever the temperature distribution:
+\be
+   \Delta p = \left( \gamma - 1 \right) \frac{\dot{q}'' A \, t}{V} \quad ; \quad \gamma - 1 = \frac{R/W}{c_p-R/W}
+\ee
+where $W$ is the molecular weight of the gas and $A$ is the area of the obstruction in contact with the gas of the compartment, computed from the exact shape of the floor. Figure~\ref{geom_obst_compartments_fig} compares the computed pressures with this expression. In the plots, 1 denotes the side of the obstruction that holds the tracer and 2 the other side. The cases \ct{geom_obst_compartments_split} and \ct{geom_thin_obst_compartments_split} repeat the calculations with each box split into two meshes. The mesh boundary is parallel to the slope in the boxes with the 12\unit{\degree} floor and cuts across it in the other four. The results are shown in Fig.~\ref{geom_obst_compartments_split_fig}. The cases pass if the tracer mass fraction stays 1 on the side of each obstruction that holds the tracer and 0 on the other side, to within 0.001, and if the computed pressure rise in each compartment is within 2~\% of the exact value.
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_tracer} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_tracer}
+\end{tabular*}
+\caption[The \ct{geom_obst_compartments} test cases]{Pressure rise in the compartments with obstructions one cell thick (top) and of zero thickness (middle), and tracer mass fraction with obstructions one cell thick (bottom left) and of zero thickness (bottom right).}
+\label{geom_obst_compartments_fig}
+\end{figure}
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_split_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_split_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_split_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_split_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_split_tracer} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_split_tracer}
+\end{tabular*}
+\caption[The \ct{geom_obst_compartments_split} test cases]{The results of Fig.~\ref{geom_obst_compartments_fig} with each box split into two meshes.}
+\label{geom_obst_compartments_split_fig}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Gas Pockets Sealed between a Complex Geometry and an Obstruction}
+\label{geom_obst_pocket}
+
+A block (\ct{OBST}) with two holes in its underside sits partly buried in a floor (\ct{GEOM}). The floor rises to 3~cm below the top of the holes, which leaves two gas pockets that are 30~\% of one 10~cm cell and of two cells. FDS normally merges cut cells this small with a neighboring gas cell, but the first pocket has no neighbor and the cells of the second have only each other. They are filled with a tracer gas, and air flows around the block. The floor and the block release a heat flux of 0.01~\unit{kW/m^2}. The case passes if the tracer mass fraction stays 1 in the pockets and 0 in the air around the block, to within 0.001, and if the pressure rise in each pocket is within 2~\% of the expression of Section~\ref{geom_obst_compartments}. The case \ct{geom_obst_pocket} has one box of a single mesh and one box in which the mesh boundary cuts the two-cell pocket in half. The results are shown in Fig.~\ref{geom_obst_pocket_fig}.
+
+\begin{figure}[ht]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_pocket_pres} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_pocket_tracer}
+\end{tabular*}
+\caption[The \ct{geom_obst_pocket} test case]{Pressure rise (left) and tracer mass fraction (right) in gas pockets sealed between a \ct{GEOM} and an \ct{OBST}.}
+\label{geom_obst_pocket_fig}
+\end{figure}
+
 \subsection{Sprinklers}
 \label{obst_geom_sprk}
 
@@ -8167,6 +8289,64 @@ Two gases of different molecular weight that start at the same temperature must 
    \end{tabular*}
    \caption[The \ct{geom_helium_air_isothermal} test cases]{Largest and smallest temperature in the domain of the \ct{geom_helium_air_isothermal} cases, one mesh (left) and four meshes (right).}
    \label{fig:geom_helium_air_isothermal}
+\end{figure}
+
+\subsection{Heat Conduction Across a Tilted Cavity}
+\label{geom_tilted_cavity_conduction}
+
+A cavity in a \ct{GEOM} block, $L=2$~mm wide and $H=16$~mm long, is turned 72\unit{\degree} from the grid. One long wall is held at 30~\unit{\degreeCelsius} and the other at 20~\unit{\degreeCelsius}; the ends are insulated. The gas has a thermal conductivity of $k=0.018216$~W/(m$\cdot$K). At a Rayleigh number of 11 it does not convect, and the steady heat flow between the walls per unit depth is $k \, \Delta T \, H/L=1.457\times 10^{-3}$~kW/m. The two-dimensional domain is divided into sixteen meshes, so that mesh boundaries cross the cavity and small cut faces are linked to faces of other meshes. The cells are 125~$\mu$m wide, which puts the centers of many faces halfway between two whole micrometers, the unit in which FDS sorts the faces it matches across meshes.
+
+The heat flow at both walls is compared with the exact value in Fig.~\ref{fig:geom_tilted_cavity_conduction}. The test requires an agreement within 2~\% at the end of the run.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_tilted_cavity_conduction}
+   \caption[The \ct{geom_tilted_cavity_conduction} test case]{Heat flow per unit depth from the hot wall and to the cold wall of the \ct{geom_tilted_cavity_conduction} case.}
+   \label{fig:geom_tilted_cavity_conduction}
+\end{figure}
+
+\subsection{Burner on a Block Whose Edge Cells Are Blocked}
+\label{geom_burner_blocked_edges}
+\label{geom_burner_blocked_edges_N16_1mesh}
+\label{geom_burner_blocked_edges_N16_4mesh}
+
+When FDS blocks a cut cell that is too small, the faces it shares with gas cells become wall faces of the \ct{GEOM}. Each takes its surface from the triangle in the blocked cell with the largest area projected on that face or, if no triangle faces it, from the triangle with the largest area in the cell. FDS then rescales the wall areas of each surface type of a \ct{GEOM} to their true total, so a burner face in the wrong place does not change the total heat release but moves part of it off the burner top.
+
+In the cases \ct{geom_burner_blocked_edges_N16_1mesh} and \ct{geom_burner_blocked_edges_N16_4mesh}, a square block turned 45\unit{\degree} about the vertical axis stands in a cube 1.6~m on a side, with 16 cells in each direction, open except at the floor. Its top, of area $A=0.315218$~\unit{m^2}, is a propane burner with $\dot{q}''=100$~\unit{kW/m^2}; the other faces are inert. The top lies 0.0012 of a cell below a grid plane and its edges just inside rows of grid nodes, so the cut cells under the top and along its edges are blocked. In the four-mesh case the corners of the top lie on mesh boundaries.
+
+The heat release rate of the burner faces within a quarter of a cell of the top plane, and that of all burner faces, must equal $\dot{q}''A=31.5218$~kW within a relative error of $10^{-6}$ at the end of the 1~s run. Both are 31.5218~kW to the eight digits of the output (Fig.~\ref{fig:geom_burner_blocked_edges}).
+
+\begin{figure}[ht]
+   \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_burner_blocked_edges_N16_1mesh} &
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_burner_blocked_edges_N16_4mesh}
+   \end{tabular*}
+   \caption[The \ct{geom_burner_blocked_edges} test cases]{Heat release rate of the burner faces near the top plane and of all burner faces of a block whose edge cells are blocked, for the \ct{geom_burner_blocked_edges} cases, one mesh (left) and four meshes (right).}
+   \label{fig:geom_burner_blocked_edges}
+\end{figure}
+
+\subsection{Blowing and Suction Through Faces of Blocked Cut Cells}
+\label{geom_bar_blowing_suction}
+\label{geom_bar_blowing_suction_shift_0p002_N20}
+\label{geom_bar_blowing_suction_shift_0p0095_N20}
+\label{geom_bar_blowing_suction_shift_0p0105_N20}
+\label{geom_bar_blowing_suction_30deg_N20}
+\label{geom_bar_blowing_suction_tilted_N20}
+
+When FDS blocks a small cut cell (Section~\ref{geom_burner_blocked_edges}), the faces it shares with neighboring gas cells become part of the \ct{GEOM} surface. If that surface has a normal velocity $u_0$ (\ct{VEL}), each of these faces takes the component along its own normal, $u_f=u_0\,\mathbf{n}_t\cdot\mathbf{n}_f$, where $\mathbf{n}_t$ is the normal of the \ct{GEOM} triangle it replaces and $\mathbf{n}_f$ that of the face. On a plane surface this preserves the volume flow. Near an edge of the \ct{GEOM} it may not, and FDS then adjusts the velocities so that the volume flow of the surface is $u_0$ times its area. The faces carry no tangential velocity, so where the surface is not aligned with the grid the momentum of the flow through them is approximate.
+
+The test cases have a bar, 1~m long and 0.25~m $\times$ 0.25~m in section, in a closed box 2~m $\times$ 1~m $\times$ 1~m with 5~cm cells. One end of the bar sucks and the other blows at 1~m/s; its sides are inert. In the three \ct{geom_bar_blowing_suction_shift} cases the bar is moved along its axis by a fraction $s$ of a cell, which leaves cut cells of thickness $s$ at the blowing end. They are blocked for $s=0.002$ and $s=0.0095$, but not for $s=0.0105$. The bar is turned 30\unit{\degree} about the vertical axis in \ct{geom_bar_blowing_suction_30deg_N20} and about an oblique axis in \ct{geom_bar_blowing_suction_tilted_N20}. In both, cut cells along the edges of its ends are blocked.
+
+The box is closed and the gas stays at the ambient temperature, so the volume flows in and out must balance: the mass of gas in the box and the background pressure must not change. Over the 2~s runs their largest changes must stay within $10^{-10}$~kg and $10^{-6}$~Pa. In the turned and tilted cases the volume flows of the sucking and of the blowing faces must each be 0.0625~m$^3$/s within a relative error of $10^{-5}$ at the end of the run. The results are shown in Fig.~\ref{fig:geom_bar_blowing_suction}.
+
+\begin{figure}[ht]
+   \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_bar_blowing_suction_mass} &
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_bar_blowing_suction_pressure} \\
+      \multicolumn{2}{c}{\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_bar_blowing_suction_flow}}
+   \end{tabular*}
+   \caption[The \ct{geom_bar_blowing_suction} test cases]{Change of the mass of gas in the box (top left) and of the background pressure (top right) for the bar moved off the grid by $s$ of a cell, turned 30\unit{\degree} and tilted, and volume flows of the sucking and blowing faces of the turned and the tilted bar (bottom), for the \ct{geom_bar_blowing_suction} cases.}
+   \label{fig:geom_bar_blowing_suction}
 \end{figure}
 
 \FloatBarrier

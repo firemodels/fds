@@ -89,6 +89,10 @@ $QFDS -d Complex_Geometry geom_bad_inverted_normals.fds
 $QFDS -p 4 -d Complex_Geometry geom_particle_cascade_2.fds
 $QFDS -d Complex_Geometry geom_simple.fds
 $QFDS -d Complex_Geometry geom_obst.fds
+$QFDS -p 8 -d Complex_Geometry geom_obst_compartments.fds
+$QFDS -p 16 -d Complex_Geometry geom_obst_compartments_split.fds
+$QFDS -p 3 -d Complex_Geometry geom_obst_pocket.fds
+$QFDS -d Complex_Geometry geom_mult.fds
 $QFDS -d Complex_Geometry geom_part_init.fds
 $QFDS -d Complex_Geometry geom_sphere1a.fds
 $QFDS -d Complex_Geometry geom_sphere1c.fds
@@ -110,6 +114,8 @@ $QFDS -d Complex_Geometry geom_texture3a.fds
 $QFDS -d Complex_Geometry geom_texture3b.fds
 $QFDS -d Complex_Geometry geom_texture4a.fds
 $QFDS -d Complex_Geometry geom_texture4b.fds
+$QFDS -p 8 -d Complex_Geometry geom_thin_obst_compartments.fds
+$QFDS -p 16 -d Complex_Geometry geom_thin_obst_compartments_split.fds
 $QFDS -d Complex_Geometry sphere_helium_1mesh.fds
 $QFDS -p 3 -d Complex_Geometry sphere_helium_3meshes.fds
 $QFDS -p 3 -d Complex_Geometry sphere_helium_conserve_3meshes.fds
@@ -181,6 +187,14 @@ $QFDS -p 3 -d Complex_Geometry thin_object_mass.fds
 $QFDS -p 2 -d Complex_Geometry geom_frozen_gas_unfreeze.fds
 $QFDS -d Complex_Geometry geom_helium_air_isothermal_1mesh.fds
 $QFDS -p 4 -d Complex_Geometry geom_helium_air_isothermal_4mesh.fds
+$QFDS -p 16 -d Complex_Geometry geom_tilted_cavity_conduction.fds
+$QFDS -d Complex_Geometry geom_burner_blocked_edges_N16_1mesh.fds
+$QFDS -p 4 -d Complex_Geometry geom_burner_blocked_edges_N16_4mesh.fds
+$QFDS -d Complex_Geometry geom_bar_blowing_suction_shift_0p002_N20.fds
+$QFDS -d Complex_Geometry geom_bar_blowing_suction_shift_0p0095_N20.fds
+$QFDS -d Complex_Geometry geom_bar_blowing_suction_shift_0p0105_N20.fds
+$QFDS -d Complex_Geometry geom_bar_blowing_suction_30deg_N20.fds
+$QFDS -d Complex_Geometry geom_bar_blowing_suction_tilted_N20.fds
 $QFDS -d Complex_Geometry gable_building_wind_45deg_N32_1mesh.fds
 $QFDS -p 8 -d Complex_Geometry gable_building_wind_45deg_N32_8mesh.fds
 
@@ -198,6 +212,7 @@ $QFDS -d Controls rms_cov_corr.fds
 $QFDS -d Controls rms_example.fds
 $QFDS -d Controls special_time_ramps.fds
 $QFDS -p 4 -d Controls spreading_fire.fds
+$QFDS -d Controls time_shrink_test.fds
 # if [ "$QUEUE" == "" ]; then
 #     QUEUE='batch'
 # fi
@@ -293,8 +308,6 @@ $QFDS -d Flowfields rising_bubble_helium_1mesh.fds
 $QFDS -d Flowfields rising_bubble_les_1mesh.fds
 $QFDS -p 2 -d Flowfields tracer_diffusion_coarse_fine.fds
 $QFDS -p 2 -d Flowfields tracer_diffusion_coarse_fine_les.fds
-$QFDS -p 2 -d Flowfields poiseuille_coarse_fine_N10.fds
-$QFDS -p 2 -d Flowfields poiseuille_fine_coarse_N10.fds
 $QFDS -p 3 -d Flowfields rising_bubble_helium_3mesh.fds
 $QFDS -p 3 -d Flowfields rising_bubble_les_3mesh.fds
 $QFDS -p 3 -d Flowfields stratified_rest_coarse_fine.fds
@@ -883,6 +896,7 @@ $QFDS -d Turbulence vreman_32.fds
 $QFDS -d Turbulence vreman_64.fds
 $QFDS -d Turbulence wale_32.fds
 $QFDS -d Turbulence wale_64.fds
+$QFDS -d Turbulence wale_dilatation.fds
 $QFDS -d Turbulence yplus_8.fds
 $QFDS -d Turbulence yplus_16.fds
 $QFDS -d Turbulence yplus_32.fds
@@ -906,10 +920,10 @@ $QFDS -p 2 -d WUI ground_vegetation_load.fds
 $QFDS -p 2 -d WUI ground_vegetation_radi.fds
 $QFDS -d WUI hot_rods.fds
 $QFDS -d WUI level_set_fuel_model_1.fds
-$QFDS -d WUI LS_ellipse_0ms_00deg.fds
-$QFDS -d WUI LS_ellipse_5ms_00deg.fds
-$QFDS -d WUI LS_ellipse_0ms_30deg.fds
-$QFDS -d WUI LS_ellipse_5ms_30deg.fds
+$QFDS -p 2 -d WUI LS_ellipse_0ms.fds
+$QFDS -p 2 -d WUI LS_ellipse_5ms.fds
+$QFDS -p 2 -d WUI LS_vector_0ms.fds
+$QFDS -p 2 -d WUI LS_vector_5ms.fds
 $QFDS -d WUI LS_terrain_open_boundary.fds
 $QFDS -d WUI LS_wind_ramp_lin.fds
 $QFDS -d WUI LS_wind_ramp_quad.fds

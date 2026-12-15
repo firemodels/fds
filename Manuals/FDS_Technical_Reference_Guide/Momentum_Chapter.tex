@@ -179,14 +179,12 @@ The Wall-Adapting Local Eddy-viscosity, or WALE, model of Nicoud and Ducros \cit
 \end{equation}
 where
 \begin{equation}
-S^d_{ij} S^d_{ij} = \frac{1}{6} \left(S^2 S^2 + \Omega^2 \Omega^2\right) + \frac{2}{3} S^2 \Omega^2 + 2 {IV}_{S\Omega}
+S^d_{ij} = \frac{1}{2}\left(g_{ik}g_{kj}+g_{jk}g_{ki}\right)-\frac{1}{3}\delta_{ij}g_{kl}g_{lk}
+\quad ; \quad g_{ij}=\frac{\partial \widetilde{u}_i}{\partial x_j}
 \end{equation}
-\begin{equation*}
-S^2 = S_{ij} S_{ij} \quad ; \quad \Omega^2 = \Omega_{ij} \Omega_{ij} \quad ; \quad {IV}_{S\Omega} = S_{ik}S_{kj}\Omega_{jl}\Omega_{li}
-\end{equation*}
-The strain and rotation tensors are given by
+The tensor $S^d_{ij}$ is the traceless symmetric part of the square of the resolved velocity gradient tensor. This definition is also used for the WALE eddy-viscosity term in the compressible formulation of Lodato et al.~\cite{Lodato:2009}. It is evaluated without assuming zero velocity divergence, so that thermal expansion and composition-induced density changes are permitted. The strain tensor is
 \begin{equation}
-S_{ij} = \frac{1}{2} \left( \frac{\partial u_i}{\partial x_j} + \frac{\partial u_j}{\partial x_i} \right) \quad ; \quad \Omega_{ij} = \frac{1}{2} \left( \frac{\partial u_i}{\partial x_j} - \frac{\partial u_j}{\partial x_i} \right)
+S_{ij} = \frac{1}{2}\left(g_{ij}+g_{ji}\right)
 \end{equation}
 
 Nicoud and Ducros \cite{Nicoud:1999} suggest the model constant should be in the range $0.55 \le C_{\rm w} \le 0.60$.  FDS uses $C_{\rm w} = 0.60$ based on results for decaying isotropic turbulence \cite{FDS_Verification_Guide}.  It is apparent that WALE may also be used as a bulk flow eddy-viscosity model.  However, this has not been tested in fire applications.

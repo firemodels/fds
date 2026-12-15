@@ -18,16 +18,35 @@ class ExternalReferenceTests(unittest.TestCase):
     def test_omitted_html_label_uses_pdf_number_and_destination(self):
         link = html.fromstring('<a href="#missing">A.1<!-- tex4ht:ref: conservation --></a>')
         labels = {'conservation': {'number': 'C', 'destination': 'appendix.C'}}
-        result = full.reader.missing_reference_link(link, '#missing', labels, {}, {})
+        result = full.reader.internal_reference_link(link, '#missing', labels, {}, {})
         self.assertEqual(result, 'full-guide.pdf#nameddest=appendix.C')
         self.assertEqual(link.text_content(), 'C')
         linked = '<a href="#existing">7.2.9<!-- tex4ht:ref: conservation --></a>'
         link = html.fromstring(linked)
-        self.assertEqual(full.reader.missing_reference_link(link, '#existing', labels,
+        self.assertEqual(full.reader.internal_reference_link(link, '#existing', labels,
                          {'existing': ['chapter.html']}, {}), '#existing')
-        self.assertEqual(link.text_content(), '7.2.9')
-        self.assertEqual(full.reader.missing_reference_link(html.fromstring('<a>broken</a>'),
+        self.assertEqual(link.text_content(), 'C')
+        self.assertEqual(full.reader.internal_reference_link(html.fromstring('<a>broken</a>'),
                          '#missing', labels, {}, {}), '#missing')
+
+    def test_internal_numbers_match_pdf_without_changing_html_destinations(self):
+        for converted, number, destination in [('12.1.1.0', '12.1.1', 'section*.128'),
+                                                ('76', 'E.76', 'equation.E.76')]:
+            with self.subTest(number=number):
+                link = html.fromstring(f'<a>{converted}<!-- tex4ht:ref: label --></a>')
+                labels = {'label': {'number': number, 'destination': destination}}
+                href = 'previewch1.html#existing'
+                result = full.reader.internal_reference_link(link, href, labels,
+                         {'existing': ['chapter.html']}, {'previewch1.html': 'chapter.html'})
+                self.assertEqual(result, href)
+                self.assertEqual(link.text_content(), number)
+                self.assertEqual(len(link.xpath('./comment()')), 1)
+                for external in ['https://example.org/#existing',
+                                 'external-manuals/guide.pdf#nameddest=existing']:
+                    other = html.fromstring('<a>unchanged<!-- tex4ht:ref: label --></a>')
+                    self.assertEqual(full.reader.internal_reference_link(other, external,
+                                     labels, {}, {}), external)
+                    self.assertEqual(other.text_content(), 'unchanged')
 
     def inputs(self, root):
         guide = root / 'FDS_User_Guide'
