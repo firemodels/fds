@@ -13,9 +13,56 @@ REAL(EB), POINTER, DIMENSION(:,:) :: PBAR_P
 REAL(EB), POINTER, DIMENSION(:,:,:) :: RHOP,UU,VV,WW
 REAL(EB), POINTER, DIMENSION(:,:,:,:) :: ZZP
 
-PUBLIC WALL_BC,TGA_ANALYSIS,HT3D_TEMPERATURE_EXCHANGE
+PUBLIC WALL_BC,TGA_ANALYSIS,HT3D_TEMPERATURE_EXCHANGE,OPEN_BOUNDARY_ADVECTION
 
 CONTAINS
+
+
+!> \brief Set OPEN boundary scalars using the velocity field that advects them.
+!> \param T Time (s)
+!> \param NM Mesh index
+
+SUBROUTINE OPEN_BOUNDARY_ADVECTION(T,NM)
+
+REAL(EB), INTENT(IN) :: T
+INTEGER, INTENT(IN) :: NM
+INTEGER :: IW
+TYPE(WALL_TYPE), POINTER :: WC
+TYPE(SURFACE_TYPE), POINTER :: SF
+TYPE(BOUNDARY_COORD_TYPE), POINTER :: BC
+TYPE(BOUNDARY_PROP1_TYPE), POINTER :: B1
+
+IF (SOLID_PHASE_ONLY) RETURN
+CALL POINT_TO_MESH(NM)
+IF (PREDICTOR) THEN
+   UU => U
+   VV => V
+   WW => W
+   RHOP => RHO
+   ZZP => ZZ
+   PBAR_P => PBAR
+ELSE
+   UU => US
+   VV => VS
+   WW => WS
+   RHOP => RHOS
+   ZZP => ZZS
+   PBAR_P => PBAR_S
+ENDIF
+!$OMP PARALLEL DO PRIVATE(IW,WC,SF,BC,B1) SCHEDULE(STATIC)
+DO IW=1,N_EXTERNAL_WALL_CELLS
+   WC => WALL(IW)
+   IF (WC%BOUNDARY_TYPE/=OPEN_BOUNDARY) CYCLE
+   SF => SURFACE(WC%SURF_INDEX)
+   BC => BOUNDARY_COORD(WC%BC_INDEX)
+   B1 => BOUNDARY_PROP1(WC%B1_INDEX)
+   CALL NEAR_SURFACE_GAS_VARIABLES(T,SF,BC,B1,WALL_INDEX=IW)
+   CALL SURFACE_HEAT_TRANSFER(NM,T,SF,BC,B1,WALL_INDEX=IW)
+   CALL CALCULATE_RHO_F(BC,B1,WALL_INDEX=IW)
+ENDDO
+!$OMP END PARALLEL DO
+
+END SUBROUTINE OPEN_BOUNDARY_ADVECTION
 
 
 !> \brief Main control routine for applying boundary conditions.
@@ -55,28 +102,21 @@ CALL POINT_TO_MESH(NM)
 ! At the PREDICTOR stage of the time step, RHOS and ZZS are the estimated density and species fields, and PBAR_S is the
 ! estimated background pressure. At the CORRECTOR stage, RHO, ZZ, and PBAR are the corrected (final) values.
 ! This routine, WALL_BC, assigns boundary values for these fields.
-! However, at this point in the PREDICTOR stage, (US,VS,WS) has NOT been calculated, nor has (U,V,W) in the CORRECTOR. 
-! So why point to them?
-! The reason is that it is not unusual for the components of velocity to change sign from the PREDICTOR to the CORRECTOR stage.
-! If that happens, the INFLOW/OUTFLOW condition at an OPEN boundary becomes inconsistent. That is, what is thought to be an 
-! OUFLOW boundary during the PREDICTOR stage, say, might actually be treated as INFLOW during the next advection calculation in the 
-! CORRECTOR stage because the velocity field to be used in the advection calculation is not yet known. 
-! The pointers used here assume that a velocity component, say US, is less likely to change sign from
-! one time step to the next, especially when U and US have different signs. Thus, the US computed at the end of the PREDICTOR 
-! stage of the previous time step is more likely to have the same sign as the US that is to be computed at the end of the 
-! PREDICTOR stage of the current time step and used in the advection of the energy/species in the CORRECTOR stage.
+! Boundary calculations use U,V,W in the predictor and US,VS,WS in the corrector, matching the
+! velocity in scalar transport and the divergence calculation. OPEN_BOUNDARY_ADVECTION refreshes the boundary scalars after
+! the velocity update, before the next scalar transport calculation.
 
 IF (PREDICTOR) THEN
-   UU => US
-   VV => VS
-   WW => WS
+   UU => U
+   VV => V
+   WW => W
    RHOP => RHOS
    ZZP  => ZZS
    PBAR_P => PBAR_S
 ELSE
-   UU => U
-   VV => V
-   WW => W
+   UU => US
+   VV => VS
+   WW => WS
    RHOP => RHO
    ZZP  => ZZ
    PBAR_P => PBAR
@@ -701,8 +741,6 @@ METHOD_OF_HEAT_TRANSFER: SELECT CASE(SF%THERMAL_BC_INDEX)
       IF (RADIATION) B1%Q_RAD_OUT = SIGMA*B1%EMISSIVITY*B1%TMP_F**4
 
    CASE (INFLOW_OUTFLOW) METHOD_OF_HEAT_TRANSFER  ! Only for WALL cells
-
-      ! Base inflow/outflow decision on velocity component with same predictor/corrector attribute
 
       SELECT CASE(BC%IOR)
          CASE( 1); UN =  UU(BC%II  ,BC%JJ  ,BC%KK  )
