@@ -1474,6 +1474,12 @@ Second-order central differencing of the advection term in the scalar transport 
 
 By default, FDS employs a TVD transport scheme (Superbee \cite{Roe:1986} for VLES and CHARM \cite{Zhou:1995} for DNS and LES). These TVD schemes are applied during the transport step and each can be shown to be TVD in one dimension under certain CFL constraints.  However, except for Godunov's scheme, the TVD proofs do not extend to three dimensions~\cite{Toro}.  Still, these schemes do a much better job than pure central differencing at mitigating dispersion error.  Note that even though TVD schemes are applied, FDS still checks for boundedness in case any small violations are not prevented by the flux limiter.
 
+A negative predicted species density also restricts the time step. Let $q_\alpha^n=(\rho Z_\alpha)^n$ and let $q_\alpha^*$ be its value after the explicit predictor update, before redistribution. For $q_\alpha^*<0$, the largest fraction of the current time step that preserves nonnegativity with the same transport rates is
+\be
+ f_\alpha = \frac{q_\alpha^n}{q_\alpha^n-q_\alpha^*}
+\ee
+FDS retries the predictor with a time step no greater than $0.9\,\dt\,\min f_\alpha$, taking the minimum over affected species and cells as well as the other stability limits. Violations at the level of floating-point roundoff are excluded. This restriction applies even when the total density remains within its bounds. The number of retries is limited by \ct{CLIP_DT_RESTRICTIONS_MAX}; redistribution and clipping remain the fallback after that limit is reached.
+
 \subsubsection*{A simple case}
 
 For simplicity we start by considering a minimum boundedness violation for density in 1-D.  That is, somewhere we have $\rho < \rho_{\min}$.  Let $\rho_i^*$ denote the resulting density from the explicit transport step for cell $i$ with volume $V_i$.  Our goal is to find a correction $\delta \rho_i$ which:
