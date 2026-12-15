@@ -1558,12 +1558,16 @@ For the case where the ratio of specific heats are constant with $\gamma=1.4$ an
 \be
    \Delta u = \frac{\gamma-1}{\gamma \, p_\infty} \, \dq''' \, \Delta x \approx 0.7087 \; \hbox{m/s}
 \ee
-Using the first equations of (\ref{mom1d}) and (\ref{div1d}), the density and temperature downstream of the heat source are computed to be 0.7023~kg/m$^3$ and 500.61~K, respectively. To determine the drop in pressure, Eq.~(\ref{mom1d}) must be written in discretized form. Assume that the subscript 0 refers to the cell containing the heat source, 1 to the first cell downstream, and -1 to the first cell upstream. The velocity in cell 0 is the average of the velocity upstream and downstream, $u_0=1.3544$~m/s.
+Using the first equations of (\ref{mom1d}) and (\ref{div1d}), the density and temperature downstream of the heat source are computed to be 0.7023~kg/m$^3$ and 500.61~K, respectively. To determine the drop in pressure, Eq.~(\ref{mom1d}) must be written in discretized form. Let subscripts $-1$, $0$, and $1$ denote the cell upstream of the heat source, the cell containing the heat source, and the cell downstream, respectively. The face velocities bounding cell 0 are $u_\infty$ and $u_1$. The resolved kinetic energy is one half the average of the squared face velocities:
+\be
+   K_{-1}=\frac{u_\infty^2}{2} \quad ; \quad K_0=\frac{u_\infty^2+u_1^2}{4} \quad ; \quad K_1=\frac{u_1^2}{2}
+\ee
+For the discrete reference, take $\rho_0=\rho_1$. The density multiplying each kinetic energy difference is the arithmetic mean of the adjacent cell densities. Thus,
 \begin{eqnarray}
-   \tp_1 - \tp_0    &=& - \frac{u_1^2 - u_0^2}{2}   \rho_1  \approx -0.3811 \; \hbox{Pa} \\
-   \tp_0 - \tp_{-1} &=& - \frac{u_0^2 - u_{-1}^2}{2}\rho_0  \approx -0.3968 \; \hbox{Pa}
+   \tp_1 - \tp_0    &=& -\rho_1 (K_1-K_0) \approx -0.337036 \; \hbox{Pa} \\
+   \tp_0 - \tp_{-1} &=& -\frac{\rho_\infty+\rho_1}{2}(K_0-K_{-1}) \approx -0.456464 \; \hbox{Pa}
 \end{eqnarray}
-Summing the two equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.7779$~Pa. The jump in energy across the heat source is
+Summing the two equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.79350022$~Pa. The jump in energy across the heat source is
 \be
    \frac{\d}{\d x} (u \rho c_p T) \approx 2.5113 \times 10^8 \; \hbox{W/m}^3
 \ee
@@ -1599,12 +1603,12 @@ The continuity, (\ref{mom1d}), and state equation, (\ref{div1d}), render the tem
 \begin{eqnarray}
   \frac{ \dq'''}{\rho_\infty u_\infty} \Delta x &=&  T^2 \frac{a}{2} +bT -  (T_\infty^2 \frac{a}{2} +bT_\infty) \label{LinearCP}
 \end{eqnarray}
-Substituting in Eq.~(\ref{LinearCP}) for $a=0.1584$~\unit{J/(kg.K^2)} and $b=953.5650$~\unit{J/(kg.K)} (these coefficients give $c_p(T_\infty)=1000$~\unit{J/(kg.K)}) the temperature downstream of the heat source is computed to be 499.2~K. Correspondingly, the density and velocity are, $\rho_1=0.7046$~\unit{kg/m^3} and $u_1= 1.7030$~m/s. To determine the drop in pressure, Eq.~(\ref{mom1d}) is written in discretized form as in the previous verification. Then assuming that the subscript 0 refers to the cell containing the heat source, 1 to the first cell downstream, and -1 to the first cell upstream. The velocity in cell 0 is the approximated as the average of the velocity upstream and downstream, $u_0=1.3515$~m/s.
+Substituting in Eq.~(\ref{LinearCP}) for $a=0.1584$~\unit{J/(kg.K^2)} and $b=953.5650$~\unit{J/(kg.K)} (these coefficients give $c_p(T_\infty)=1000$~\unit{J/(kg.K)}) the temperature downstream of the heat source is computed to be 499.2~K. Correspondingly, the density and velocity are, $\rho_1=0.7046$~\unit{kg/m^3} and $u_1= 1.7030$~m/s. The pressure drop is obtained using the same cell indexing, face-velocity kinetic energies, and face densities as in the constant specific heat ratio case:
 \begin{eqnarray}
-   \tp_1 - \tp_0    &=& - \frac{u_1^2 - u_0^2}{2}   \rho_1    \approx -0.3783 \; \hbox{Pa} \\
-   \tp_0 - \tp_{-1} &=& - \frac{u_0^2 - u_{-1}^2}{2}  \rho_0  \approx -0.3936 \; \hbox{Pa}
+   \tp_1 - \tp_0    &=& -\rho_1 (K_1-K_0) \approx -0.334732 \; \hbox{Pa} \\
+   \tp_0 - \tp_{-1} &=& -\frac{\rho_\infty+\rho_1}{2}(K_0-K_{-1}) \approx -0.452386 \; \hbox{Pa}
 \end{eqnarray}
-Summing both of the equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.7718$~Pa. The jump in energy across the heat source is
+Summing both equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.78711795$~Pa. The jump in energy across the heat source is
 \be
    \frac{\d}{\d x} (u \rho c_p T) \approx 2.6685 \times 10^8 \; \hbox{W/m}^3
 \ee
@@ -4761,7 +4765,7 @@ This verification test consists of three tunnel like geometries 10~cm on side wi
 \subsection{Mass Conservation of Depositing Aerosols}
 \label{propane_flame_deposition}
 
-The calculations described in this section check the conservation of mass for the aerosol deposition algorithms. The example involves a reaction that invokes the aerosol deposition model in FDS (i.e., soot deposition). For this example, the fuel will be propane with a peak heat release rate of 100~kW and a 5~\% soot yield. For a 100~kW propane fire (\ct{HEAT_OF_COMBUSTION} of 44,715~kJ/kg), the associated burning rate is 2.236~g/s. A \ct{RAMP} is used to specify a burning rate from a propane burner that ramps up linearly to 2.236~g/s from 0~s to 1~s, remains steady at 2.236~g/s from 1~s to 4~s, then linearly decreases to 0~g/s from 4~s to 5~s. The total fuel mass released is 8.944~g of propane. Therefore, the resulting mass of soot should be equal to 0.447~g, or 5~\% of the total amount of fuel. For a case with no aerosol deposition, we would expect the mass of soot in the gas phase to be equal to 0.447~g. For a case with aerosol deposition, we would expect some fraction of soot to exist in the gas phase and the remainder of soot to be deposited on the wall. The sum of soot in the gas phase and deposited soot should be 0.447~g.
+The calculations described in this section check the conservation of mass for the aerosol deposition algorithms. The \ct{UGLMAT} pressure solver enforces the prescribed normal velocities on the burner obstruction. The example involves a reaction that invokes the aerosol deposition model in FDS (i.e., soot deposition). For this example, the fuel will be propane with a peak heat release rate of 100~kW and a 5~\% soot yield. For a 100~kW propane fire (\ct{HEAT_OF_COMBUSTION} of 44,715~kJ/kg), the associated burning rate is 2.236~g/s. A \ct{RAMP} is used to specify a burning rate from a propane burner that ramps up linearly to 2.236~g/s from 0~s to 1~s, remains steady at 2.236~g/s from 1~s to 4~s, then linearly decreases to 0~g/s from 4~s to 5~s. The total fuel mass released is 8.944~g of propane. Therefore, the resulting mass of soot should be equal to 0.447~g, or 5~\% of the total amount of fuel. For a case with no aerosol deposition, we would expect the mass of soot in the gas phase to be equal to 0.447~g. For a case with aerosol deposition, we would expect some fraction of soot to exist in the gas phase and the remainder of soot to be deposited on the wall. The sum of soot in the gas phase and deposited soot should be 0.447~g.
 
 Figure~\ref{fig:deposition_mass} shows the time evolution of soot in the gas phase, deposited soot, and total soot (sum of soot in the gas phase and deposited soot) for five cases. The five cases are (1) all aerosol deposition mechanisms active, (2) no aerosol deposition mechanisms active, (3) gravitational deposition only, (4) thermophoretic deposition only, and (5) turbulent deposition only.
 
@@ -6492,7 +6496,15 @@ Consider a 2~m long duct with a 1~m square cross section, fixed air velocity of 
 \be \Delta p=\frac{1}{2} \rho \frac{\sum \, C_{\rm d} \, \pi \, r_{\rm p}^{2} \, u_0^2} {A} \ee
 where $A$ is the 1~m$^2$ cross-sectional area, $\rho=1.2$~kg/m$^3$ is the density of air, and the summation is over 4000 particles. For specified drag coefficients of [5, 10, 20, 50, 100] in the five ducts, the pressure drops are expected to be [3.77, 7.54, 15.08, 37.70, 75.40] Pa.  Comparisons of computed and analytical results are shown in the left hand plot of Fig.~\ref{sphere_drag_fig}.  Note that accurate steady state pressure drop for high drag forces may require small time steps because FDS explicitly time marches to the steady solution.  In such cases, \ct{PARTICLE_CFL_MAX=0.1} may be required to achieve stable and accurate results.
 
-In a second test case, consider a single 10~m long, 1~m square duct. Spherical particles 2~mm in diameter with a density of 514~kg/m$^3$ are randomly distributed in the section of the duct between 4~m and 5~m from the upstream end. The particle mass per unit volume is set to 1.66~kg/m$^3$. The number of particles included in the simulation is 10000, which means that each particle actually represents 77.1 real particles. The drag coefficient is approximately 1.6, based on the local Reynolds number, which is about 40. The free stream velocity in the duct is 0.3~m/s, but the speed varies slightly within the cloud of particles. The pressure is expected to drop linearly from approximately 0.21~Pa to 0~Pa over the 1~m of duct filled by particles, as shown in the right hand plot of Fig.~\ref{sphere_drag_fig}.
+In a second test case, consider a single 10~m long, 1~m square duct. Spherical particles 2~mm in diameter with a density of 514~kg/m$^3$ are randomly distributed in the section of the duct between 4~m and 5~m from the upstream end. The particle mass per unit volume is set to 1.66~kg/m$^3$. The number of particles included in the simulation is 10000, which means that each particle actually represents 77.1 real particles. The free stream velocity in the duct is $u_0=0.3$~m/s, but the speed varies slightly within the cloud of particles. For the ambient air, $\rho=1.195253$~kg/m$^3$ and $\mu=1.795657\times 10^{-5}$~\unit{kg/(m.s)}. With particle diameter $d_{\rm p}=0.002$~m, the sphere drag correlation gives
+\be
+\RE=\frac{\rho u_0 d_{\rm p}}{\mu}\approx 39.9381 \quad ; \quad C_{\rm d}=\frac{24}{\RE}\left(0.85+0.15\,\RE^{0.687}\right)\approx 1.64598
+\ee
+For particle mass concentration $c_{\rm p}=1.66$~kg/m$^3$, particle density $\rho_{\rm p}=514$~kg/m$^3$, and cloud length $L=1$~m, the expected pressure drop is
+\be
+\Delta p=\frac{1}{2}\rho u_0^2 C_{\rm d}\frac{3c_{\rm p}L}{2\rho_{\rm p}d_{\rm p}}\approx 0.21443857~\unit{Pa}
+\ee
+The reference pressure drops linearly from this value to 0~Pa over the 1~m of duct filled by particles, as shown in the right hand plot of Fig.~\ref{sphere_drag_fig}.
 
 \begin{figure}[ht]
 \noindent
@@ -7151,19 +7163,23 @@ The sample case \ct{HVAC_filter} demonstrates the use of the filter input.  A 1~
 \section{HVAC Fans}
 \label{fan_test}
 
-This pair of cases tests a quadratic fan using the default approach to finding the fan operation point. The cases are identical except for the ambient temperature which is  \SI{313.15}{\degreeCelsius} (twice the normal temperature in Kelvin) in the second case. Two compartments share a common wall. Both compartments are considered as separate ``pressure zones.'' Two, 0.04~m$^2$ HVAC ducts are defined.  One duct has a quadratic fan with a maximum volumetric flow of 0.16~\unit{m^3/s} and a stall pressure of 10~Pa. The second is an open duct with a flow loss of 10. The volume flow through the fans is obtained from the equation below:
+This pair of cases tests the steady operating point of a quadratic fan connecting two sealed compartments. The compartments have equal volumes and are separate pressure zones. Two ducts, each with cross-sectional area $A=0.04$~\unit{m^2}, pass through their common wall. The fan in the first duct moves gas from the right compartment (Zone~2) to the left compartment (Zone~1); the second duct returns the gas with a loss coefficient $K=10$. The fan has a maximum volume flow $\dot V_{\mathrm{max}}=0.16$~\unit{m^3/s} and a stall pressure $\Delta p_{\mathrm{max}}=10$~Pa, specified at its reference temperature of \SI{20}{\degreeCelsius}.
+
+For the first case, the gas is at the fan reference temperature. Define $\Delta p=p_1-p_2>0$ and let $\dot V$ denote the positive magnitude of the circulating volume flow. The quadratic fan curve is
 \be
-   \dot{V}_{\hbox{\footnotesize fan}} = \dot{V}_{\hbox{\footnotesize max}} \; \hbox{sign} (\Delta p_{\hbox{\footnotesize max}}-\Delta p) \sqrt{ \frac{ |\Delta p - \Delta p_{\hbox{\footnotesize max}}|}{\Delta p_{\hbox{\footnotesize max}} } }  \label{fan_curve2}
+   \dot V = \dot V_{\mathrm{max}} \sqrt{1-\frac{\Delta p}{\Delta p_{\mathrm{max}}}} \label{fan_curve2}
 \ee
-$\dot{V}_{\hbox{\footnotesize max}}=0.16$~\unit{m^3/s} is the maximum output of the fan from Zone~1 to Zone~2 and 0.2~m/s is the flow speed from Zone~2 to Zone~1. $\Delta p_{\hbox{\footnotesize max}}=10$~Pa is the maximum pressure difference at which the fan can operate. In steady state, the volume flow from compartment to compartment should be equal and opposite in sign. This occurs when the positive pressure added by the fan equals the pressure drop due to the flow loss, $K$, through the return duct.  The volume flow through the duct for a given pressure drop can be found from the duct momentum equation ignoring all terms but the flow loss:
+In steady state, the same volume flow passes through the return duct. Retaining only its specified flow loss gives
 \be
-   \dot{V}_{\hbox{\footnotesize fan}}=A_{\hbox{\footnotesize duct}} \sqrt{\frac{2 \Delta p}{\rho K}}
+   \Delta p = \frac{\rho K}{2}\left(\frac{\dot V}{A}\right)^2
 \ee
-Setting the above equation equal to Eq.~(\ref{fan_curve2}), the pressure drop can be determined for the first case:
+Combining these expressions yields
 \be
-   \sqrt{\frac {2 |p_2-p_1|}{ (1.2 \; \hbox{\unit{kg/m^3}}) 10}} (0.04 \; \hbox{m}^2) = (0.16 \; \hbox{\unit{m^3/s}})  \; \sqrt{ \frac{ |p_1-p_2-10 \; \hbox{Pa}|}{10 \; \hbox{Pa}}  }
+   \dot V = \sqrt{\frac{\Delta p_{\mathrm{max}}}{\Delta p_{\mathrm{max}}/\dot V_{\mathrm{max}}^2+\rho K/(2A^2)}}
 \ee
-The solution is $p_2=4.5$~Pa and $p_1=-4.5$~Pa (see Fig.~\ref{fan_test_fig}). Note that the sign of the volume flow in the duct indicates whether the flow is moving from the first node to the second (positive) or the second node to the first (negative). This convention can make these types of calculations a bit tricky. In the second case, fan affinity laws apply, and the fan curve is expected to shift by the ratio of the current duct density to the density the fan was tested at (default is  \SI{20}{\degreeCelsius}). This means the expected pressure is half that in the first case. The volume flow should not change. 
+The reference air density is computed from $\rho=p_\infty W/(R_0T)$, with $p_\infty=101325$~Pa, $W=28.84852$~\unit{kg/kmol}, $R_0=8314.472$~\unit{J/(kmol\,K)}, and $T=293.15$~K. This gives $\rho=1.199266$~\unit{kg/m^3}, $\dot V=0.0491572$~\unit{m^3/s}, and $\Delta p=9.05608$~Pa. For the equal compartments, the reference gauge pressures are $p_1=4.52804$~Pa and $p_2=-4.52804$~Pa. The duct node ordering gives negative flow in the fan duct and positive flow in the return duct, as shown in Fig.~\ref{fan_test_fig}.
+
+The second case has an ambient temperature of \SI{313.15}{\degreeCelsius}, or $586.30$~K, twice the absolute temperature of the first case. Its gas density is halved. The fan affinity correction also halves the fan pressure rise at a given volume flow, so the reference volume flow is unchanged and the compartment pressures are $p_1=2.26402$~Pa and $p_2=-2.26402$~Pa.
 
 \begin{figure}[ht]
 \begin{tabular*}{\textwidth}{lr}

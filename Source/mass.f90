@@ -980,6 +980,7 @@ END SUBROUTINE CHECK_MASS_DENSITY
 
 !> \brief Repair negative species densities by exchanging equal moles of two species between adjacent cells.
 !> \details Each exchange conserves both species masses and preserves each cell's molar density.
+!> Run on one thread because each exchange updates neighboring cells.
 
 SUBROUTINE REDISTRIBUTE_SPECIES_MOLES(RHO_ZZ,RHOP)
 
