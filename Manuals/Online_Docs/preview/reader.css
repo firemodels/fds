@@ -60,3 +60,16 @@ article table.tabbing{width:100%;table-layout:fixed}article table.tabbing td:fir
 article p,article li,article dd{overflow-wrap:anywhere}
 article math{overflow-wrap:normal}
 @media(max-width:720px){.sidebar{max-width:calc(100vw - 32px)}.menu-toggle,.header-links>a{min-height:28px;min-width:28px}.page-toc nav a{padding-block:4px}}
+
+/* Review status remains visible while reading and does not cover the manual. */
+.draft-banner{position:fixed;top:var(--header);left:0;right:0;z-index:20;height:32px;display:flex;align-items:center;justify-content:center;background:#fff0c2;color:#6b3900;border-bottom:1px solid #c78a28;font-size:12px;font-weight:800;letter-spacing:1.5px}
+.draft-status{color:#6b3900;font-size:11px;letter-spacing:.8px}
+.sidebar{top:calc(var(--header) + 32px)}
+.page-layout{padding-top:calc(var(--header) + 32px)}
+.page-toc{top:calc(var(--header) + 64px);height:calc(100vh - var(--header) - 92px)}
+html{scroll-padding-top:176px}
+@media print{
+  .draft-banner{position:static;height:auto;padding:8px;border:2px solid #6b3900;margin-bottom:16px}
+  .page-layout{padding-top:0}
+  body::after{content:"DRAFT FOR REVIEW";position:fixed;top:45%;left:0;width:100%;text-align:center;transform:rotate(-30deg);font-size:42pt;font-weight:800;color:#777;opacity:.15;pointer-events:none;z-index:100}
+}

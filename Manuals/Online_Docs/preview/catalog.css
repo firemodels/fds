@@ -3,3 +3,10 @@
 header{display:flex;align-items:center;justify-content:space-between;gap:24px}.language-picker{display:flex;align-items:center;gap:8px;color:#c1d0d9;font-size:11px}.language-picker select{font:inherit;font-size:12px;color:white;background:#183c50;border:1px solid #7697a8;border-radius:4px;padding:6px 8px;cursor:pointer}.language-picker select:focus-visible{outline:2px solid #e5aa6f;outline-offset:3px}.manual-card h3 a{border:0;padding:0;font-size:inherit;line-height:inherit;display:inline}.manual-card h3 a:hover{background:none}.edition-note{font-size:12px;color:#526573;margin:0}.manual-card h3{margin-bottom:8px}@media(max-width:600px){.language-picker>span{display:none}header{gap:12px}.brand{gap:12px}.brand strong{padding-right:12px}.brand small{letter-spacing:.5px}}@media(max-width:400px){.brand small{display:none}.brand span{max-width:130px}}
 
 .publication{margin:36px 0 44px}.publication>h2{font-size:17px;color:#526573;font-weight:600;margin:0 0 18px}.publication:last-child{margin-bottom:0}
+
+.draft-banner{padding:10px 20px;background:#fff0c2;color:#6b3900;border-bottom:1px solid #c78a28;text-align:center;font-size:13px;font-weight:800;letter-spacing:1.5px}
+.draft-status{display:block;margin-bottom:8px;color:#6b3900;font-size:12px;letter-spacing:1px}
+@media print{
+  .draft-banner{border:2px solid #6b3900}
+  body::after{content:"DRAFT FOR REVIEW";position:fixed;top:45%;left:0;width:100%;text-align:center;transform:rotate(-30deg);font-size:42pt;font-weight:800;color:#777;opacity:.15;pointer-events:none;z-index:100}
+}

@@ -1,0 +1,56 @@
+&HEAD CHID='wale_dilatation', TITLE='WALE viscosity for prescribed dilatation and strain' /
+&MESH IJK=25,25,25, XB=-3.125,3.125,-3.125,3.125,-3.125,3.125 /
+&TIME T_END=0.01, DT=0.01 /
+! Evaluate the initialized velocity field without advancing the gas-phase equations.
+&MISC TURBULENCE_MODEL='WALE', C_WALE=0.6, FREEZE_VELOCITY=T, SOLID_PHASE_ONLY=T,
+      NOISE=F, STRATIFICATION=F, GVEC=0,0,0, TMPA=26.85, P_INF=83144.72, HUMIDITY=0,
+      RAMP_UX='quadratic', RAMP_VY='quadratic', RAMP_WZ='quadratic' /
+! Prescribed molecular properties give rho=1 kg/m3 and nu=1e-5 m2/s.
+&SPEC ID='NITROGEN', BACKGROUND=T, MW=30., VISCOSITY=0.00001 /
+&RADI RADIATION=F /
+&DUMP NFRAMES=1 /
+&VENT MB='XMIN', SURF_ID='OPEN' /
+&VENT MB='XMAX', SURF_ID='OPEN' /
+&VENT MB='YMIN', SURF_ID='OPEN' /
+&VENT MB='YMAX', SURF_ID='OPEN' /
+&VENT MB='ZMIN', SURF_ID='OPEN' /
+&VENT MB='ZMAX', SURF_ID='OPEN' /
+
+! u=x*x/2, v=y*y/2, w=z*z/2 at the staggered velocity locations.
+&RAMP ID='quadratic', X= -3.125, F=4.88281250 /
+&RAMP ID='quadratic', X= -2.875, F=4.13281250 /
+&RAMP ID='quadratic', X= -2.625, F=3.44531250 /
+&RAMP ID='quadratic', X= -2.375, F=2.82031250 /
+&RAMP ID='quadratic', X= -2.125, F=2.25781250 /
+&RAMP ID='quadratic', X= -1.875, F=1.75781250 /
+&RAMP ID='quadratic', X= -1.625, F=1.32031250 /
+&RAMP ID='quadratic', X= -1.375, F=0.94531250 /
+&RAMP ID='quadratic', X= -1.125, F=0.63281250 /
+&RAMP ID='quadratic', X= -0.875, F=0.38281250 /
+&RAMP ID='quadratic', X= -0.625, F=0.19531250 /
+&RAMP ID='quadratic', X= -0.375, F=0.07031250 /
+&RAMP ID='quadratic', X= -0.125, F=0.00781250 /
+&RAMP ID='quadratic', X=  0.125, F=0.00781250 /
+&RAMP ID='quadratic', X=  0.375, F=0.07031250 /
+&RAMP ID='quadratic', X=  0.625, F=0.19531250 /
+&RAMP ID='quadratic', X=  0.875, F=0.38281250 /
+&RAMP ID='quadratic', X=  1.125, F=0.63281250 /
+&RAMP ID='quadratic', X=  1.375, F=0.94531250 /
+&RAMP ID='quadratic', X=  1.625, F=1.32031250 /
+&RAMP ID='quadratic', X=  1.875, F=1.75781250 /
+&RAMP ID='quadratic', X=  2.125, F=2.25781250 /
+&RAMP ID='quadratic', X=  2.375, F=2.82031250 /
+&RAMP ID='quadratic', X=  2.625, F=3.44531250 /
+&RAMP ID='quadratic', X=  2.875, F=4.13281250 /
+&RAMP ID='quadratic', X=  3.125, F=4.88281250 /
+
+! Sample g=diag(a,a,a) and g=diag(a+1,a,a-1), with a=y/(1 m s).
+&DEVC ID='isotropic', XB=-1.5,1.5,-1.5,1.5,-1.5,1.5, POINTS=13,
+      QUANTITY='KINEMATIC VISCOSITY', CONVERSION_ADDEND=-0.00001,
+      Y_ID='a_iso', STATISTICS_START=0., STATISTICS_END=0.01 /
+&DEVC ID='strain', XB=-0.5,2.5,-1.5,1.5,-2.5,0.5, POINTS=13,
+      QUANTITY='KINEMATIC VISCOSITY', CONVERSION_ADDEND=-0.00001,
+      Y_ID='a_strain', STATISTICS_START=0., STATISTICS_END=0.01 /
+&DEVC ID='rho', XYZ=0,0,0, QUANTITY='DENSITY', TIME_AVERAGED=F /
+&DEVC ID='mu', XYZ=0,0,0, QUANTITY='MOLECULAR VISCOSITY', TIME_AVERAGED=F /
+&TAIL /

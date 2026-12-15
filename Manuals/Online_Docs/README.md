@@ -1,31 +1,22 @@
-# Welcome to FDS Online Documentation
+# Online manuals
 
-For the current make4ht-based manual reader and offline Argos Spanish
-build, see [the preview build instructions](preview/README.md). The Sphinx/Pandoc
-instructions below describe the earlier prototype.
+Activate the shared FDS Python environment from `.github/requirements.txt`. Build the five PDF manuals first, with their figures, generated tables, and `.aux` files. HTML conversion also requires TeX Live (`make4ht`, `biber`, `dvisvgm`, `kpsewhich`) and Poppler (`pdftocairo`, `pdftops`).
 
-To compile the online docs, please follow the steps below.
+From `Manuals/Online_Docs`:
 
-The basic process is to convert the LaTeX manuals to restructured text (.rst) files using [Pandoc](https://pandoc.org/), do a bit of cleanup, and then generate the html using [Sphinx](https://www.sphinx-doc.org/).
+```sh
+./build.sh
+./serve.sh
+```
 
-Prerequisites:
+Open http://127.0.0.1:8767. Stop the server with Ctrl-C.
 
-* Install Pandoc (Anaconda latest)
-* Install Sphinx v5.0.2 (Anaconda latest)
-* Install [Read the Docs](https://sphinx-rtd-theme.readthedocs.io/en/stable/) theme
-* Populate `SCRIPT_FIGURES` directories in `fds/Manuals/*/`
+`build.sh` builds all five English manuals in `build/`, runs their static accessibility audits, then copies the complete website to `~/.firebot/online-docs/` and creates `~/.firebot/online-docs.zip`. Set `FDS_CI_STATE_DIR` to override that parent directory, or pass `--state-dir DIRECTORY` to the build. `preview/` contains the build tools and tests. Set `FDS_DOCS_PYTHON` to override the Python interpreter. Generated manuals stay out of Git. Readers use browser translation.
 
-Steps to compile:
+Run `./build.sh --check` to check every manual's inputs without writing build output. `./build.sh --reuse-conversion` restyles existing conversions only when their input signatures still match. Failed checks, conversions, audits, or packaging preserve the previous packaged site and ZIP. Accessibility reports are written under `build/accessibility/`; human accessibility and visual review are still required. See [the detailed build instructions](preview/README.md) for individual manuals and conversion requirements.
 
-1. Run Pandoc script
+Linux Firebot calls `build.sh` after successful PDF generation, logging to `stage5_online_docs`. With guide uploads requested (`-U`), Firebot uploads `online-docs.zip` alongside the PDFs to `firemodels/test_bundles`, release `FDS_TEST`, only when the current run built it successfully and the CI error log is empty. Building alone does not upload.
 
-    `cd $firemodels/fds/Manuals/Online_Docs/source/pandoc/`
+To publish the prepared ZIP to GitHub Pages, manually run **Deploy online manuals** on `master` in the `firemodels/fds` Actions tab. The workflow downloads `online-docs.zip` from `FDS_TEST` and deploys it without rebuilding the manuals. GitHub Pages must have **Settings → Pages → Source → GitHub Actions** selected. The workflow runs only when manually requested on the central repository’s `master` branch.
 
-    `./tex2rst.sh` (under construction)
-2. Run Sphinx
-
-    `cd $firemodels/fds/Manuals/Online_Docs/`
-
-    `make html`
-
-Produces `$firemodels/fds/Manuals/Online_Docs/build/html/index.html`
+Run the packaging tests with `python3 -m unittest discover -s preview -p 'test_online_docs.py'`.
