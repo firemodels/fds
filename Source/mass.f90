@@ -775,7 +775,7 @@ SUBROUTINE CHECK_MASS_DENSITY
 
 USE CC_SCALARS, ONLY: CC_REGION_OR_SOLID,CC_CLOSE_FACES
 REAL(EB) :: MASS_N(-3:3),CONST,MASS_C,RHO_ZZ_CUT,RHO_CUT,VC(-3:3),SIGN_FACTOR,SUM_MASS_N,VC1(-3:3),&
-            RHO_ZZ_MIN,RHO_ZZ_MAX,SUM_RHO_ZZ,RHO_ZZ_TEST,RHO_ZZ_OLD
+            RHO_ZZ_MIN,RHO_ZZ_MAX,SUM_RHO_ZZ,RHO_ZZ_TEST
 INTEGER :: IC
 LOGICAL :: CLIP_RHO_ZZ(N_TRACKED_SPECIES),FACE_OPEN(-3:3),CC_SKIP
 REAL(EB), POINTER, DIMENSION(:,:,:) :: DELTA_RHO,DELTA_RHO_ZZ,RHOP
@@ -783,7 +783,6 @@ REAL(EB), POINTER, DIMENSION(:,:,:,:) :: RHO_ZZ
 
 DELTA_RHO => WORK4
 DELTA_RHO =  0._EB
-SPECIES_DT_FACTOR = 1._EB
 CLIP_RHOMIN = .FALSE.
 CLIP_RHOMAX = .FALSE.
 
@@ -795,6 +794,10 @@ ELSE
    RHO_ZZ => ZZ   ! At this stage of the time step, ZZ is actually RHO*ZZ
    RHOP   => RHO
 ENDIF
+
+! Preserve molar density when repairing negative species densities in regular gas cells.
+
+IF (FLUX_LIMITER_MW_CORRECTION .AND. N_TRACKED_SPECIES>1) CALL REDISTRIBUTE_SPECIES_MOLES(RHO_ZZ,RHOP)
 
 ! Correct density
 
@@ -896,12 +899,6 @@ SPECIES_LOOP: DO N=1,N_TRACKED_SPECIES
             IF (CC_SKIP) THEN
                IF (CC_REGION_OR_SOLID(I,J,K)) CYCLE
             ENDIF
-            ! Restrict the predictor step before redistribution changes a negative species density.
-            ! Ignore roundoff relative to the cell density.
-            IF (PREDICTOR .AND. RHO_ZZ(I,J,K,N)<-TWO_EPSILON_EB*MAX(RHO(I,J,K),RHOMIN)) THEN
-               RHO_ZZ_OLD = MAX(0._EB,RHO(I,J,K)*ZZ(I,J,K,N))
-               SPECIES_DT_FACTOR = MIN(SPECIES_DT_FACTOR,RHO_ZZ_OLD/(RHO_ZZ_OLD-RHO_ZZ(I,J,K,N)))
-            ENDIF
             CLIP_RHO_ZZ(N) = .TRUE.
             IF (RHO_ZZ(I,J,K,N)<RHO_ZZ_MIN) THEN
                RHO_ZZ_CUT = RHO_ZZ_MIN
@@ -979,6 +976,93 @@ DO K=1,KBAR
 ENDDO
 
 END SUBROUTINE CHECK_MASS_DENSITY
+
+
+!> \brief Repair negative species densities by exchanging equal moles of two species between adjacent cells.
+!> \details Each exchange conserves both species masses and preserves each cell's molar density.
+
+SUBROUTINE REDISTRIBUTE_SPECIES_MOLES(RHO_ZZ,RHOP)
+
+USE CC_SCALARS, ONLY: CC_REGION_OR_SOLID,CC_CLOSE_FACES
+REAL(EB), POINTER, INTENT(INOUT) :: RHO_ZZ(:,:,:,:),RHOP(:,:,:)
+INTEGER, PARAMETER :: DI(-3:3)=(/0,0,-1,0,1,0,0/),DJ(-3:3)=(/0,-1,0,0,0,1,0/),DK(-3:3)=(/-1,0,0,0,0,0,1/)
+INTEGER :: IC,II,JJ,KK,INB,JNB,KNB,NA,NB,FACE
+REAL(EB) :: MOLE_CAPACITY(-3:3),MOLE_DEFICIT,MOLE_EXCHANGE,AVAILABLE_MOLES,VOL_C,VOL_N,MW_A,MW_B,DELTA_MW,MOLE_FACTOR
+LOGICAL :: FACE_OPEN(-3:3),CC_SKIP
+
+IF (MINVAL(RHO_ZZ(1:IBAR,1:JBAR,1:KBAR,1:N_TRACKED_SPECIES))>=0._EB) RETURN
+CC_SKIP = CC_IBM .AND. ALLOCATED(MESHES(NM)%CCVAR)
+
+MOLE_SPECIES_LOOP: DO NA=1,N_TRACKED_SPECIES
+   MW_A = SPECIES_MIXTURE(NA)%MW
+   K_MOLE_LOOP: DO KK=1,KBAR
+      J_MOLE_LOOP: DO JJ=1,JBAR
+         I_MOLE_LOOP: DO II=1,IBAR
+            IF (RHO_ZZ(II,JJ,KK,NA)>=0._EB) CYCLE I_MOLE_LOOP
+            IC = CELL_INDEX(II,JJ,KK)
+            IF (CELL(IC)%SOLID) CYCLE I_MOLE_LOOP
+            IF (CC_SKIP) THEN
+               IF (CC_REGION_OR_SOLID(II,JJ,KK)) CYCLE I_MOLE_LOOP
+            ENDIF
+            IF (RHOP(II,JJ,KK)<RHOMIN .OR. RHOP(II,JJ,KK)>RHOMAX) CYCLE I_MOLE_LOOP
+            VOL_C = DX(II)*RC(II)*DY(JJ)*DZ(KK)
+            FACE_OPEN = CELL(IC)%WALL_INDEX(-3:3)==0
+            IF (CC_SKIP) CALL CC_CLOSE_FACES(II,JJ,KK,FACE_OPEN)
+
+            ! A deficient species is exchanged for a species with positive density in this cell.
+
+            COUNTER_SPECIES_LOOP: DO NB=1,N_TRACKED_SPECIES
+               IF (RHO_ZZ(II,JJ,KK,NA)>=0._EB) EXIT COUNTER_SPECIES_LOOP
+               IF (NB==NA .OR. RHO_ZZ(II,JJ,KK,NB)<=0._EB) CYCLE COUNTER_SPECIES_LOOP
+               MW_B = SPECIES_MIXTURE(NB)%MW
+               DELTA_MW = MW_A-MW_B
+               MOLE_DEFICIT = MIN(-RHO_ZZ(II,JJ,KK,NA)/MW_A,RHO_ZZ(II,JJ,KK,NB)/MW_B)*VOL_C
+               IF (DELTA_MW>TWO_EPSILON_EB) &
+                  MOLE_DEFICIT = MIN(MOLE_DEFICIT,(RHOMAX-RHOP(II,JJ,KK))*VOL_C/DELTA_MW)
+               IF (DELTA_MW<-TWO_EPSILON_EB) &
+                  MOLE_DEFICIT = MIN(MOLE_DEFICIT,(RHOP(II,JJ,KK)-RHOMIN)*VOL_C/(-DELTA_MW))
+
+               ! Limit the exchange by the available species mass and density bounds of each neighbor.
+
+               MOLE_CAPACITY = 0._EB
+               DO FACE=-3,3
+                  IF (FACE==0) CYCLE
+                  IF (.NOT.FACE_OPEN(FACE)) CYCLE
+                  INB = II+DI(FACE); JNB = JJ+DJ(FACE); KNB = KK+DK(FACE)
+                  IF (CC_SKIP) THEN
+                     IF (CC_REGION_OR_SOLID(INB,JNB,KNB)) CYCLE
+                  ENDIF
+                  IF (RHOP(INB,JNB,KNB)<RHOMIN .OR. RHOP(INB,JNB,KNB)>RHOMAX) CYCLE
+                  VOL_N = DX(INB)*RC(INB)*DY(JNB)*DZ(KNB)
+                  MOLE_CAPACITY(FACE) = MAX(0._EB,RHO_ZZ(INB,JNB,KNB,NA))*VOL_N/MW_A
+                  IF (DELTA_MW>TWO_EPSILON_EB) &
+                     MOLE_CAPACITY(FACE) = MIN(MOLE_CAPACITY(FACE),(RHOP(INB,JNB,KNB)-RHOMIN)*VOL_N/DELTA_MW)
+                  IF (DELTA_MW<-TWO_EPSILON_EB) &
+                     MOLE_CAPACITY(FACE) = MIN(MOLE_CAPACITY(FACE),(RHOMAX-RHOP(INB,JNB,KNB))*VOL_N/(-DELTA_MW))
+               ENDDO
+               AVAILABLE_MOLES = SUM(MOLE_CAPACITY)
+               IF (AVAILABLE_MOLES<=0._EB .OR. MOLE_DEFICIT<=0._EB) CYCLE COUNTER_SPECIES_LOOP
+               MOLE_FACTOR = MIN(1._EB,MOLE_DEFICIT/AVAILABLE_MOLES)
+
+               DO FACE=-3,3
+                  IF (MOLE_CAPACITY(FACE)<=0._EB) CYCLE
+                  INB = II+DI(FACE); JNB = JJ+DJ(FACE); KNB = KK+DK(FACE)
+                  VOL_N = DX(INB)*RC(INB)*DY(JNB)*DZ(KNB)
+                  MOLE_EXCHANGE = MOLE_FACTOR*MOLE_CAPACITY(FACE)
+                  RHO_ZZ(II,JJ,KK,NA) = RHO_ZZ(II,JJ,KK,NA)+MW_A*MOLE_EXCHANGE/VOL_C
+                  RHO_ZZ(II,JJ,KK,NB) = RHO_ZZ(II,JJ,KK,NB)-MW_B*MOLE_EXCHANGE/VOL_C
+                  RHO_ZZ(INB,JNB,KNB,NA) = RHO_ZZ(INB,JNB,KNB,NA)-MW_A*MOLE_EXCHANGE/VOL_N
+                  RHO_ZZ(INB,JNB,KNB,NB) = RHO_ZZ(INB,JNB,KNB,NB)+MW_B*MOLE_EXCHANGE/VOL_N
+                  RHOP(INB,JNB,KNB) = SUM(RHO_ZZ(INB,JNB,KNB,1:N_TRACKED_SPECIES))
+               ENDDO
+               RHOP(II,JJ,KK) = SUM(RHO_ZZ(II,JJ,KK,1:N_TRACKED_SPECIES))
+            ENDDO COUNTER_SPECIES_LOOP
+         ENDDO I_MOLE_LOOP
+      ENDDO J_MOLE_LOOP
+   ENDDO K_MOLE_LOOP
+ENDDO MOLE_SPECIES_LOOP
+
+END SUBROUTINE REDISTRIBUTE_SPECIES_MOLES
 
 
 SUBROUTINE CLIP_PASSIVE_SCALARS

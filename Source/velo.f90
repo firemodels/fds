@@ -3173,14 +3173,13 @@ ENDIF
 ! Attempt DT restriction to avoid clippings
 
 DT_CLIP = HUGE(1._EB)
-IF (CLIP_RHOMIN .OR. CLIP_RHOMAX .OR. SPECIES_DT_FACTOR<1._EB) THEN
+IF (CLIP_RHOMIN .OR. CLIP_RHOMAX) THEN
    IF (DT_RESTRICT_COUNT>=CLIP_DT_RESTRICTIONS_MAX) THEN
       IF (CLIP_RHOMIN) WRITE(LU_ERR,'(A,F8.3,A,I0)') 'WARNING: Minimum density, ',RHOMIN,' kg/m3, clipped in Mesh ',NM
       IF (CLIP_RHOMAX) WRITE(LU_ERR,'(A,F8.3,A,I0)') 'WARNING: Maximum density, ',RHOMAX,' kg/m3, clipped in Mesh ',NM
-      IF (SPECIES_DT_FACTOR<1._EB) WRITE(LU_ERR,'(A,I0)') 'WARNING: Negative species density clipped in Mesh ',NM
    ELSE
       CFL = HUGE(1._EB)
-      DT_CLIP = DT*SPECIES_DT_FACTOR
+      DT_CLIP = DT
       DT_RESTRICT_COUNT = DT_RESTRICT_COUNT + 1
       DT_RESTRICT_STORE = MAX(DT_RESTRICT_STORE,DT_RESTRICT_COUNT)
    ENDIF

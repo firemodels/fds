@@ -1441,7 +1441,7 @@ In this test, a jet of helium is generated from a floor vent.  The mass flux is 
 \subsection{Temperature Bounds for Large Differences in Molecular Weight}
 \label{mwtest_cfl}
 
-Hydrogen gas (2~g/mol) is injected into a small compartment filled with sulfur hexafluoride (146~g/mol). The upper boundary is open, allowing flow to reverse as the gases mix. Mixing produces a nonzero velocity divergence, but the temperature should remain at 20~$^\circ$C. This case uses the default CFL limits and checks the minimum and maximum temperatures over the full 60~s simulation, as shown in Fig.~\ref{mwtest_cfl_fig}.
+Hydrogen gas (2~g/mol) is injected into a small compartment filled with sulfur hexafluoride (146~g/mol). The upper boundary is open, allowing flow to reverse as the gases mix. Mixing produces a nonzero velocity divergence, but the temperature should remain at 20~$^\circ$C. This case uses the default CHARM flux limiter and CFL limits. It checks both the OPEN boundary treatment and preservation of the isothermal state when species boundedness corrections are needed. The minimum and maximum temperatures are checked over the full 60~s simulation, as shown in Fig.~\ref{mwtest_cfl_fig}.
 
 \begin{figure}[!ht]
    \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}

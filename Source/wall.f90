@@ -102,9 +102,9 @@ CALL POINT_TO_MESH(NM)
 ! At the PREDICTOR stage of the time step, RHOS and ZZS are the estimated density and species fields, and PBAR_S is the
 ! estimated background pressure. At the CORRECTOR stage, RHO, ZZ, and PBAR are the corrected (final) values.
 ! This routine, WALL_BC, assigns boundary values for these fields.
-! The corresponding velocity field is not yet available. Use its value from the previous time step to estimate
-! inflow/outflow for the divergence calculation. OPEN_BOUNDARY_ADVECTION refreshes the OPEN boundary scalars with
-! the updated velocity before scalar transport, so an outflow cannot carry stale exterior gas properties.
+! OPEN boundary inflow/outflow uses U,V,W in the predictor and US,VS,WS in the corrector, matching the
+! velocity in the divergence calculation. OPEN_BOUNDARY_ADVECTION refreshes the boundary scalars after
+! the velocity update, before the next scalar transport calculation.
 
 IF (PREDICTOR) THEN
    UU => US
@@ -691,7 +691,7 @@ REAL(EB) :: ARO,QNET,RAMP_FACTOR,RSUM_F,PBAR_F,TSI,UN, &
 REAL(EB), ALLOCATABLE, DIMENSION(:) :: ZZ_GET
 LOGICAL :: ATMOSPHERIC_INTERPOLATION
 INTEGER :: IIO,JJO,KKO,N,ADCOUNT
-REAL(EB), POINTER, DIMENSION(:,:,:) :: OM_RHOP
+REAL(EB), POINTER, DIMENSION(:,:,:) :: OM_RHOP,U_OPEN,V_OPEN,W_OPEN
 REAL(EB), POINTER, DIMENSION(:,:,:,:) :: OM_ZZP
 REAL(EB), POINTER, DIMENSION(:,:,:) :: OM_MUP
 TYPE(EXTERNAL_WALL_TYPE), POINTER :: EWC
@@ -742,15 +742,24 @@ METHOD_OF_HEAT_TRANSFER: SELECT CASE(SF%THERMAL_BC_INDEX)
 
    CASE (INFLOW_OUTFLOW) METHOD_OF_HEAT_TRANSFER  ! Only for WALL cells
 
-      ! Base inflow/outflow decision on velocity component with same predictor/corrector attribute
+      ! Use the velocity that transports scalars and appears in the thermodynamic divergence.
 
+      IF (PREDICTOR) THEN
+         U_OPEN => U
+         V_OPEN => V
+         W_OPEN => W
+      ELSE
+         U_OPEN => US
+         V_OPEN => VS
+         W_OPEN => WS
+      ENDIF
       SELECT CASE(BC%IOR)
-         CASE( 1); UN =  UU(BC%II  ,BC%JJ  ,BC%KK  )
-         CASE(-1); UN = -UU(BC%II-1,BC%JJ  ,BC%KK  )
-         CASE( 2); UN =  VV(BC%II  ,BC%JJ  ,BC%KK  )
-         CASE(-2); UN = -VV(BC%II  ,BC%JJ-1,BC%KK  )
-         CASE( 3); UN =  WW(BC%II  ,BC%JJ  ,BC%KK  )
-         CASE(-3); UN = -WW(BC%II  ,BC%JJ  ,BC%KK-1)
+         CASE( 1); UN =  U_OPEN(BC%II  ,BC%JJ  ,BC%KK  )
+         CASE(-1); UN = -U_OPEN(BC%II-1,BC%JJ  ,BC%KK  )
+         CASE( 2); UN =  V_OPEN(BC%II  ,BC%JJ  ,BC%KK  )
+         CASE(-2); UN = -V_OPEN(BC%II  ,BC%JJ-1,BC%KK  )
+         CASE( 3); UN =  W_OPEN(BC%II  ,BC%JJ  ,BC%KK  )
+         CASE(-3); UN = -W_OPEN(BC%II  ,BC%JJ  ,BC%KK-1)
          CASE DEFAULT; UN = 0._EB
       END SELECT
 
