@@ -2503,7 +2503,7 @@ The density is computed using old values of the face mass fractions and the face
 
 \subsubsection{Case 1: Low Flux, Hot Gas Injection}
 
-Propane is injected into a 4~m cube with 1~\unit{m^2} vents on all six faces.  The mass flux is 0.0001~\unit{kg/(m^2.s)} and the surface temperature is 500~\unit{\degreeCelsius}.  The box is initially filled with air at standard conditions. The accumulation of propane in the box is shown in Fig.~\ref{species_conservation}.
+Propane is injected into a 4~m cube with 1~\unit{m^2} vents on all six faces.  The mass flux is 0.0001~\unit{kg/(m^2.s)} and the surface temperature is 500~\unit{\degreeCelsius}.  The box is initially filled with air at standard conditions. The accumulation of propane in the box is shown in Fig.~\ref{species_conservation}. An initial time step of 0.001~\unit{s} limits the mass deficit during startup; \ct{RESTRICT_TIME_STEP=.FALSE.} allows the time step to grow as permitted by the stability conditions. An instantaneous volume integral of the propane density is compared with $m(t)=6\times 10^{-4}t$~\unit{kg}, where $t$ is in seconds. The relative error tolerance at 60~\unit{s} is 0.0001.
 
 \subsubsection{Case 2: Air Injection into a Pressurized Compartment}
 

@@ -267,6 +267,7 @@ In a given grid cell at the $n$th time step, we have the density, $\rho^n$, lump
 vector, $\bu^n$, and the Bernoulli integral, $\cH^n$.
 In addition, for each compartment in the computational domain, we have a background pressure, $\bp^n$. The temperature is
 found from the equation of state. These variables are advanced in time using an explicit second-order predictor/corrector scheme.
+Velocity-dependent wall and particle boundary calculations use $\bu^n$ in the predictor and $\bu^*$ in the corrector, together with the thermodynamic state updated by scalar transport.
 At \ct{OPEN} faces, the normal velocity selects exterior gas properties for inflow and adjacent interior gas properties for outflow. The predictor uses $\bu^n$ for both scalar advection and the thermodynamic divergence calculation; the corrector uses $\bu^*$. After scalar advection, boundary values for the divergence calculation use the updated thermodynamic state with that same velocity. The subsequent pressure solve updates the velocity and can reverse the flow. Before the next scalar advection, the boundary values are refreshed with the updated velocity, without advancing the interior scalars. The basic procedure is as follows:
 
 \paragraph{Predictor}
