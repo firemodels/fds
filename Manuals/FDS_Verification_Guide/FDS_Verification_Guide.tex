@@ -558,6 +558,35 @@ that is, comments within the source code itself.  Plus, they must compile the co
 In this chapter we present test cases aimed at exercising the advective, pressure, and viscous terms, as well as the time integration for non-reacting flows.
 
 
+\section[Discrete kinetic energy and pressure recovery]{Discrete kinetic energy and pressure recovery}
+\label{kinetic_energy}
+
+The case \ct{Pressure\_Solver/kinetic\_energy.fds} checks the cell-centered kinetic energy used to recover perturbation pressure from the head $\cH$. On a staggered Cartesian grid, this quantity is one quarter of the sum of the six squared normal face velocities. The prescribed velocity field is
+\be
+u=ax,\qquad v=by,\qquad w=cz,\qquad a=1~\mathrm{s}^{-1},\quad b=2~\mathrm{s}^{-1},\quad c=-3~\mathrm{s}^{-1}.
+\ee
+For cubic cells of width $h=0.25$~m, the exact discrete kinetic energy at a cell center is
+\be
+K_{\rm f}(x,y,z)=\frac{a^2x^2+b^2y^2+c^2z^2}{2}+\frac{h^2}{8}(a^2+b^2+c^2).
+\ee
+The last term is $0.109375~\mathrm{m}^2/\mathrm{s}^2$. It distinguishes averaging the squared face velocities from squaring the averaged velocities, including at the origin where the latter expression is zero. The velocity ramps have interpolation points at the mesh faces so that ramp-table rounding does not enter the comparison.
+
+The cubical domain extends from $-2.125$~m to $2.125$~m in each direction and contains $17^3$ cells. The gas density is $1~\mathrm{kg}/\mathrm{m}^3$ for $z<0.125$~m and $0.5~\mathrm{kg}/\mathrm{m}^3$ for $z>0.125$~m. With the initialized head $\cH=0$, the expected perturbation pressure is $\tp=-\rho K_{\rm f}$. The gas-phase equations are frozen for a single time step. This is an algebraic verification of kinetic energy and pressure recovery, not an equilibrium flow or a test of the pressure iteration.
+
+Three device lines sample kinetic energy along the coordinate axes, and a fourth samples pressure along the $z$ axis across the density jump. Each line contains 13 cell-center samples from $-1.5$~m to $1.5$~m. Figure~\ref{fig_kinetic_energy} compares these values with the exact discrete expressions. Dataplot compares the mean of each device line with the mean of its reference values, using an absolute tolerance of $10^{-8}$ in the respective SI units.
+
+\begin{figure}[!ht]
+\centering
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/kinetic_energy} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/kinetic_energy_pressure}
+\end{tabular*}
+\caption[Discrete kinetic energy and pressure recovery]{Face-based kinetic energy along the three coordinate axes (left) and perturbation pressure across a density jump (right) for the \ct{kinetic\_energy} case. Lines denote the exact discrete values and symbols denote FDS results.}
+\label{fig_kinetic_energy}
+\end{figure}
+
+\newpage
+
 \section{Analytical Solution to the Navier-Stokes Equation}
 \label{ns2d}
 \label{ns2d_64_nupt1}

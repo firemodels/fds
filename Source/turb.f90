@@ -98,7 +98,7 @@ SUBROUTINE NS_ANALYTICAL_SOLUTION(NM,T,RK_STAGE)
 INTEGER, INTENT(IN) :: NM,RK_STAGE
 REAL(EB), INTENT(IN) :: T
 INTEGER :: I,J,K
-REAL(EB) :: UP,WP
+REAL(EB) :: U2,W2
 REAL(EB), POINTER, DIMENSION(:,:,:) :: UU,WW,RHOP
 REAL(EB), PARAMETER :: AA=2._EB
 
@@ -138,14 +138,14 @@ DO K=0,KBP1
    ENDDO
 ENDDO
 
-! KRES loop
+! Use the same face-based kinetic energy as the momentum equation.
 
 DO K=1,KBAR
    DO J=1,JBAR
       DO I=1,IBAR
-         UP = 0.5_EB*(UU(I,J,K) + UU(I-1,J,K))
-         WP = 0.5_EB*(WW(I,J,K) + WW(I,J,K-1))
-         KRES(I,J,K) = 0.5_EB*(UP**2 + WP**2)
+         U2 = 0.5_EB*(UU(I,J,K)**2+UU(I-1,J,K)**2)
+         W2 = 0.5_EB*(WW(I,J,K)**2+WW(I,J,K-1)**2)
+         KRES(I,J,K) = 0.5_EB*(U2+W2)
       ENDDO
    ENDDO
 ENDDO
