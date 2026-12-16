@@ -78,6 +78,25 @@ Carbon dioxide and carbon monoxide were measured near the ceiling in the forward
 
 \clearpage
 
+\subsection{FM/NBS Multi-Room Experiments}
+
+Oxygen and carbon dioxide were measured 0.97~m below the ceiling in the burn room, and carbon dioxide was measured at the same depth in the corridor (Station~4) and in the two target rooms (Stations~8 and 1). The measurements are shifted by the transport delay times given in the report. The burn room oxygen analyzer read 0.225 before the fire in Test~21, so the comparison of oxygen is based on the decrease from the initial value. The predicted carbon dioxide volume fractions are 3~\% to 28~\% higher than measured. The predicted decrease in burn room oxygen is 22~\% larger than measured in Test~19 and 10~\% smaller in Test~21.
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_19_O2_BR} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_21_O2_BR} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_19_CO2_BR} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_21_CO2_BR} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_19_CO2} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_21_CO2}
+\end{tabular*}
+\caption[FM/NBS Multi-Room Experiments, O$_2$ and CO$_2$ concentration, Tests 19 and 21]{FM/NBS Multi-Room Experiments, O$_2$ and CO$_2$ concentration, Tests 19 (left) and 21 (right).}
+\label{FM_NBS_O2_CO2}
+\end{figure}
+
+\clearpage
+
 \subsection{LLNL Enclosure}
 
 Oxygen and carbon dioxide concentrations were reported for a single location within the LLNL Enclosure. The test report~\cite{Foote:LLNL1986} specifies the lateral location of the sensors (1.5~m from the wall opposite the exhaust duct, along the room centerline), but the reported height is only ``top of room.'' In the model, the sensors were located 4.3~m off the floor, 0.2~m below the ceiling of the compartment.
@@ -811,6 +830,46 @@ Results of the low exhaust rate (78 ACH) and high exhaust rate (265 ACH) tests f
 \label{FM_FPRF_Datacenter_Smoke}
 \end{figure}
 
+
+\clearpage
+
+\subsection{FM/NBS Multi-Room Experiments}
+\label{FM_NBS_Smoke}
+
+The FM/NBS experiments are described in Section~\ref{FM_NBS_Description}. Figure~\ref{FM_NBS_Smoke_Leakage} shows the extinction coefficient 1.37~m below the ceiling in the corridor (Station~4) and in the two target rooms (Stations~8 and 1) in Tests~17 and 18. In these tests the doors to the target rooms were closed, and smoke could enter the target rooms only through the cracks around the doors. In Test~17 the burn room window was closed, and the fire pressurized the enclosure. Smoke was first detected in the target rooms 75~s to 80~s after ignition in the experiment. The predicted extinction coefficient reaches the same level, about 0.03~m$^{-1}$, 20~s to 30~s later. At 240~s, the measured extinction coefficient was 0.69~m$^{-1}$ in Target Room~1 and 0.42~m$^{-1}$ in Target Room~2. The predicted values are 0.83~m$^{-1}$ and 0.87~m$^{-1}$. In Test~18 the window was open, and very little smoke entered the target rooms in either the experiment or the simulation. Because these values are close to the resolution of the figures from which they were digitized, they are not included in the summary statistics.
+
+Figure~\ref{FM_NBS_Smoke_Open} shows the extinction coefficient 1.37~m below the ceiling in Tests~19 and 21, in which all of the interior doors were open. The photometers saturate at extinction coefficients between approximately 2.5~m$^{-1}$ and 4~m$^{-1}$. In all four tests, the predicted extinction coefficient in the corridor increases earlier or faster than measured, which indicates that the predicted smoke layer descends faster.
+
+Figure~\ref{FM_NBS_Transit} compares the measured and predicted time for the smoke front to travel along the corridor from Station~6, near the burn room, to Station~2, near the north end. The front is taken to arrive at a station when the extinction coefficient 5~cm below the ceiling exceeds 0.1~m$^{-1}$. The predicted arrival is recorded at the time step at which this happens, not at the 10~s output interval. When the burn room door was open, the measured transit time was 21~s to 22~s, and the predicted transit times are within 2~s of this. When the burn room door was closed, smoke entered the corridor only through the cracks around it. With the window closed, the predicted transit times are 28~s in Test~22 and 89~s in Test~4, compared with 33~s and 109~s measured. With the window open, the predicted transit times are 64~s in Test~20 and 125~s in Test~5, about one half and one quarter of the measured times, 132~s and 468~s. For a given pressure difference, the mass flow through a localized leak in FDS is proportional to $\sqrt{\rho}$, where $\rho$ is the density of the upstream gas, whereas the crack correlation in the report, $w_{\rm c} \propto {\rm Re}^{1/4}$, implies $\dot{m} \propto \rho^{2/3} \mu^{-1/3}$. At the temperatures of the upper layer in the burn room, 400~\degC~to 600~\degC, the latter gives about 30~\% less hot gas leakage, which may contribute to the difference.
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_17_Smoke_Sta_8} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_17_Smoke_Sta_1} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_18_Smoke_Sta_8} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_18_Smoke_Sta_1} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_17_Smoke} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_18_Smoke}
+\end{tabular*}
+\caption[FM/NBS Multi-Room Experiments, extinction coefficient, Tests 17 and 18]{FM/NBS Multi-Room Experiments, extinction coefficient 1.37~m below the ceiling, Tests 17 (left) and 18 (right). The doors to the target rooms (Stations~8 and 1) were closed.}
+\label{FM_NBS_Smoke_Leakage}
+\end{figure}
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_19_Smoke} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_21_Smoke}
+\end{tabular*}
+\caption[FM/NBS Multi-Room Experiments, extinction coefficient, Tests 19 and 21]{FM/NBS Multi-Room Experiments, extinction coefficient 1.37~m below the ceiling, Tests 19 and 21.}
+\label{FM_NBS_Smoke_Open}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Smoke_Transit_Time}
+\caption[FM/NBS Multi-Room Experiments, smoke front transit time]{FM/NBS Multi-Room Experiments, time for the smoke front to travel from Station~6 to Station~2 in the corridor. The measured times are shown for all of the tests in the report.}
+\label{FM_NBS_Transit}
+\end{figure}
 
 \clearpage
 

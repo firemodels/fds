@@ -44,6 +44,7 @@ def safe_run(script_path):
 print("Crown_Fires...");                  safe_run("./scripts/Crown_Fires.py")
 print("flame_height...");                 safe_run("./scripts/flame_height.py")
 print("FM_Burner...");                    safe_run("./scripts/FM_Burner.py")
+print("FM_NBS...");                       safe_run("./scripts/FM_NBS.py")
 print("FM_Vertical_Wall_Flames...");      safe_run("./scripts/FM_Vertical_Wall_Flames.py")
 print("JIS_Facade_filter...");            safe_run("./scripts/JIS_Facade_filter.py")
 print("layer_height...");                 safe_run("./scripts/layer_height.py")
