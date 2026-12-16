@@ -1653,28 +1653,6 @@ where $\zeta_1=27.4$ and the density of air is $\rho=1.195$~kg/m$^3$. Figure~\re
 
 \chapter{Turbulence}
 
-\section{Synthetic Eddy Method Inlet Stresses}
-\label{sem_reynolds_stress}
-
-The \ct{sem_reynolds_stress} case verifies the inlet velocity covariances produced by the divergence-free synthetic eddy method~\cite{Poletto:2013}. A uniform mean flow of 1~\unit{m/s} enters a domain 0.24~m long with a 0.96~m square cross section, periodic lateral boundaries, and an open outlet. The inlet has 200 eddies with isotropic length scales of 0.15~m. Only the lower triangle of \ct{REYNOLDS_STRESS} is specified, defining the covariance tensor
-\begin{equation}
-R=\begin{pmatrix}
-0.01 & 0.002 & -0.004 \\
-0.002 & 0.01 & 0 \\
--0.004 & 0 & 0.01
-\end{pmatrix}\;\unit{m^2/s^2}
-\end{equation}
-The principal stresses are approximately $(0.01447,\,0.01000,\,0.00553)$~\unit{m^2/s^2}, which satisfy the realizability condition for isotropic eddy lengths. This tensor tests positive, negative, and zero shear stresses. Seventeen probes across the central half of the inlet record all six independent covariances from 1~s to 60~s. Figure~\ref{fig:sem_reynolds_stress} compares these statistics with the prescribed values. The dataplot checks use the absolute error at each probe, with tolerances of 0.002~\unit{m^2/s^2} for the normal stresses and 0.0015~\unit{m^2/s^2} for the shear stresses. These tolerances account for finite sampling and the discrete inlet boundary treatment.
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.48\textwidth]{SCRIPT_FIGURES/sem_reynolds_stress_normal}
-\includegraphics[width=0.48\textwidth]{SCRIPT_FIGURES/sem_reynolds_stress_shear}
-\caption[Synthetic eddy inlet Reynolds stresses]{Prescribed (lines) and measured (symbols) inlet normal stresses (left) and shear stresses (right).}
-\label{fig:sem_reynolds_stress}
-\end{figure}
-
-
 \section{Decaying Isotropic Turbulence}
 \label{decaying_isotropic_turbulence}
 
@@ -1824,6 +1802,29 @@ The prescribed gas properties give a density of 1~kg/m$^3$ and a molecular kinem
 \caption[WALE viscosity with prescribed dilatation and strain]{\label{fig:wale_dilatation} WALE kinematic eddy viscosity for isotropic dilatation ($b=0$) and dilatation combined with unequal normal strains ($b=1$~s$^{-1}$).}
 \end{figure}
 
+
+
+\clearpage
+\section{Synthetic Eddy Method Inlet Stresses}
+\label{sem_reynolds_stress}
+
+The \ct{sem_reynolds_stress} case verifies the inlet velocity covariances produced by the divergence-free synthetic eddy method~\cite{Poletto:2013}. A uniform mean flow of 1~\unit{m/s} enters a domain 0.24~m long with a 0.96~m square cross section, periodic lateral boundaries, and an open outlet. The inlet has 200 eddies with isotropic length scales of 0.15~m. Only the lower triangle of \ct{REYNOLDS_STRESS} is specified, defining the covariance tensor
+\begin{equation}
+R=\begin{pmatrix}
+0.01 & 0.002 & -0.004 \\
+0.002 & 0.01 & 0 \\
+-0.004 & 0 & 0.01
+\end{pmatrix}\;\unit{m^2/s^2}
+\end{equation}
+The principal stresses are approximately $(0.01447,\,0.01000,\,0.00553)$~\unit{m^2/s^2}, which satisfy the realizability condition for isotropic eddy lengths. This tensor tests positive, negative, and zero shear stresses. Seventeen probes across the central half of the inlet record all six independent covariances from 1~s to 60~s. Figure~\ref{fig:sem_reynolds_stress} compares these statistics with the prescribed values. The dataplot checks use the absolute error at each probe, with tolerances of 0.002~\unit{m^2/s^2} for the normal stresses and 0.0015~\unit{m^2/s^2} for the shear stresses. These tolerances account for finite sampling and the discrete inlet boundary treatment.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.48\textwidth]{SCRIPT_FIGURES/sem_reynolds_stress_normal}
+\includegraphics[width=0.48\textwidth]{SCRIPT_FIGURES/sem_reynolds_stress_shear}
+\caption[Synthetic eddy inlet Reynolds stresses]{Prescribed (lines) and measured (symbols) inlet normal stresses (left) and shear stresses (right).}
+\label{fig:sem_reynolds_stress}
+\end{figure}
 
 
 \section{Jet Centerline Velocity Decay}
