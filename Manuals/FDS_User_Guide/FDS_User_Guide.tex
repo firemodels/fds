@@ -3629,10 +3629,17 @@ DFSEM is invoked on a \ct{VENT} by setting \ct{N_EDDY}~$>0$ together with a leng
 \item \ct{L_EDDY} is the characteristic eddy length scale (m). This is the length scale in the major principal-stress direction; the two minor scales are set from \ct{EDDY_GAMMA2} as described below.
 \item \ct{EDDY_GAMMA2} is an integer from 1 to 8 (default 1) controlling anisotropy of the eddy length scales. With $\gamma^2=\hbox{\tt EDDY\_GAMMA2}$, the minor length scales are $\sigma_2=\sigma_3=\hbox{\tt L\_EDDY}/\gamma$. The default $\gamma^2=1$ gives isotropic length scales. Larger values produce more elongated eddies aligned with the major principal-stress direction.
 \item \ct{TURBULENCE_INTENSITY} is the dimensionless intensity $I=u^\prime/U=v^\prime/U=w^\prime/U$, where $U$ is the \emph{local} mean speed at the eddy center. This produces isotropic fluctuations which are scaled by any velocity profiles on the \ct{VENT} face.
-\item \ct{REYNOLDS_STRESS(3,3)} is the dimensional Reynolds stress tensor (\unit{m^2/s^2}). Use this instead of \ct{TURBULENCE_INTENSITY} when the fluctuations are anisotropic. The tensor is symmetric; only the lower triangular part needs to be specified. The absolute stresses will be reproduced over the whole \ct{VENT}, regardless of velocity profiles.
+\item \ct{REYNOLDS_STRESS(3,3)} is the dimensional covariance tensor $R_{ij}=\langle u'_i u'_j\rangle$ (\unit{m^2/s^2}) in global Cartesian coordinates. Use this instead of \ct{TURBULENCE_INTENSITY} when the fluctuations are anisotropic. Specify the lower triangular part; FDS copies it to the upper triangle, ignoring any upper triangular entries. Off-diagonal components may be positive, negative, or zero. The tensor must be positive semidefinite. The prescribed stresses are uniform over the \ct{VENT}, regardless of velocity profiles.
 \end{itemize}
 
 Either \ct{TURBULENCE_INTENSITY} or \ct{REYNOLDS_STRESS} must be provided (not both). Only \ct{XB} or \ct{DB} may be used to locate a DFSEM vent; \ct{MB}, \ct{PBX}, \ct{PBY}, and \ct{PBZ} are not permitted, so that the eddy-box extents are unambiguous on multi-mesh cases.
+
+The stress tensor and eddy length scales must also satisfy the DFSEM realizability condition~\cite{Poletto:2013}. If $\lambda_i$ are the eigenvalues of the stress tensor, ordered from largest to smallest, and $\sigma_i$ are the corresponding eddy length scales, then
+\begin{equation}
+\sum_{j=1}^{3}\frac{\lambda_j}{\sigma_j^2}-2\frac{\lambda_i}{\sigma_i^2}\geq 0 \qquad i=1,2,3
+\label{eq:dfsem_realizability}
+\end{equation}
+This condition ensures that each eddy-intensity variance is nonnegative. For the default isotropic length scales, it reduces to $\lambda_1\leq\lambda_2+\lambda_3$. FDS stops with an input error if the stress tensor is not positive semidefinite or the eddy lengths cannot realize it, allowing for floating-point roundoff. Choose a compatible \ct{EDDY_GAMMA2}; increasing it does not always satisfy all three inequalities. Finite sampling, grid resolution, vent edges, and the correction enforcing the prescribed volume flow can affect the measured inlet statistics.
 
 Figure~\ref{fig:sem_profiles} shows examples for flat, parabolic, atmospheric, and ramp mean profiles with 10~\% turbulence intensity (see the \ct{sem_*} cases in the Turbulence verification subdirectory). The atmospheric case is:
 \begin{lstlisting}
@@ -3655,8 +3662,8 @@ Figure~\ref{fig:sem_profiles} shows examples for flat, parabolic, atmospheric, a
 An anisotropic example using dimensional Reynolds stresses and elongated eddies is:
 \begin{lstlisting}
     &VENT XB=... , SURF_ID='WIND', N_EDDY=500, L_EDDY=6, EDDY_GAMMA2=4,
-          REYNOLDS_STRESS(1,1:3) =  2.16, 0.,   -0.47,
-          REYNOLDS_STRESS(2,1:3) =  0.,   1.53,  0.,
+          REYNOLDS_STRESS(1,1)   =  2.16,
+          REYNOLDS_STRESS(2,1:2) =  0.,   1.53,
           REYNOLDS_STRESS(3,1:3) = -0.47, 0.,    4.259 /
 \end{lstlisting}
 For this stress tensor the principal values are approximately $\lambda=(4.36,\,2.06,\,1.53)$~\unit{m^2/s^2}. The value of \ct{EDDY_GAMMA2} gives an eddy length scale ratio of 2:1:1 between the major and minor principal components.
