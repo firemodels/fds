@@ -1474,6 +1474,21 @@ Second-order central differencing of the advection term in the scalar transport 
 
 By default, FDS employs a TVD transport scheme (Superbee \cite{Roe:1986} for VLES and CHARM \cite{Zhou:1995} for DNS and LES). These TVD schemes are applied during the transport step and each can be shown to be TVD in one dimension under certain CFL constraints.  However, except for Godunov's scheme, the TVD proofs do not extend to three dimensions~\cite{Toro}.  Still, these schemes do a much better job than pure central differencing at mitigating dispersion error.  Note that even though TVD schemes are applied, FDS still checks for boundedness in case any small violations are not prevented by the flux limiter.
 
+\subsubsection*{Coupled species correction}
+
+When \ct{FLUX_LIMITER_MW_CORRECTION} is enabled, negative species mass densities in regular gas cells are first corrected by exchanging equal molar amounts of two species with face-connected neighbors. This preserves the cell molar density, $\sum_\alpha \rho Z_\alpha/W_\alpha$, as well as the total mass of each species. At fixed background pressure, preserving molar density also preserves the temperature given by the equation of state.
+
+Let species $a$ have a negative mass density in cell $c$, and let species $b$ have a positive mass density there. Transfer an amount $\delta n$ of species $a$ from neighbor $j$ to cell $c$, and the same molar amount of species $b$ from cell $c$ to neighbor $j$:
+\begin{align}
+ \delta(\rho Z_a)_c &= \frac{W_a\,\delta n}{V_c}, &
+ \delta(\rho Z_b)_c &= -\frac{W_b\,\delta n}{V_c}, \\
+ \delta(\rho Z_a)_j &= -\frac{W_a\,\delta n}{V_j}, &
+ \delta(\rho Z_b)_j &= \frac{W_b\,\delta n}{V_j}.
+\end{align}
+The mass changes cancel between the two cells for each species, and $\sum_\alpha \delta(\rho Z_\alpha)/W_\alpha=0$ in each cell. The total density is recomputed from $\rho=\sum_\alpha \rho Z_\alpha$; it generally changes because $W_a$ and $W_b$ differ. Holding both total density and molar density fixed would prevent any composition correction in a two-species mixture with different molecular weights.
+
+The exchange is limited by the deficit of species $a$, the available amount of species $b$ in cell $c$, the available amount of species $a$ in each neighbor, and the total-density bounds in both cells. Contributions from eligible neighbors are proportional to these capacities. Exchanges do not cross walls, mesh interfaces, or cut-cell regions. Cells whose total density is already outside its bounds, and species deficits that cannot be supplied locally, are handled by the redistribution and clipping procedure below.
+
 \subsubsection*{A simple case}
 
 For simplicity we start by considering a minimum boundedness violation for density in 1-D.  That is, somewhere we have $\rho < \rho_{\min}$.  Let $\rho_i^*$ denote the resulting density from the explicit transport step for cell $i$ with volume $V_i$.  Our goal is to find a correction $\delta \rho_i$ which:

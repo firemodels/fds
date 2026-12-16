@@ -556,13 +556,20 @@ In the strong study demonstrated here, a single mesh of dimension 180 by 160 by 
 
 \subsection{OpenMP Efficiency}
 
-To confirm the speedup provided by OpenMP, a series of test cases\footnote{The input files are available in the \href{https://github.com/firemodels/fds/tree/master/Verification/Timing_Benchmarks}{FDS GitHub repository}.} are run for two mesh sizes ($64^3$ and $128^3$), varying the number of OpenMP threads.  The setup is a simple channel flow carrying two extra species to mimic the scalar transport performed in typical fire problems. The results are shown in Fig.~\ref{fig:openmp_timing_benchmarks}.  Generally, users can expect a factor of 2 speedup using 4~cores (default setting).
+To confirm the speedup provided by OpenMP, a series of test cases\footnote{The input files are available in the \href{https://github.com/firemodels/fds/tree/master/Verification/Timing_Benchmarks}{FDS GitHub repository}.} are run for two mesh sizes ($64^3$ and $128^3$), varying the number of OpenMP threads.  The setup is a simple channel flow carrying two extra species to mimic the scalar transport performed in typical fire problems. The results are shown in Fig.~\ref{fig:openmp_timing_benchmarks} with a breakdown of the speedup for various major subroutines. 
 
 \begin{figure}[ht!]
 \centering
-\includegraphics[width=3.2in]{SCRIPT_FIGURES/openmp_timing_benchmarks}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/openmp_timing_benchmarks}
 \caption[OpenMP timing study]{Benchmark timing comparison for the OpenMP test cases.}
 \label{fig:openmp_timing_benchmarks}
+\end{figure}
+
+\begin{figure}[ht!]
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/openmp_histogram_64}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/openmp_histogram_128}
+\caption[OpenMP timing breakdown]{Speedup of the various subroutines using 8 OpenMP threads vs 1.}
+\label{fig:openmp_histograms}
 \end{figure}
 
 
@@ -1584,12 +1591,43 @@ A geometry may be translated, rotated and scaled. For example, in the following 
 \end{lstlisting}
 the \ct{chair} object is translated and rotated using a reference to the \ct{MOVE} namelist given by \ct{MOVE_ID}, defined and explained in Sec.~\ref{info:MOVE}.
 
+\subsection[Repeating geometries]{Repeating Geometries (Beta)}
+\label{info:geom_mult}
+
+Use \ct{MULT_ID} on a \ct{GEOM} line to create copies of its geometry. The original vertices, face connectivity, and surface assignments are used for every copy. A \ct{MOVE_ID} on the \ct{GEOM} line places the original object before the multiplier is applied. All copies retain the original \ct{GEOM} identifier and surface properties. The binary geometry file written for the original \ct{GEOM} contains its untransformed geometry, so the file can be reused with other placements and multipliers.
+
+For a rectangular array, use the translation increments and index ranges described in Sec.~\ref{info:MULT}. For example, the following lines create three boxes with centers at $x=-3$, $0$, and $3$~m:
+\begin{lstlisting}
+&MULT ID='row', DX=3.0, DX0=-3.0, I_LOWER=0, I_UPPER=2 /
+&GEOM ID='boxes', XB=-0.4,0.4,-0.3,0.3,0.0,1.0,
+      MULT_ID='row' /
+\end{lstlisting}
+The \ct{I}, \ct{J}, and \ct{K} index ranges and skip intervals apply to the corresponding coordinate directions. The \ct{N} index range instead applies the translation increments together along a sequence. When \ct{DXB} is used with \ct{GEOM}, its lower and upper increments must be equal in each coordinate direction; use \ct{MOVE} for scaling.
+
+For repeated rotation, scaling, or combined transformations, specify \ct{MOVE_ID} on the \ct{MULT} line. This \ct{MOVE} defines the transformation from one copy to the next. Only the \ct{N_LOWER}, \ct{N_UPPER}, \ct{N_LOWER_SKIP}, and \ct{N_UPPER_SKIP} index parameters apply in this mode; do not combine it with the \ct{I}, \ct{J}, or \ct{K} ranges or the translation parameters on \ct{MULT}. A \ct{MULT} with \ct{MOVE_ID} can only be referenced by \ct{GEOM}.
+
+If $P$ is the initial placement specified by \ct{GEOM MOVE_ID} and $T$ is the transformation specified by \ct{MULT MOVE_ID}, copy $n$ has coordinates $T^n P\mathbf{x}$, with both transformations expressed in homogeneous coordinates. Index zero includes the initially placed object, positive indices apply the complete transformation repeatedly, and negative indices apply its inverse. Skipped indices omit copies without changing the positions of the remaining copies. Both transformations must be nonsingular. Scaling therefore compounds with the copy index, and rotation also changes the direction of translations from earlier steps.
+
+For example, the following lines create ten boxes around a circle of radius 3~m. The red face of the original box points in the positive $y$ direction. Its initial placement rotates it to face the center at $(0,0)$ and translates its center to $(3,0)$~m. The multiplier then rotates the whole object about the circle center in increments of 36\unit{\degree}, preserving its inward-facing orientation:
+\begin{lstlisting}
+&SURF ID='BOX', COLOR='GRAY' /
+&SURF ID='FRONT', COLOR='RED' /
+&MOVE ID='place_first_box', ROTATION_ANGLE=90.0, DX=3.0 /
+&MOVE ID='rotate_step', X0=0.0, Y0=0.0, Z0=0.0,
+      AXIS=0.0,0.0,1.0, ROTATION_ANGLE=36.0 /
+&MULT ID='ring', MOVE_ID='rotate_step', N_LOWER=0, N_UPPER=9 /
+&GEOM ID='boxes', XB=-0.4,0.4,-0.3,0.3,0.0,1.0,
+      SURF_ID6='BOX','BOX','BOX','FRONT','BOX','BOX',
+      MOVE_ID='place_first_box', MULT_ID='ring' /
+\end{lstlisting}
+The bounds are inclusive: indices 0 through 9 produce ten boxes in total. Including index 10 would place an additional box at the same location as index zero. Choose the spacing and index ranges so that copies do not overlap.
+
 
 \subsection{Binary Geometry Files}
 \label{subsec:readbin}
 
 In cases where geometries have very large numbers of nodes and surface triangles, greater setup time efficiency can be achieved by reading this data from an FDS produced binary file. This binary file can be obtained running the case in setup only mode (\ct{T_END=0.0}).
-Consider the chair geometry defined in the previous section. When a geometry is read by FDS, the \ct{XYZ} and face connectivity data \ct{FACES} is automatically written into a binary file with name \ct{CHID_GEOM_ID.bingeom} on the run directory (here, \ct{GEOM_ID='chair'}). If an \ct{ID} is not provided, the name of the binary file will be  \ct{CHID_N_GEOM.bingeom}, where \ct{N_GEOM} is the number defining the order of appearance of the geometry line on the FDS input file.  To help keep geometry files organized, you may specify a \ct{BINGEOM_DIR} on the \ct{DUMP} line, in which case the binary files will be written to \ct{BINGEOM_DIR/CHID_GEOM_ID.bingeom}.
+Consider the chair geometry defined in Sec.~\ref{info:transform_geom}. When a geometry is read by FDS, the \ct{XYZ} and face connectivity data \ct{FACES} is automatically written into a binary file with name \ct{CHID_GEOM_ID.bingeom} on the run directory (here, \ct{GEOM_ID='chair'}). If an \ct{ID} is not provided, the name of the binary file will be  \ct{CHID_N_GEOM.bingeom}, where \ct{N_GEOM} is the number defining the order of appearance of the geometry line on the FDS input file.  To help keep geometry files organized, you may specify a \ct{BINGEOM_DIR} on the \ct{DUMP} line, in which case the binary files will be written to \ct{BINGEOM_DIR/CHID_GEOM_ID.bingeom}.
 
 Then, supposing the case ID is \ct{CHID='DiningRoom'}, the next time the case is run, the geometry line can be modified to:
 \begin{lstlisting}
@@ -1928,7 +1966,7 @@ A variation of this idea is to replace the parameters, \ct{DX}, \ct{DY}, and \ct
 \end{lstlisting}
 The end result of this input file is to create a pyramid by repeating long, rectangular obstructions at the base of each face in a stair-step pattern. Note in this case the use of \ct{N_LOWER} and \ct{N_UPPER} which automatically cause FDS to repeat the obstructions in sequence rather than as an array.
 
-Note that the \ct{MULT}iplication functionality works for \ct{MESH}, \ct{OBST}, \ct{HOLE}, \ct{VENT}, and \ct{INIT} lines. For a \ct{MESH}, it only applies to the bounds (\ct{XB}) of the mesh, not the number of cells (\ct{IJK}).
+The \ct{MULT} functionality works for \ct{MESH}, \ct{OBST}, \ct{HOLE}, \ct{VENT}, \ct{INIT}, and \ct{GEOM} lines. For a \ct{MESH}, it only applies to the bounds (\ct{XB}) of the mesh, not the number of cells (\ct{IJK}). For \ct{GEOM}, a \ct{MOVE_ID} on \ct{MULT} can specify a transformation to repeat between copies; see Sec.~\ref{info:geom_mult}.
 
 Note also that if a \ct{COLOR} is specified on a line that includes a \ct{MULT_ID}, this color will be applied to all replicates of the object. However, you can set \ct{COLOR='RAINBOW'} which will instruct FDS to randomly choose a color for each replicate object.
 
@@ -3709,7 +3747,7 @@ where:
     \item \ct{AIRCOIL_ID} is the \ct{ID} of an aircoil located in the duct.  The operation of the aircoil can be controlled by either a device or a control function.
     \item \ct{AREA} is the cross sectional area of the duct in \unit{m^2}.
     \item \ct{DAMPER} is a logical parameter indicating the presence of a damper in the duct. The state of the damper is controlled by either a device or a control function (see Sec.~\ref{info:HVACdamper}).
-    \item \ct{DIAMETER} is the diameter of the duct in m.
+    \item \ct{DIAMETER} is the hydraulic diameter of the duct in \unit{m} (same as the actual diameter for \ct{ROUND} duct).
     \item \ct{DEVC_ID}  is the \ct{ID} of a \ct{DEVC} for a damper, fan, or aircoil in the duct. An alternative is \ct{CTRL_ID}.
     \item \ct{FAN_ID} is the \ct{ID} of a fan located in the duct. Instead of specifying a \ct{FAN_ID}, you could specify the \ct{VOLUME_FLOW} rate (\unit{m^3/s}) through the duct. The operation of the fan can be controlled by either a device or a control function.
     \item \ct{LENGTH} is the \ct{LENGTH} of the duct in m.  If this is not specified, it will be computed automatically as the difference between the \ct{XYZ} of the duct's endpoints or as the distance along the path between endpoints if \ct{WAYPOINTS} are defined.
@@ -3718,18 +3756,17 @@ where:
     \item \ct{N_CELLS} Enables HVAC mass transport. It defines the number of cells used in a discretized duct.
     \item \ct{NETWORK_ID} Used for Smokeview visualization. All ducts and nodes with a common \ct{NETWORK_ID} can be selected or deselected as a group in Smokeview.  If no value is given, the duct will be placed in the Unassigned network.
     \item \ct{NODE_ID} gives the \ct{ID}s of the nodes on either end of the duct segment.  Positive velocity in a duct is defined as flow from the first node to second node.
-    \item \ct{PERIMETER} in m is used along with \ct{AREA} to specify a duct with non-circular cross-section.  The \ct{DIAMETER} will be computed as the hydraulic diameter.
+    \item \ct{PERIMETER} is the perimeter of the duct in \unit{m}.
     \item \ct{RAMP_LOSS} If specified this \ct{RAMP} is a multiplier for the \ct{LOSS}.
     \item \ct{REVERSE}  is a logical parameter that when \ct{T} indicates that the specified \ct{FAN_ID} blows from the second node to the first. \ct{REVERSE} has no effect on \ct{VOLUME_FLOW} or \ct{MASS_FLOW} as a duct input. If \ct{VOLUME_FLOW} or \ct{MASS_FLOW} is specified for a duct and the reverse flow direction is needed, change the sign of the input to negative.
     \item \ct{ROUGHNESS} is the absolute roughness in m of the duct that is used to compute the friction factor for the duct. If \ct{ROUGHNESS} is not set, the HVAC solver will not compute the friction factor and the wall friction will be zero - if this is the case you may want to account for wall friction losses in \ct{LOSS}. "Perfectly smooth" ducts and pipes still have wall losses and therefore setting \ct{ROUGHNESS} to zero will tell the HVAC solver to compute the minimum friction factor (which is non-zero) - this is not the same as leaving \ct{ROUGHNESS} unset.
     \item \ct{ROUND} flag indicating a round duct. The default value is \ct{T}.
-    \item \ct{SQUARE} flag indicating a square or rectangular duct.
     \item \ct{VOLUME_FLOW} is a fixed flow rate in \unit{m^3/s} through the duct.  Only specify one of \ct{MASS_FLOW} or \ct{VOLUME_FLOW}. If you specify \ct{VOLUME_FLOW}, its value in time either using the characteristic time, \ct{TAU_VF},  to define a tanh (\ct{TAU_VF}>0) or t$^2$ ramp (\ct{TAU_VF}<0); or \ct{RAMP_ID} to specify the flow over time.  \ct{VOLUME_FLOW} cannot be controlled by a device or control function. This can, however, be cone using a constant volume flow \ct{FAN}.
     \item \ct{WAYPOINTS} is an array of coordinates in m that define the path a duct takes. Currently this only used for Smokeview visualization of the HVAC network. Up to 30 \ct{WAYPOINTS} can be defined. For example: \ct{WAYPOINTS(1,1:3)=1,1,1, WAYPOINTS(2,1:3)=2,2,2} as part of a duct input would mean the duct starts at the first node, then goes to the point (1,1,1), then to (2,2,2), and finally to the second node.
 \end{itemize}
 Note that only one of \ct{AIRCOIL_ID}, \ct{DAMPER}, or \ct{FAN_ID} should be specified for a duct.  Also note that if one of these is specified, but no device or control function is provided, then the item will be assumed to be on or open as appropriate.
 
-Setting \ct{SQUARE=T} will force \ct{ROUND=F}. If \ct{ROUND=T}, then only one of \ct{AREA}, \ct{DIAMETER}, or \ct{PERIMETER} should be set. If \ct{SQUARE=T} and only one duct dimension is given, then the duct is assumed to have a square cross-section. Otherwise two of the three are required.
+If \ct{ROUND=T}, then only one of \ct{AREA}, \ct{DIAMETER}, or \ct{PERIMETER} should be set. If \ct{ROUND=F} and only one duct dimension is given, then the duct is assumed to have a square cross-section. Otherwise two of the three are required and the hydraulic diameter formula is used to get the third ($D=\frac{4\,A}/P$ where $D$ is the diameter,$A$ is the area, and $P$ is the perimeter).
 
 To reduce the computational cost of the HVAC solver, a duct should be considered as any length of duct that connects two items that must be defined as nodes (i.e., a connection to the FDS domain, a filter, or a location where more than two ducts join).  That is, a duct should be considered as any portion of the HVAC system where flow can only be in one direction at given point in time (flow can reverse direction over time).  For example the top of Figure~\ref{fig:HVAC_Simplify} shows a segment of an HVAC system where flow from a tee goes through an expansion fitting, two elbows, an expansion fitting, and a straight length of duct before it terminates as a connection to the FDS domain.
 
@@ -12307,6 +12344,7 @@ Keyword                     & Type                      & Description           
 \ct{IJK}                    & Integer Triplet           & Section~\ref{info:geomobst}       &           &  2,2,2                \\ \hline
 \ct{IS_TERRAIN}             & Logical                   & Section~\ref{info:terrain_geom}   &           &  \ct{F}               \\ \hline
 \ct{MOVE_ID}                & Character                 & Section~\ref{info:transform_geom} &           &                       \\ \hline
+\ct{MULT_ID}                & Character                 & Section~\ref{info:geom_mult}      &           &                       \\ \hline
 \ct{N_LAT}                  & Integer                   & Section~\ref{info:geomsphere}     &           &   0                   \\ \hline
 \ct{N_LEVELS}               & Integer                   & Section~\ref{info:geomsphere}     &           &   0                   \\ \hline
 \ct{N_LONG}                 & Integer                   & Section~\ref{info:geomsphere}     &           &   0                   \\ \hline
@@ -12469,7 +12507,6 @@ Keyword                      & Type          & Description                      
 \ct{ROUND}                   & Logical       & Section~\ref{info:HVACduct}                                              &                  & \ct{T}        \\ \hline
 \ct{ROUGHNESS}               & Real          & Section~\ref{info:HVACduct}                                              &  m               & 0              \\ \hline
 \ct{SPEC_ID}                 & Char.~Array   & Section ~\ref{info:HVACfilter}                                           &                  &                \\ \hline
-\ct{SQUARE}                  & Logical       & Section~\ref{info:HVACduct}                                              &                  & \ct{T}        \\ \hline
 \ct{TAU_AC}                  & Real          & Section ~\ref{info:HVACaircoil}                                          & s                & 1              \\ \hline
 \ct{TAU_FAN}                 & Real          & Section ~\ref{info:HVACfan}                                              & s                & 1              \\ \hline
 \ct{TAU_VF}                  & Real          & Section~\ref{info:HVACduct}                                              & s                & 1              \\ \hline
@@ -12874,6 +12911,7 @@ Keyword             & Type        & Description             & Units & Default   
 \ct{K_LOWER_SKIP}   & Integer     & Section~\ref{info:multmeshrefine} &       &        \\ \hline
 \ct{K_UPPER}        & Integer     & Section~\ref{info:MULT}           &       & 0      \\ \hline
 \ct{K_UPPER_SKIP}   & Integer     & Section~\ref{info:multmeshrefine} &       &        \\ \hline
+\ct{MOVE_ID}        & Character   & Section~\ref{info:geom_mult}      &       &        \\ \hline
 \ct{N_LOWER}        & Integer     & Section~\ref{info:MULT}           &       & 0      \\ \hline
 \ct{N_LOWER_SKIP}   & Integer     & Section~\ref{info:multmeshrefine} &       &        \\ \hline
 \ct{N_UPPER}        & Integer     & Section~\ref{info:MULT}           &       & 0      \\ \hline
@@ -14353,6 +14391,9 @@ Keyword             & Type     & Description                      & Units       
 732 \> \ct{GEOM ID=, Opposite normals on triangles sharing edge with ...} \> Section~\ref{triangulated_surfaces_quality} \\
 733 \> \ct{GEOM ID=, Open geometry at edge with nodes ...} \> Section~\ref{triangulated_surfaces_quality} \\
 734 \> \ct{Mismatched mesh boundary location between meshes ...} \> Section~\ref{info:GEOM_Basics} \\
+735 \> \ct{GEOM ... MULT_ID ... not found.} \> Section~\ref{info:geom_mult} \\
+736 \> \ct{GEOM ... requires equal lower and upper DXB increments ...} \> Section~\ref{info:geom_mult} \\
+737 \> \ct{GEOM ... cannot use a singular MOVE with MULT.} \> Section~\ref{info:geom_mult} \\
 \>                                                                                \>                          \\
 801 \> \ct{VENT ... cannot use MULT_ID because it involves HVAC.} \> Section~\ref{info:HVAC} \\
 802 \> \ct{VENT ... needs an explicit ID because it involves HVAC.} \> Section~\ref{info:HVAC} \\
@@ -14513,6 +14554,9 @@ Keyword             & Type     & Description                      & Units       
 \> \ct{EXTERNAL_HEARTBEAT_FILENAME is set, both must be set.} \\
 \\
 1054 \> \ct{On MULT, must set DX if I_UPPER-I_LOWER>0, etc.} \> Section~\ref{info:MULT} \\
+1056 \> \ct{MULT ... MOVE_ID ... not found.} \> Section~\ref{info:geom_mult} \\
+1057 \> \ct{MULT ... invalid index ranges or parameters with MOVE_ID.} \> Section~\ref{info:geom_mult} \\
+1058 \> \ct{MULT ... with MOVE_ID ... is only supported on GEOM.} \> Section~\ref{info:geom_mult} \\
 \end{tabbing}
 
 

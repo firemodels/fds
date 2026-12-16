@@ -4,6 +4,8 @@ All material properties etc. are completely fabricated.
 
 &MESH IJK= 10,10,20, XB= 0.0,1.0, 0.0,1.0, 0.0,2.0 /
 
+&PRES SOLVER='UGLMAT' /
+
 &TIME T_END=10.0, DT=0.01 /
 
 &DUMP MASS_FILE=.TRUE., DT_DEVC=0.5 /

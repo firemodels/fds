@@ -179,14 +179,12 @@ The Wall-Adapting Local Eddy-viscosity, or WALE, model of Nicoud and Ducros \cit
 \end{equation}
 where
 \begin{equation}
-S^d_{ij} S^d_{ij} = \frac{1}{6} \left(S^2 S^2 + \Omega^2 \Omega^2\right) + \frac{2}{3} S^2 \Omega^2 + 2 {IV}_{S\Omega}
+S^d_{ij} = \frac{1}{2}\left(g_{ik}g_{kj}+g_{jk}g_{ki}\right)-\frac{1}{3}\delta_{ij}g_{kl}g_{lk}
+\quad ; \quad g_{ij}=\frac{\partial \widetilde{u}_i}{\partial x_j}
 \end{equation}
-\begin{equation*}
-S^2 = S_{ij} S_{ij} \quad ; \quad \Omega^2 = \Omega_{ij} \Omega_{ij} \quad ; \quad {IV}_{S\Omega} = S_{ik}S_{kj}\Omega_{jl}\Omega_{li}
-\end{equation*}
-The strain and rotation tensors are given by
+The tensor $S^d_{ij}$ is the traceless symmetric part of the square of the resolved velocity gradient tensor. This definition is also used for the WALE eddy-viscosity term in the compressible formulation of Lodato et al.~\cite{Lodato:2009}. It is evaluated without assuming zero velocity divergence, so that thermal expansion and composition-induced density changes are permitted. The strain tensor is
 \begin{equation}
-S_{ij} = \frac{1}{2} \left( \frac{\partial u_i}{\partial x_j} + \frac{\partial u_j}{\partial x_i} \right) \quad ; \quad \Omega_{ij} = \frac{1}{2} \left( \frac{\partial u_i}{\partial x_j} - \frac{\partial u_j}{\partial x_i} \right)
+S_{ij} = \frac{1}{2}\left(g_{ij}+g_{ji}\right)
 \end{equation}
 
 Nicoud and Ducros \cite{Nicoud:1999} suggest the model constant should be in the range $0.55 \le C_{\rm w} \le 0.60$.  FDS uses $C_{\rm w} = 0.60$ based on results for decaying isotropic turbulence \cite{FDS_Verification_Guide}.  It is apparent that WALE may also be used as a bulk flow eddy-viscosity model.  However, this has not been tested in fire applications.
@@ -343,6 +341,72 @@ Notice the somewhat unusual discretization of the term $\tp \, \nabla (1/\rho)$,
 \end{align}
 
 
+
+\subsubsection[Discrete kinetic energy]{Discrete kinetic energy}
+\label{discrete_kinetic_energy}
+
+On the Cartesian staggered grid, the kinetic energy per unit mass used to recover the perturbation pressure from $\cH$ is the average of squared face velocities:
+\be
+K_{{\rm f},ijk}=\frac{1}{4}\left(u_{i-1,jk}^2+u_{ijk}^2+v_{i,j-1,k}^2+v_{ijk}^2+w_{ij,k-1}^2+w_{ijk}^2\right)
+\label{kinetic_energy_faces}
+\ee
+This definition is consistent with the kinetic energy gradient in the rotational advection stencil. For example, the part of $-v\,\om_z$ containing $-v\,\partial v/\partial x$ contributes
+\be
+-\frac{(v_{i+1,jk}^2-v_{ijk}^2)+(v_{i+1,j-1,k}^2-v_{i,j-1,k}^2)}{4\dx}
+\ee
+at the $x$ face. It cancels the $v$ contribution to the discrete gradient of $K_{\rm f}$ in $\nabla\cH$. The other transverse contributions cancel in the same way.
+
+Squaring the cell-averaged velocity instead gives a different quantity,
+\be
+K_{{\rm c},ijk}=\frac{1}{8}\left[(u_{i-1,jk}+u_{ijk})^2+(v_{i,j-1,k}+v_{ijk})^2+(w_{ij,k-1}+w_{ijk})^2\right]
+\ee
+with the nonnegative difference
+\be
+K_{{\rm f},ijk}-K_{{\rm c},ijk}=\frac{1}{8}\left[(u_{ijk}-u_{i-1,jk})^2+(v_{ijk}-v_{i,j-1,k})^2+(w_{ijk}-w_{ij,k-1})^2\right].
+\label{kinetic_energy_gap}
+\ee
+For smooth velocity fields this difference is second order in the grid spacing, but it can be appreciable where normal velocity components vary sharply across a cell.
+
+The pressure recovery must use the same kinetic energy as the rotational stencil: $\tp=\rho(\cH-K_{\rm f})$. To see the effect of a mismatch, consider adjacent cells 1 and 2 separated by $\dx$. Define $\delta K_i=K_{{\rm f},i}-K_{{\rm used},i}$, where $K_{\rm used}$ is the value subtracted in pressure recovery, and write $\cH_i=p_i^*/\rho_i+K_{{\rm f},i}$. The recovered pressure is then $\tp_i=p_i^*+\rho_i\delta K_i$. Substituting into the baroclinic discretization gives
+\begin{align}
+F_{{\rm B},x}+\frac{\cH_2-\cH_1}{\dx}
+={}&\frac{2}{\rho_1+\rho_2}\frac{p_2^*-p_1^*}{\dx}+\frac{K_{{\rm f},2}-K_{{\rm f},1}}{\dx}\nonumber\\
+&+\frac{\rho_2-\rho_1}{\rho_1+\rho_2}\frac{\delta K_1+\delta K_2}{\dx}.
+\label{kinetic_energy_pressure_mismatch}
+\end{align}
+The last term produces an extra acceleration with the opposite sign. If $K_{\rm used}=K_{\rm c}$, it acts toward the lighter gas when the kinetic energy difference is positive. Using $K_{\rm used}=K_{\rm f}$ makes both $\delta K_i$ zero and removes this term, as illustrated in Fig.~\ref{fig_kinetic_energy_pressure}. It does not make $K_{\rm f}-K_{\rm c}$ zero, or eliminate the physical pressure-gradient force. Equation~\eqref{kinetic_energy_pressure_mismatch} is an algebraic comparison at a given head; the head itself is obtained from the coupled pressure solution.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\foreach \offset/\choice in {0/c,-2.8/f} {
+  \begin{scope}[yshift=\offset cm]
+    \filldraw[fill=blue!8,draw=black!65] (0,0) rectangle (3,1.1);
+    \filldraw[fill=green!5,draw=black!65] (3,0) rectangle (6,1.1);
+    \node at (1.5,0.82) {Denser gas, $\rho_1$};
+    \node at (4.5,0.82) {Lighter gas, $\rho_2$};
+    \fill (1.5,0.2) circle (1.2pt);
+    \fill (4.5,0.2) circle (1.2pt);
+    \draw (1.5,0.15) -- (1.5,-0.45);
+    \draw (4.5,0.15) -- (4.5,-0.45);
+    \draw[<->] (1.5,-0.35) -- node[fill=white] {$\dx$} (4.5,-0.35);
+    \if c\choice
+      \node at (3,2) {$K_{\rm used}=K_{\rm c}$};
+      \node at (1.5,0.47) {$\delta K_1\geq 0$};
+      \node at (4.5,0.47) {$\delta K_2\geq 0$};
+      \draw[->,thick,red!70!black] (1.8,1.35) -- (4.2,1.35) node[midway,above] {$a_{\rm extra}>0$};
+    \else
+      \node at (3,2) {$K_{\rm used}=K_{\rm f}$};
+      \node at (1.5,0.47) {$\delta K_1=0$};
+      \node at (4.5,0.47) {$\delta K_2=0$};
+      \node[green!40!black] at (3,1.5) {$a_{\rm extra}=0$};
+    \fi
+  \end{scope}
+}
+\end{tikzpicture}
+\caption[Kinetic energy consistency across a density gradient]{Pressure recovery in two cells sharing an $x$ face, with $\rho_1>\rho_2$. The upper arrow represents only the extra acceleration from a positive kinetic energy mismatch. Consistent face-based kinetic energy removes this term.}
+\label{fig_kinetic_energy_pressure}
+\end{figure}
 
 \subsection{The Poisson Equation for Pressure}
 \label{PoissonEq}

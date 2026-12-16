@@ -293,14 +293,14 @@ SELECT_TURB: SELECT CASE (TURB_MODEL)
 
 END SELECT SELECT_TURB
 
-! Compute resolved kinetic energy per unit mass
+! Average squared face velocities to match the kinetic energy gradient in the rotational advection stencil.
 
 DO K=1,KBAR
    DO J=1,JBAR
       DO I=1,IBAR
-         U2 = 0.25_EB*(UU(I-1,J,K)+UU(I,J,K))**2
-         V2 = 0.25_EB*(VV(I,J-1,K)+VV(I,J,K))**2
-         W2 = 0.25_EB*(WW(I,J,K-1)+WW(I,J,K))**2
+         U2 = 0.5_EB*(UU(I-1,J,K)**2+UU(I,J,K)**2)
+         V2 = 0.5_EB*(VV(I,J-1,K)**2+VV(I,J,K)**2)
+         W2 = 0.5_EB*(WW(I,J,K-1)**2+WW(I,J,K)**2)
          KRES(I,J,K) = 0.5_EB*(U2+V2+W2)
       ENDDO
    ENDDO
@@ -2490,12 +2490,6 @@ EDGE_LOOP: DO IE=1,EDGE_COUNT(NM)
                      VEL_GHOST = WGT*VEL_OTHER(IIO(ICD),JJO(ICD),KKO(ICD)) + OMW*VEL_OTHER(IIO(ICD)-1,JJO(ICD),KKO(ICD))
                   ENDIF
             END SELECT
-
-            ! Where the cells on the two sides of the boundary differ in size, take the ghost value at the ghost cell center on
-            ! the line through the gas value and the other mesh's value, so that the edge gradients span the distance between
-            ! the two cell centers.
-
-            VEL_GHOST = VEL_GHOST + (1._EB-ED%GHOST_WEIGHT(ICD))*(VEL_GAS-VEL_GHOST)
 
             ! At the exterior edge of Mesh NM, which abuts Mesh NOM, assign the appropriate velocity component to the
             ! ghost cell. For example, MESHES(NM)%VV(IBP1,JJ,KBP1) is stored in MESHES(NM)%OMESH(NOM)%V(IIO+1,JJO,KKO) if Mesh

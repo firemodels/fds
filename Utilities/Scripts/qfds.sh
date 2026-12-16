@@ -140,6 +140,7 @@ dir=.
 benchmark=no
 showinput=0
 exe=
+explicit_exe=0
 walltime=99-99:99:99
 ACCOUNT=
 MEMORY=
@@ -171,6 +172,7 @@ case $OPTION  in
    ;;
   e)
    exe="$OPTARG"
+   explicit_exe=1
    ;;
   G)
    use_gnu_openmpi=1
@@ -304,9 +306,9 @@ if [ "$exe" == "" ]; then
   exe=$FDSROOT/fds/Build/ompi_intel_linux$DB/fds_ompi_intel_linux$DB
 fi
 
-#*** check to see if fds was built using Intel MPI
+#*** Detect Intel MPI only when using a repository executable.
 
-if [ -e $exe ]; then
+if [[ "$explicit_exe" == "0" && -e "$exe" ]]; then
   if [ "$use_intel_mpi" == "" ]; then
     is_intel_mpi=`echo "" | $exe 2>&1 >/dev/null | grep MPI | grep library | grep Intel | wc -l`
     if [ "$is_intel_mpi" == "1" ]; then

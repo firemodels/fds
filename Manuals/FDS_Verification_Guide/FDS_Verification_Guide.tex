@@ -558,6 +558,35 @@ that is, comments within the source code itself.  Plus, they must compile the co
 In this chapter we present test cases aimed at exercising the advective, pressure, and viscous terms, as well as the time integration for non-reacting flows.
 
 
+\section[Discrete kinetic energy and pressure recovery]{Discrete kinetic energy and pressure recovery}
+\label{kinetic_energy}
+
+The case \ct{Pressure\_Solver/kinetic\_energy.fds} checks the cell-centered kinetic energy used to recover perturbation pressure from the head $\cH$. On a staggered Cartesian grid, this quantity is one quarter of the sum of the six squared normal face velocities. The prescribed velocity field is
+\be
+u=ax,\qquad v=by,\qquad w=cz,\qquad a=1~\mathrm{s}^{-1},\quad b=2~\mathrm{s}^{-1},\quad c=-3~\mathrm{s}^{-1}.
+\ee
+For cubic cells of width $h=0.25$~m, the exact discrete kinetic energy at a cell center is
+\be
+K_{\rm f}(x,y,z)=\frac{a^2x^2+b^2y^2+c^2z^2}{2}+\frac{h^2}{8}(a^2+b^2+c^2).
+\ee
+The last term is $0.109375~\mathrm{m}^2/\mathrm{s}^2$. It distinguishes averaging the squared face velocities from squaring the averaged velocities, including at the origin where the latter expression is zero. The velocity ramps have interpolation points at the mesh faces so that ramp-table rounding does not enter the comparison.
+
+The cubical domain extends from $-2.125$~m to $2.125$~m in each direction and contains $17^3$ cells. The gas density is $1~\mathrm{kg}/\mathrm{m}^3$ for $z<0.125$~m and $0.5~\mathrm{kg}/\mathrm{m}^3$ for $z>0.125$~m. With the initialized head $\cH=0$, the expected perturbation pressure is $\tp=-\rho K_{\rm f}$. The gas-phase equations are frozen for a single time step. This is an algebraic verification of kinetic energy and pressure recovery, not an equilibrium flow or a test of the pressure iteration.
+
+Three device lines sample kinetic energy along the coordinate axes, and a fourth samples pressure along the $z$ axis across the density jump. Each line contains 13 cell-center samples from $-1.5$~m to $1.5$~m. Figure~\ref{fig_kinetic_energy} compares these values with the exact discrete expressions. Dataplot compares the mean of each device line with the mean of its reference values, using an absolute tolerance of $10^{-8}$ in the respective SI units.
+
+\begin{figure}[!ht]
+\centering
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/kinetic_energy} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/kinetic_energy_pressure}
+\end{tabular*}
+\caption[Discrete kinetic energy and pressure recovery]{Face-based kinetic energy along the three coordinate axes (left) and perturbation pressure across a density jump (right) for the \ct{kinetic\_energy} case. Lines denote the exact discrete values and symbols denote FDS results.}
+\label{fig_kinetic_energy}
+\end{figure}
+
+\newpage
+
 \section{Analytical Solution to the Navier-Stokes Equation}
 \label{ns2d}
 \label{ns2d_64_nupt1}
@@ -1412,7 +1441,7 @@ In this test, a jet of helium is generated from a floor vent.  The mass flux is 
 \subsection{Temperature Bounds for Large Differences in Molecular Weight}
 \label{mwtest_cfl}
 
-Hydrogen gas (2~g/mol) is injected into a small compartment filled with sulfur hexafluoride (146~g/mol). There should be no change in temperature, as shown in Fig.~\ref{mwtest_cfl_fig}.
+Hydrogen gas (2~g/mol) is injected into a small compartment filled with sulfur hexafluoride (146~g/mol). The upper boundary is open, allowing flow to reverse as the gases mix. Mixing produces a nonzero velocity divergence, but the temperature should remain at 20~$^\circ$C. This case uses the default CHARM flux limiter and CFL limits. It checks both the OPEN boundary treatment and preservation of the isothermal state when species boundedness corrections are needed. The minimum and maximum temperatures are checked over the full 60~s simulation, as shown in Fig.~\ref{mwtest_cfl_fig}.
 
 \begin{figure}[!ht]
    \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
@@ -1529,12 +1558,16 @@ For the case where the ratio of specific heats are constant with $\gamma=1.4$ an
 \be
    \Delta u = \frac{\gamma-1}{\gamma \, p_\infty} \, \dq''' \, \Delta x \approx 0.7087 \; \hbox{m/s}
 \ee
-Using the first equations of (\ref{mom1d}) and (\ref{div1d}), the density and temperature downstream of the heat source are computed to be 0.7023~kg/m$^3$ and 500.61~K, respectively. To determine the drop in pressure, Eq.~(\ref{mom1d}) must be written in discretized form. Assume that the subscript 0 refers to the cell containing the heat source, 1 to the first cell downstream, and -1 to the first cell upstream. The velocity in cell 0 is the average of the velocity upstream and downstream, $u_0=1.3544$~m/s.
+Using the first equations of (\ref{mom1d}) and (\ref{div1d}), the density and temperature downstream of the heat source are computed to be 0.7023~kg/m$^3$ and 500.61~K, respectively. To determine the drop in pressure, Eq.~(\ref{mom1d}) must be written in discretized form. Let subscripts $-1$, $0$, and $1$ denote the cell upstream of the heat source, the cell containing the heat source, and the cell downstream, respectively. The face velocities bounding cell 0 are $u_\infty$ and $u_1$. The resolved kinetic energy is one half the average of the squared face velocities:
+\be
+   K_{-1}=\frac{u_\infty^2}{2} \quad ; \quad K_0=\frac{u_\infty^2+u_1^2}{4} \quad ; \quad K_1=\frac{u_1^2}{2}
+\ee
+For the discrete reference, take $\rho_0=\rho_1$. The density multiplying each kinetic energy difference is the arithmetic mean of the adjacent cell densities. Thus,
 \begin{eqnarray}
-   \tp_1 - \tp_0    &=& - \frac{u_1^2 - u_0^2}{2}   \rho_1  \approx -0.3811 \; \hbox{Pa} \\
-   \tp_0 - \tp_{-1} &=& - \frac{u_0^2 - u_{-1}^2}{2}\rho_0  \approx -0.3968 \; \hbox{Pa}
+   \tp_1 - \tp_0    &=& -\rho_1 (K_1-K_0) \approx -0.337036 \; \hbox{Pa} \\
+   \tp_0 - \tp_{-1} &=& -\frac{\rho_\infty+\rho_1}{2}(K_0-K_{-1}) \approx -0.456464 \; \hbox{Pa}
 \end{eqnarray}
-Summing the two equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.7779$~Pa. The jump in energy across the heat source is
+Summing the two equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.79350022$~Pa. The jump in energy across the heat source is
 \be
    \frac{\d}{\d x} (u \rho c_p T) \approx 2.5113 \times 10^8 \; \hbox{W/m}^3
 \ee
@@ -1570,12 +1603,12 @@ The continuity, (\ref{mom1d}), and state equation, (\ref{div1d}), render the tem
 \begin{eqnarray}
   \frac{ \dq'''}{\rho_\infty u_\infty} \Delta x &=&  T^2 \frac{a}{2} +bT -  (T_\infty^2 \frac{a}{2} +bT_\infty) \label{LinearCP}
 \end{eqnarray}
-Substituting in Eq.~(\ref{LinearCP}) for $a=0.1584$~\unit{J/(kg.K^2)} and $b=953.5650$~\unit{J/(kg.K)} (these coefficients give $c_p(T_\infty)=1000$~\unit{J/(kg.K)}) the temperature downstream of the heat source is computed to be 499.2~K. Correspondingly, the density and velocity are, $\rho_1=0.7046$~\unit{kg/m^3} and $u_1= 1.7030$~m/s. To determine the drop in pressure, Eq.~(\ref{mom1d}) is written in discretized form as in the previous verification. Then assuming that the subscript 0 refers to the cell containing the heat source, 1 to the first cell downstream, and -1 to the first cell upstream. The velocity in cell 0 is the approximated as the average of the velocity upstream and downstream, $u_0=1.3515$~m/s.
+Substituting in Eq.~(\ref{LinearCP}) for $a=0.1584$~\unit{J/(kg.K^2)} and $b=953.5650$~\unit{J/(kg.K)} (these coefficients give $c_p(T_\infty)=1000$~\unit{J/(kg.K)}) the temperature downstream of the heat source is computed to be 499.2~K. Correspondingly, the density and velocity are, $\rho_1=0.7046$~\unit{kg/m^3} and $u_1= 1.7030$~m/s. The pressure drop is obtained using the same cell indexing, face-velocity kinetic energies, and face densities as in the constant specific heat ratio case:
 \begin{eqnarray}
-   \tp_1 - \tp_0    &=& - \frac{u_1^2 - u_0^2}{2}   \rho_1    \approx -0.3783 \; \hbox{Pa} \\
-   \tp_0 - \tp_{-1} &=& - \frac{u_0^2 - u_{-1}^2}{2}  \rho_0  \approx -0.3936 \; \hbox{Pa}
+   \tp_1 - \tp_0    &=& -\rho_1 (K_1-K_0) \approx -0.334732 \; \hbox{Pa} \\
+   \tp_0 - \tp_{-1} &=& -\frac{\rho_\infty+\rho_1}{2}(K_0-K_{-1}) \approx -0.452386 \; \hbox{Pa}
 \end{eqnarray}
-Summing both of the equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.7718$~Pa. The jump in energy across the heat source is
+Summing both equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.78711795$~Pa. The jump in energy across the heat source is
 \be
    \frac{\d}{\d x} (u \rho c_p T) \approx 2.6685 \times 10^8 \; \hbox{W/m}^3
 \ee
@@ -1736,6 +1769,38 @@ The WALE (Wall Adapting Local Eddy-viscosity) model of Nicoud and Ducros \cite{N
       \scalebox{1.0}{ \includegraphics[height=2.2in]{SCRIPT_FIGURES/wale_64_spectra} }
    \end{tabular*}
    \caption[Integrated and spectral energy decay for CBC experiment using the WALE model]{\label{fig_wale_cbc} WALE model results (analogous to Fig.~\ref{fig_cbc_energy}) for integrated kinetic energy (left) and spectra (right).}
+\end{figure}
+
+\clearpage
+\subsubsection[Prescribed Dilatation and Strain]{Prescribed Dilatation and Strain}
+\label{wale_dilatation}
+
+The case \ct{wale_dilatation} verifies the WALE eddy viscosity~\cite{Nicoud:1999,Lodato:2009} for velocity gradients with nonzero trace. The prescribed field is $\bu=(x^2,y^2,z^2)/(2L\tau)$, with $L=1$~m and $\tau=1$~s. Spatial velocity ramps specify the quadratic profile at every cell face of a uniform grid with spacing $\Delta=0.25$~m. The centered differences therefore recover the exact diagonal gradient $g_{ij}=\operatorname{diag}(x,y,z)/(L\tau)$ at cell centers. The gas-phase equations are not advanced: \ct{SOLID_PHASE_ONLY=T} and \ct{FREEZE_VELOCITY=T} retain the initialized field while its viscosity is recorded. This is a test of the constitutive model, rather than a solution of the coupled flow equations.
+
+Two lines of devices sample gradients of the form
+\begin{equation}
+g_{ij}=\operatorname{diag}(a+b,a,a-b)
+\quad ; \quad \nabla\cdot\bu=3a
+\end{equation}
+where $a$ ranges from $-1.5$~s$^{-1}$ to $1.5$~s$^{-1}$. The first line has $b=0$ and tests isotropic compression, zero strain, and isotropic expansion. The second has $b=1$~s$^{-1}$ and tests dilatation combined with unequal normal strains, including a zero-divergence state at $a=0$. The WALE tensor contractions for these gradients are
+\begin{equation}
+S_{ij}S_{ij}=3a^2+2b^2
+\quad ; \quad S^d_{ij}S^d_{ij}=8a^2b^2+\frac{2}{3}b^4
+\end{equation}
+Thus, with $C_{\rm w}=0.60$, the exact kinematic eddy viscosity is
+\begin{equation}
+\nu_{\rm t}=(C_{\rm w}\Delta)^2
+\frac{\left(8a^2b^2+\frac{2}{3}b^4\right)^{3/2}}
+{\left(3a^2+2b^2\right)^{5/2}+\left(8a^2b^2+\frac{2}{3}b^4\right)^{5/4}}
+\end{equation}
+with $\nu_{\rm t}=0$ when $a=b=0$. For isotropic expansion or compression, $S^d_{ij}=0$ and the eddy viscosity vanishes for every value of $a$. With unequal normal strains, it is nonzero and depends on the dilatation.
+
+The prescribed gas properties give a density of 1~kg/m$^3$ and a molecular kinematic viscosity of $10^{-5}$~m$^2$/s. The devices subtract this molecular contribution from \ct{KINEMATIC VISCOSITY}. Figure~\ref{fig:wale_dilatation} compares the resulting eddy viscosity with the analytical values tabulated in \ct{wale_dilatation.csv}. For each device line, the mean of the 13 sampled eddy viscosities is compared with the mean of the corresponding analytical values, with an absolute error tolerance of $10^{-8}$~m$^2$/s.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/wale_dilatation}
+\caption[WALE viscosity with prescribed dilatation and strain]{\label{fig:wale_dilatation} WALE kinematic eddy viscosity for isotropic dilatation ($b=0$) and dilatation combined with unequal normal strains ($b=1$~s$^{-1}$).}
 \end{figure}
 
 
@@ -2442,7 +2507,7 @@ The density is computed using old values of the face mass fractions and the face
 
 \subsubsection{Case 1: Low Flux, Hot Gas Injection}
 
-Propane is injected into a 4~m cube with 1~\unit{m^2} vents on all six faces.  The mass flux is 0.0001~\unit{kg/(m^2.s)} and the surface temperature is 500~\unit{\degreeCelsius}.  The box is initially filled with air at standard conditions. The accumulation of propane in the box is shown in Fig.~\ref{species_conservation}.
+Propane is injected into a 4~m cube with 1~\unit{m^2} vents on all six faces.  The mass flux is 0.0001~\unit{kg/(m^2.s)} and the surface temperature is 500~\unit{\degreeCelsius}.  The box is initially filled with air at standard conditions. The accumulation of propane in the box is shown in Fig.~\ref{species_conservation}. An initial time step of 0.001~\unit{s} limits the mass deficit during startup; \ct{RESTRICT_TIME_STEP=.FALSE.} allows the time step to grow as permitted by the stability conditions. An instantaneous volume integral of the propane density is compared with $m(t)=6\times 10^{-4}t$~\unit{kg}, where $t$ is in seconds. The relative error tolerance at 60~\unit{s} is 0.0001.
 
 \subsubsection{Case 2: Air Injection into a Pressurized Compartment}
 
@@ -2984,24 +3049,6 @@ Where a coarse mesh meets a fine mesh, the coarse mesh takes the diffusive flux 
 \end{figure}
 
 
-\section{Laminar Channel Flow across Coarse and Fine Meshes}
-\label{poiseuille_coarse_fine_N10}
-\label{poiseuille_fine_coarse_N10}
-
-At a mesh interface, each mesh stores the tangential velocity of the first layer of cells of the neighboring mesh in its ghost cells, and it computes the shear stress and the vorticity on the cell edges of the interface from the difference between this ghost value and the velocity of its own gas cell. Where the cells on the two sides of the interface differ in size, the two velocities are half the sum of the two cell sizes apart, while the difference is divided by the cell size of the mesh itself. The ghost value is therefore taken at the center of the ghost cell on the straight line through the two velocities, so that both meshes use the velocity gradient over the true distance. Without this, where one mesh has cells half the size of the other, the fine mesh computes 1.5 times the shear stress at the interface and the coarse mesh 0.75 times.
-
-Two cases test this with the steady laminar flow of air between two walls 1~m apart, periodic along the flow and driven by a body force $f$ of 1~N/m$^3$ (\ct{FORCE_VECTOR}). The viscosity $\mu$ is 0.025~kg/(m$\cdot$s), so that the exact velocity is $u=20\,z\,(1-z)$~m/s, where $z$ is the distance from the lower wall in meters. The lower 0.6~m of the channel is one mesh and the upper 0.4~m another. In \ct{poiseuille_coarse_fine_N10}, the lower mesh has 10~cm cells and the upper mesh 5~cm cells; in \ct{poiseuille_fine_coarse_N10}, it is the reverse. Both cases are two-dimensional, run in DNS mode for 60~s, by which time the flow is steady, and record the velocity at the cell centers of both meshes, as shown in Fig.~\ref{fig:poiseuille_coarse_fine}. The test requires that the velocity agree with the exact solution within 0.06~m/s at every point. On a uniform grid of 10~cm cells, the error is about $f\,\delta z^2/(8\mu)=0.05$~m/s at every cell center; the two cases have at most 0.050~m/s in their coarse cells and 0.012~m/s in their fine cells. Their volume flow is 1.4~\% and 1.1~\% above the exact value of 3.33~m$^2$/s per meter of width, between the values for uniform grids of 10~cm cells (2.0~\%) and 5~cm cells (0.5~\%). Before the ghost value was corrected, the velocity was up to 0.67~m/s too high with the coarse mesh below and up to 0.56~m/s too low with the fine mesh below, and the volume flow was 11.7~\% too high and 7.9~\% too low.
-
-\begin{figure}[!ht]
-\begin{tabular*}{\textwidth}{lr}
-\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_coarse_fine_N10} &
-\includegraphics[height=2.2in]{SCRIPT_FIGURES/poiseuille_fine_coarse_N10}
-\end{tabular*}
-\caption[The \ct{poiseuille_coarse_fine} test cases]{Velocity across a channel with a coarse mesh below a fine mesh (left) and a fine mesh below a coarse mesh (right), at the cell centers of each mesh, and the exact solution.}
-\label{fig:poiseuille_coarse_fine}
-\end{figure}
-
-
 \section{Wind on a Building across Mesh Interfaces}
 \label{gable_building_wind_45deg}
 
@@ -3199,6 +3246,17 @@ FDS has a feature with which users can stop and restart simulations. When a simu
 \label{device_restart_fig}
 \end{figure}
 
+\section{The Time Shrink Feature}
+\label{time_shrink_test}
+
+This case test that the \ct{TIME_SHRINK_FACTOR} feature is properly accounted for when using time-based ramps or devices. This simple case places a hot surface on the floor of the domain. The case runs for 30~s with \ct{TIME_SHRINK_FACTOR=10}. The hot surface temperature has a ramp to linearly increase the temperature from 20~\unit{\degreeCelsius} to 110~\unit{\degreeCelsius}. A device outputs the wall temperature and that device uses the \ct{NO_UPDATE_DEVC} feature with a timer that has a setpoint of 10~s.  If \ct{TIME_SHRINK_FACTOR} is properly accounted for the wall temperature device should rise from 20~\unit{\degreeCelsius} at 0~s to 50~\unit{\degreeCelsius} at 10~s and then stay at that value.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[height=2.2in]{SCRIPT_FIGURES/time_shrink_test}
+    \caption[Result of the \ct{time_shrink_test} test case]{Wall temperature in the \ct{time_shrink_test} test case.}
+    \label{time_shrink_test_fig}
+\end{figure}
 
 \chapter{Thermal Radiation}
 
@@ -4707,7 +4765,7 @@ This verification test consists of three tunnel like geometries 10~cm on side wi
 \subsection{Mass Conservation of Depositing Aerosols}
 \label{propane_flame_deposition}
 
-The calculations described in this section check the conservation of mass for the aerosol deposition algorithms. The example involves a reaction that invokes the aerosol deposition model in FDS (i.e., soot deposition). For this example, the fuel will be propane with a peak heat release rate of 100~kW and a 5~\% soot yield. For a 100~kW propane fire (\ct{HEAT_OF_COMBUSTION} of 44,715~kJ/kg), the associated burning rate is 2.236~g/s. A \ct{RAMP} is used to specify a burning rate from a propane burner that ramps up linearly to 2.236~g/s from 0~s to 1~s, remains steady at 2.236~g/s from 1~s to 4~s, then linearly decreases to 0~g/s from 4~s to 5~s. The total fuel mass released is 8.944~g of propane. Therefore, the resulting mass of soot should be equal to 0.447~g, or 5~\% of the total amount of fuel. For a case with no aerosol deposition, we would expect the mass of soot in the gas phase to be equal to 0.447~g. For a case with aerosol deposition, we would expect some fraction of soot to exist in the gas phase and the remainder of soot to be deposited on the wall. The sum of soot in the gas phase and deposited soot should be 0.447~g.
+The calculations described in this section check the conservation of mass for the aerosol deposition algorithms. The \ct{UGLMAT} pressure solver enforces the prescribed normal velocities on the burner obstruction. The example involves a reaction that invokes the aerosol deposition model in FDS (i.e., soot deposition). For this example, the fuel will be propane with a peak heat release rate of 100~kW and a 5~\% soot yield. For a 100~kW propane fire (\ct{HEAT_OF_COMBUSTION} of 44,715~kJ/kg), the associated burning rate is 2.236~g/s. A \ct{RAMP} is used to specify a burning rate from a propane burner that ramps up linearly to 2.236~g/s from 0~s to 1~s, remains steady at 2.236~g/s from 1~s to 4~s, then linearly decreases to 0~g/s from 4~s to 5~s. The total fuel mass released is 8.944~g of propane. Therefore, the resulting mass of soot should be equal to 0.447~g, or 5~\% of the total amount of fuel. For a case with no aerosol deposition, we would expect the mass of soot in the gas phase to be equal to 0.447~g. For a case with aerosol deposition, we would expect some fraction of soot to exist in the gas phase and the remainder of soot to be deposited on the wall. The sum of soot in the gas phase and deposited soot should be 0.447~g.
 
 Figure~\ref{fig:deposition_mass} shows the time evolution of soot in the gas phase, deposited soot, and total soot (sum of soot in the gas phase and deposited soot) for five cases. The five cases are (1) all aerosol deposition mechanisms active, (2) no aerosol deposition mechanisms active, (3) gravitational deposition only, (4) thermophoretic deposition only, and (5) turbulent deposition only.
 
@@ -6438,7 +6496,15 @@ Consider a 2~m long duct with a 1~m square cross section, fixed air velocity of 
 \be \Delta p=\frac{1}{2} \rho \frac{\sum \, C_{\rm d} \, \pi \, r_{\rm p}^{2} \, u_0^2} {A} \ee
 where $A$ is the 1~m$^2$ cross-sectional area, $\rho=1.2$~kg/m$^3$ is the density of air, and the summation is over 4000 particles. For specified drag coefficients of [5, 10, 20, 50, 100] in the five ducts, the pressure drops are expected to be [3.77, 7.54, 15.08, 37.70, 75.40] Pa.  Comparisons of computed and analytical results are shown in the left hand plot of Fig.~\ref{sphere_drag_fig}.  Note that accurate steady state pressure drop for high drag forces may require small time steps because FDS explicitly time marches to the steady solution.  In such cases, \ct{PARTICLE_CFL_MAX=0.1} may be required to achieve stable and accurate results.
 
-In a second test case, consider a single 10~m long, 1~m square duct. Spherical particles 2~mm in diameter with a density of 514~kg/m$^3$ are randomly distributed in the section of the duct between 4~m and 5~m from the upstream end. The particle mass per unit volume is set to 1.66~kg/m$^3$. The number of particles included in the simulation is 10000, which means that each particle actually represents 77.1 real particles. The drag coefficient is approximately 1.6, based on the local Reynolds number, which is about 40. The free stream velocity in the duct is 0.3~m/s, but the speed varies slightly within the cloud of particles. The pressure is expected to drop linearly from approximately 0.21~Pa to 0~Pa over the 1~m of duct filled by particles, as shown in the right hand plot of Fig.~\ref{sphere_drag_fig}.
+In a second test case, consider a single 10~m long, 1~m square duct. Spherical particles 2~mm in diameter with a density of 514~kg/m$^3$ are randomly distributed in the section of the duct between 4~m and 5~m from the upstream end. The particle mass per unit volume is set to 1.66~kg/m$^3$. The number of particles included in the simulation is 10000, which means that each particle actually represents 77.1 real particles. The free stream velocity in the duct is $u_0=0.3$~m/s, but the speed varies slightly within the cloud of particles. For the ambient air, $\rho=1.195253$~kg/m$^3$ and $\mu=1.795657\times 10^{-5}$~\unit{kg/(m.s)}. With particle diameter $d_{\rm p}=0.002$~m, the sphere drag correlation gives
+\be
+\RE=\frac{\rho u_0 d_{\rm p}}{\mu}\approx 39.9381 \quad ; \quad C_{\rm d}=\frac{24}{\RE}\left(0.85+0.15\,\RE^{0.687}\right)\approx 1.64598
+\ee
+For particle mass concentration $c_{\rm p}=1.66$~kg/m$^3$, particle density $\rho_{\rm p}=514$~kg/m$^3$, and cloud length $L=1$~m, the expected pressure drop is
+\be
+\Delta p=\frac{1}{2}\rho u_0^2 C_{\rm d}\frac{3c_{\rm p}L}{2\rho_{\rm p}d_{\rm p}}\approx 0.21443857~\unit{Pa}
+\ee
+The reference pressure drops linearly from this value to 0~Pa over the 1~m of duct filled by particles, as shown in the right hand plot of Fig.~\ref{sphere_drag_fig}.
 
 \begin{figure}[ht]
 \noindent
@@ -7097,19 +7163,23 @@ The sample case \ct{HVAC_filter} demonstrates the use of the filter input.  A 1~
 \section{HVAC Fans}
 \label{fan_test}
 
-This pair of cases tests a quadratic fan using the default approach to finding the fan operation point. The cases are identical except for the ambient temperature which is  \SI{313.15}{\degreeCelsius} (twice the normal temperature in Kelvin) in the second case. Two compartments share a common wall. Both compartments are considered as separate ``pressure zones.'' Two, 0.04~m$^2$ HVAC ducts are defined.  One duct has a quadratic fan with a maximum volumetric flow of 0.16~\unit{m^3/s} and a stall pressure of 10~Pa. The second is an open duct with a flow loss of 10. The volume flow through the fans is obtained from the equation below:
+This pair of cases tests the steady operating point of a quadratic fan connecting two sealed compartments. The compartments have equal volumes and are separate pressure zones. Two ducts, each with cross-sectional area $A=0.04$~\unit{m^2}, pass through their common wall. The fan in the first duct moves gas from the right compartment (Zone~2) to the left compartment (Zone~1); the second duct returns the gas with a loss coefficient $K=10$. The fan has a maximum volume flow $\dot V_{\mathrm{max}}=0.16$~\unit{m^3/s} and a stall pressure $\Delta p_{\mathrm{max}}=10$~Pa, specified at its reference temperature of \SI{20}{\degreeCelsius}.
+
+For the first case, the gas is at the fan reference temperature. Define $\Delta p=p_1-p_2>0$ and let $\dot V$ denote the positive magnitude of the circulating volume flow. The quadratic fan curve is
 \be
-   \dot{V}_{\hbox{\footnotesize fan}} = \dot{V}_{\hbox{\footnotesize max}} \; \hbox{sign} (\Delta p_{\hbox{\footnotesize max}}-\Delta p) \sqrt{ \frac{ |\Delta p - \Delta p_{\hbox{\footnotesize max}}|}{\Delta p_{\hbox{\footnotesize max}} } }  \label{fan_curve2}
+   \dot V = \dot V_{\mathrm{max}} \sqrt{1-\frac{\Delta p}{\Delta p_{\mathrm{max}}}} \label{fan_curve2}
 \ee
-$\dot{V}_{\hbox{\footnotesize max}}=0.16$~\unit{m^3/s} is the maximum output of the fan from Zone~1 to Zone~2 and 0.2~m/s is the flow speed from Zone~2 to Zone~1. $\Delta p_{\hbox{\footnotesize max}}=10$~Pa is the maximum pressure difference at which the fan can operate. In steady state, the volume flow from compartment to compartment should be equal and opposite in sign. This occurs when the positive pressure added by the fan equals the pressure drop due to the flow loss, $K$, through the return duct.  The volume flow through the duct for a given pressure drop can be found from the duct momentum equation ignoring all terms but the flow loss:
+In steady state, the same volume flow passes through the return duct. Retaining only its specified flow loss gives
 \be
-   \dot{V}_{\hbox{\footnotesize fan}}=A_{\hbox{\footnotesize duct}} \sqrt{\frac{2 \Delta p}{\rho K}}
+   \Delta p = \frac{\rho K}{2}\left(\frac{\dot V}{A}\right)^2
 \ee
-Setting the above equation equal to Eq.~(\ref{fan_curve2}), the pressure drop can be determined for the first case:
+Combining these expressions yields
 \be
-   \sqrt{\frac {2 |p_2-p_1|}{ (1.2 \; \hbox{\unit{kg/m^3}}) 10}} (0.04 \; \hbox{m}^2) = (0.16 \; \hbox{\unit{m^3/s}})  \; \sqrt{ \frac{ |p_1-p_2-10 \; \hbox{Pa}|}{10 \; \hbox{Pa}}  }
+   \dot V = \sqrt{\frac{\Delta p_{\mathrm{max}}}{\Delta p_{\mathrm{max}}/\dot V_{\mathrm{max}}^2+\rho K/(2A^2)}}
 \ee
-The solution is $p_2=4.5$~Pa and $p_1=-4.5$~Pa (see Fig.~\ref{fan_test_fig}). Note that the sign of the volume flow in the duct indicates whether the flow is moving from the first node to the second (positive) or the second node to the first (negative). This convention can make these types of calculations a bit tricky. In the second case, fan affinity laws apply, and the fan curve is expected to shift by the ratio of the current duct density to the density the fan was tested at (default is  \SI{20}{\degreeCelsius}). This means the expected pressure is half that in the first case. The volume flow should not change. 
+The reference air density is computed from $\rho=p_\infty W/(R_0T)$, with $p_\infty=101325$~Pa, $W=28.84852$~\unit{kg/kmol}, $R_0=8314.472$~\unit{J/(kmol\,K)}, and $T=293.15$~K. This gives $\rho=1.199266$~\unit{kg/m^3}, $\dot V=0.0491572$~\unit{m^3/s}, and $\Delta p=9.05608$~Pa. For the equal compartments, the reference gauge pressures are $p_1=4.52804$~Pa and $p_2=-4.52804$~Pa. The duct node ordering gives negative flow in the fan duct and positive flow in the return duct, as shown in Fig.~\ref{fan_test_fig}.
+
+The second case has an ambient temperature of \SI{313.15}{\degreeCelsius}, or $586.30$~K, twice the absolute temperature of the first case. Its gas density is halved. The fan affinity correction also halves the fan pressure rise at a given volume flow, so the reference volume flow is unchanged and the compartment pressures are $p_1=2.26402$~Pa and $p_2=-2.26402$~Pa.
 
 \begin{figure}[ht]
 \begin{tabular*}{\textwidth}{lr}
@@ -7724,6 +7794,11 @@ Figure \ref{fig:geom_obst} was created using the following \ct{MOVE} and \ct{GEO
 
 \FloatBarrier
 
+\subsection[Repeated geometries]{Repeated Geometries}
+\label{geom_mult}
+
+The case \ct{geom_mult} tests translation and rotation of repeated \ct{GEOM} boxes. Each box is 0.8~m by 0.6~m by 1~m, with its positive $y$ face colored red. A translation multiplier places three boxes at $x=-3$, $0$, and $3$~m along $y=-5$~m. A second multiplier creates ten boxes around a circle of radius 3~m centered at $(0,0)$, with an angular spacing of 36\unit{\degree}. A \ct{MOVE_ID} on the second \ct{GEOM} first rotates the original box by 90\unit{\degree} and translates it to $x=3$~m. The \ct{MOVE_ID} on its \ct{MULT} then rotates the placed box around the circle. All ten red faces must point toward the circle center. There must be thirteen boxes in total, each of volume 0.48~\unit{m^3}; index zero includes the first box, and no extra copy is placed at 360\unit{\degree}. The script \ct{geom_mult.py} checks the vertices, surface assignments, and outward face normals in the geometry output.
+
 \subsection{Self-generated Sphere Geometry}
 
 Figure \ref{fig:geom_sphere} was created using \ct{LEVEL=n}\
@@ -8165,6 +8240,62 @@ as shown in Fig.~\ref{sphere_leak_fig}.
 \label{sphere_leak_fig}
 \end{figure}
 
+\subsection{Obstructions Crossing a Complex Geometry}
+\label{geom_obst_compartments}
+\label{geom_obst_compartments_split}
+\label{geom_thin_obst_compartments}
+\label{geom_thin_obst_compartments_split}
+
+In these cases, obstructions (\ct{OBST}) divide the gas above a complex geometry (\ct{GEOM}) into sealed compartments. They test that no gas crosses an obstruction where it meets the cut cells, and that the heat released at its surface stays on the correct side. The case \ct{geom_obst_compartments} uses obstructions one cell thick, and \ct{geom_thin_obst_compartments} uses obstructions of zero thickness. Each case has eight closed boxes, 1~m on a side, with 5~cm cells. The floor of each box is a \ct{GEOM} that rises by 12\unit{\degree} in four boxes and by 72\unit{\degree} in the other four. The four obstructions are a wall along the slope, a wall across the slope, a horizontal slab, and a wall with a slab on top. A tracer gas with the same properties as the background gas fills one side of each obstruction. Two sides and the top of each box move tangentially and stir the gas. The obstructions release a heat flux $\dot{q}''=0.1$~\unit{kW/m^2} on both sides and all other surfaces are adiabatic. There is no thermal radiation.
+
+The mass fraction of the tracer must remain 1 on one side of the obstruction and 0 on the other. The gas has a constant specific heat, $c_p$, so that the pressure rise in a sealed compartment of volume $V$ depends only on the heat added to it, whatever the temperature distribution:
+\be
+   \Delta p = \left( \gamma - 1 \right) \frac{\dot{q}'' A \, t}{V} \quad ; \quad \gamma - 1 = \frac{R/W}{c_p-R/W}
+\ee
+where $W$ is the molecular weight of the gas and $A$ is the area of the obstruction in contact with the gas of the compartment, computed from the exact shape of the floor. Figure~\ref{geom_obst_compartments_fig} compares the computed pressures with this expression. In the plots, 1 denotes the side of the obstruction that holds the tracer and 2 the other side. The cases \ct{geom_obst_compartments_split} and \ct{geom_thin_obst_compartments_split} repeat the calculations with each box split into two meshes. The mesh boundary is parallel to the slope in the boxes with the 12\unit{\degree} floor and cuts across it in the other four. The results are shown in Fig.~\ref{geom_obst_compartments_split_fig}. The cases pass if the tracer mass fraction stays 1 on the side of each obstruction that holds the tracer and 0 on the other side, to within 0.001, and if the computed pressure rise in each compartment is within 2~\% of the exact value.
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_tracer} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_tracer}
+\end{tabular*}
+\caption[The \ct{geom_obst_compartments} test cases]{Pressure rise in the compartments with obstructions one cell thick (top) and of zero thickness (middle), and tracer mass fraction with obstructions one cell thick (bottom left) and of zero thickness (bottom right).}
+\label{geom_obst_compartments_fig}
+\end{figure}
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_split_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_split_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_split_12deg} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_split_72deg} \\
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_compartments_split_tracer} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_thin_obst_compartments_split_tracer}
+\end{tabular*}
+\caption[The \ct{geom_obst_compartments_split} test cases]{The results of Fig.~\ref{geom_obst_compartments_fig} with each box split into two meshes.}
+\label{geom_obst_compartments_split_fig}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Gas Pockets Sealed between a Complex Geometry and an Obstruction}
+\label{geom_obst_pocket}
+
+A block (\ct{OBST}) with two holes in its underside sits partly buried in a floor (\ct{GEOM}). The floor rises to 3~cm below the top of the holes, which leaves two gas pockets that are 30~\% of one 10~cm cell and of two cells. FDS normally merges cut cells this small with a neighboring gas cell, but the first pocket has no neighbor and the cells of the second have only each other. They are filled with a tracer gas, and air flows around the block. The floor and the block release a heat flux of 0.01~\unit{kW/m^2}. The case passes if the tracer mass fraction stays 1 in the pockets and 0 in the air around the block, to within 0.001, and if the pressure rise in each pocket is within 2~\% of the expression of Section~\ref{geom_obst_compartments}. The case \ct{geom_obst_pocket} has one box of a single mesh and one box in which the mesh boundary cuts the two-cell pocket in half. The results are shown in Fig.~\ref{geom_obst_pocket_fig}.
+
+\begin{figure}[ht]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_pocket_pres} &
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_obst_pocket_tracer}
+\end{tabular*}
+\caption[The \ct{geom_obst_pocket} test case]{Pressure rise (left) and tracer mass fraction (right) in gas pockets sealed between a \ct{GEOM} and an \ct{OBST}.}
+\label{geom_obst_pocket_fig}
+\end{figure}
+
 \subsection{Sprinklers}
 \label{obst_geom_sprk}
 
@@ -8205,6 +8336,20 @@ Two gases of different molecular weight that start at the same temperature must 
    \label{fig:geom_helium_air_isothermal}
 \end{figure}
 
+\subsection{Heat Conduction Across a Tilted Cavity}
+\label{geom_tilted_cavity_conduction}
+
+A cavity in a \ct{GEOM} block, $L=2$~mm wide and $H=16$~mm long, is turned 72\unit{\degree} from the grid. One long wall is held at 30~\unit{\degreeCelsius} and the other at 20~\unit{\degreeCelsius}; the ends are insulated. The gas has a thermal conductivity of $k=0.018216$~W/(m$\cdot$K). At a Rayleigh number of 11 it does not convect, and the steady heat flow between the walls per unit depth is $k \, \Delta T \, H/L=1.457\times 10^{-3}$~kW/m. The two-dimensional domain is divided into sixteen meshes, so that mesh boundaries cross the cavity and small cut faces are linked to faces of other meshes. The cells are 125~$\mu$m wide, which puts the centers of many faces halfway between two whole micrometers, the unit in which FDS sorts the faces it matches across meshes.
+
+The heat flow at both walls is compared with the exact value in Fig.~\ref{fig:geom_tilted_cavity_conduction}. The test requires an agreement within 2~\% at the end of the run.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_tilted_cavity_conduction}
+   \caption[The \ct{geom_tilted_cavity_conduction} test case]{Heat flow per unit depth from the hot wall and to the cold wall of the \ct{geom_tilted_cavity_conduction} case.}
+   \label{fig:geom_tilted_cavity_conduction}
+\end{figure}
+
 \subsection{Burner on a Block Whose Edge Cells Are Blocked}
 \label{geom_burner_blocked_edges}
 \label{geom_burner_blocked_edges_N16_1mesh}
@@ -8223,6 +8368,30 @@ The heat release rate of the burner faces within a quarter of a cell of the top 
    \end{tabular*}
    \caption[The \ct{geom_burner_blocked_edges} test cases]{Heat release rate of the burner faces near the top plane and of all burner faces of a block whose edge cells are blocked, for the \ct{geom_burner_blocked_edges} cases, one mesh (left) and four meshes (right).}
    \label{fig:geom_burner_blocked_edges}
+\end{figure}
+
+\subsection{Blowing and Suction Through Faces of Blocked Cut Cells}
+\label{geom_bar_blowing_suction}
+\label{geom_bar_blowing_suction_shift_0p002_N20}
+\label{geom_bar_blowing_suction_shift_0p0095_N20}
+\label{geom_bar_blowing_suction_shift_0p0105_N20}
+\label{geom_bar_blowing_suction_30deg_N20}
+\label{geom_bar_blowing_suction_tilted_N20}
+
+When FDS blocks a small cut cell (Section~\ref{geom_burner_blocked_edges}), the faces it shares with neighboring gas cells become part of the \ct{GEOM} surface. If that surface has a normal velocity $u_0$ (\ct{VEL}), each of these faces takes the component along its own normal, $u_f=u_0\,\mathbf{n}_t\cdot\mathbf{n}_f$, where $\mathbf{n}_t$ is the normal of the \ct{GEOM} triangle it replaces and $\mathbf{n}_f$ that of the face. On a plane surface this preserves the volume flow. Near an edge of the \ct{GEOM} it may not, and FDS then adjusts the velocities so that the volume flow of the surface is $u_0$ times its area. The faces carry no tangential velocity, so where the surface is not aligned with the grid the momentum of the flow through them is approximate.
+
+The test cases have a bar, 1~m long and 0.25~m $\times$ 0.25~m in section, in a closed box 2~m $\times$ 1~m $\times$ 1~m with 5~cm cells. One end of the bar sucks and the other blows at 1~m/s; its sides are inert. In the three \ct{geom_bar_blowing_suction_shift} cases the bar is moved along its axis by a fraction $s$ of a cell, which leaves cut cells of thickness $s$ at the blowing end. They are blocked for $s=0.002$ and $s=0.0095$, but not for $s=0.0105$. The bar is turned 30\unit{\degree} about the vertical axis in \ct{geom_bar_blowing_suction_30deg_N20} and about an oblique axis in \ct{geom_bar_blowing_suction_tilted_N20}. In both, cut cells along the edges of its ends are blocked.
+
+The box is closed and the gas stays at the ambient temperature, so the volume flows in and out must balance: the mass of gas in the box and the background pressure must not change. Over the 2~s runs their largest changes must stay within $10^{-10}$~kg and $10^{-6}$~Pa. In the turned and tilted cases the volume flows of the sucking and of the blowing faces must each be 0.0625~m$^3$/s within a relative error of $10^{-5}$ at the end of the run. The results are shown in Fig.~\ref{fig:geom_bar_blowing_suction}.
+
+\begin{figure}[ht]
+   \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_bar_blowing_suction_mass} &
+      \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_bar_blowing_suction_pressure} \\
+      \multicolumn{2}{c}{\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_bar_blowing_suction_flow}}
+   \end{tabular*}
+   \caption[The \ct{geom_bar_blowing_suction} test cases]{Change of the mass of gas in the box (top left) and of the background pressure (top right) for the bar moved off the grid by $s$ of a cell, turned 30\unit{\degree} and tilted, and volume flows of the sucking and blowing faces of the turned and the tilted bar (bottom), for the \ct{geom_bar_blowing_suction} cases.}
+   \label{fig:geom_bar_blowing_suction}
 \end{figure}
 
 \FloatBarrier
