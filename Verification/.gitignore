@@ -5,6 +5,7 @@
 *.q
 *.bf
 *.csv
+!Turbulence/sem_reynolds_stress.csv
 *.png
 *.txt
 *.out

@@ -12003,6 +12003,7 @@ USE GEOMETRY_FUNCTIONS, ONLY : BLOCK_CELL,CIRCLE_CELL_INTERSECTION_AREA
 USE DEVICE_VARIABLES, ONLY : DEVICE
 USE CONTROL_VARIABLES, ONLY : CONTROL
 USE MISC_FUNCTIONS, ONLY: PROCESS_MESH_NEIGHBORHOOD
+USE TURBULENCE, ONLY: DFSEM_SET_PRINCIPAL_FRAME
 
 INTEGER :: N,N_TOTAL,NM,NNN,IOR,I1,I2,J1,J2,K1,K2,RGB(3),N_EDDY,II,JJ,KK,OBST_INDEX,N_EXPLICIT,N_IMPLICIT_VENTS,I_MODE,&
            N_ORIGINAL_VENTS,IC0,IC1,IC,EDDY_GAMMA2
@@ -12498,8 +12499,11 @@ MESH_LOOP_1: DO NM=1,NMESHES
                   ELSE
                      VT%TURBULENCE_INTENSITY = 0._EB
                      VT%R_IJ = REYNOLDS_STRESS
-                     VT%R_IJ = MAX(VT%R_IJ,1.E-10_EB)
-                     IF (ALL(ABS(REYNOLDS_STRESS)<TWENTY_EPSILON_EB)) THEN
+                     ! The lower triangle defines the symmetric covariance tensor.
+                     VT%R_IJ(1,2) = VT%R_IJ(2,1)
+                     VT%R_IJ(1,3) = VT%R_IJ(3,1)
+                     VT%R_IJ(2,3) = VT%R_IJ(3,2)
+                     IF (MAXVAL(ABS(VT%R_IJ))<=0._EB) THEN
                         WRITE(MESSAGE,'(3A)') 'ERROR(816): VENT ',TRIM(ID),&
                            ' TURBULENCE_INTENSITY or REYNOLDS_STRESS required for Synthetic Eddy Method.'
                         CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
@@ -12530,6 +12534,8 @@ MESH_LOOP_1: DO NM=1,NMESHES
                   END SELECT
                   VT%L_EDDY = L_EDDY/SQRT(REAL(EDDY_GAMMA2,EB))
                   VT%L_EDDY(1) = L_EDDY
+                  CALL DFSEM_SET_PRINCIPAL_FRAME(VT)
+                  IF (STOP_STATUS/=NO_STOP) RETURN
                ENDIF
 
                ! Check if the VENT is attached to a specific OBST
