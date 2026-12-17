@@ -1807,6 +1807,8 @@ The prescribed gas properties give a density of 1~kg/m$^3$ and a molecular kinem
 \clearpage
 \section{Synthetic Eddy Method Inlet Stresses}
 \label{sem_reynolds_stress}
+\label{sem_reynolds_stress_normal}
+\label{sem_reynolds_stress_shear}
 
 The \ct{sem_reynolds_stress} case verifies the inlet velocity covariances produced by the divergence-free synthetic eddy method~\cite{Poletto:2013}. A uniform mean flow of 1~\unit{m/s} enters a domain 0.24~m long with a 0.96~m square cross section, periodic lateral boundaries, and an open outlet. The inlet has 200 eddies with isotropic length scales of 0.15~m. Only the lower triangle of \ct{REYNOLDS_STRESS} is specified, defining the covariance tensor
 \begin{equation}
