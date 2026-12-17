@@ -1843,22 +1843,11 @@ MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       VT%V_EDDY = VT%V_EDDY*VT%EDDY_C1
       VT%W_EDDY = VT%W_EDDY*VT%EDDY_C1
 
-      ! subtract mean from normal components so that fluctuations do not affect global volume flow
-      SELECT CASE (ABS(VT%IOR))
-         CASE(1)
-            VT%U_EDDY = VT%U_EDDY - SUM(VT%U_EDDY)/SIZE(VT%U_EDDY)
-         CASE(2)
-            VT%V_EDDY = VT%V_EDDY - SUM(VT%V_EDDY)/SIZE(VT%V_EDDY)
-         CASE(3)
-            VT%W_EDDY = VT%W_EDDY - SUM(VT%W_EDDY)/SIZE(VT%W_EDDY)
-      END SELECT
-
    ENDDO VENT_APPLY_LOOP
 ENDDO MESH_APPLY_LOOP
 
-! Subtract the vent mean of the normal component so fluctuations do not
-! change volume flow. Must be global over TOTAL_INDEX (all mesh sections) 
-! to avod jumps at mesh interfaces
+! Subtract the mean normal fluctuation over all mesh sections of each TOTAL_INDEX
+! to preserve volume flow without introducing jumps at mesh interfaces.
 ALLOCATE(VENT_MEAN_SUM(N_VENT_TOTAL),SOURCE=0._EB)
 ALLOCATE(VENT_MEAN_CNT(N_VENT_TOTAL),SOURCE=0._EB)
 DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX

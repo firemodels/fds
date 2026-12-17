@@ -907,6 +907,12 @@ $QFDS -d Turbulence sem_par_leddy_p2.fds
 $QFDS -d Turbulence sem_atm_leddy_p2.fds
 $QFDS -d Turbulence sem_ramp_leddy_p2.fds
 $QFDS -d Turbulence sem_open_wind.fds
+$QFDS -d Turbulence sem_mesh_x.fds
+$QFDS -p 2 -d Turbulence sem_mesh_x_split.fds
+$QFDS -d Turbulence sem_mesh_y.fds
+$QFDS -p 2 -d Turbulence sem_mesh_y_split.fds
+$QFDS -d Turbulence sem_mesh_z.fds
+$QFDS -p 2 -d Turbulence sem_mesh_z_split.fds
 $QFDS -d Turbulence sem_reynolds_stress.fds
 $QFDS -d Turbulence ramp_prof_u_z.fds
 
