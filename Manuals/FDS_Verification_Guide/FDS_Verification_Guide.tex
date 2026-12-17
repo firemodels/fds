@@ -1875,6 +1875,22 @@ The principal stresses are approximately $(0.01447,\,0.01000,\,0.00553)$~\unit{m
 \end{figure}
 
 
+\subsection[Inlet Mesh Independence]{Inlet Mesh Independence}
+\label{sem_mesh_x}
+\label{sem_mesh_y}
+\label{sem_mesh_z}
+
+The \ct{sem_mesh_x}, \ct{sem_mesh_y}, and \ct{sem_mesh_z} cases compare synthetic eddy inlet velocities with the inlet normal aligned with each coordinate direction. Each inlet is 1~m square, with a mean speed of 1~m/s, 200 eddies, an eddy length of 0.2~m, and a turbulence intensity of 0.1. The grid spacing is 0.0625~m. A corresponding \ct{_split} case divides the inlet into sections of 6 and 10 cells, retaining the same cell locations and random seed. The single-mesh cases run on one MPI process and the split cases on two. The mean normal fluctuation is removed over the entire inlet, so the pointwise inlet velocities should be independent of the mesh partition.
+
+Each case runs three time steps of 0.001~s. Sixteen probes along a line crossing the mesh partition record the normal velocity at each step, giving 48 comparisons per inlet orientation. The probe lines vary in $y$, $z$, and $x$ for the $x$-, $y$-, and $z$-normal inlets, respectively; the other transverse coordinate is fixed at 0.53125~m. Dataplot compares the paired outputs directly, with an absolute tolerance of $10^{-10}$~m/s at every sample. Figure~\ref{fig:sem_mesh_inlet} shows the inlet profiles.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/sem_mesh_inlet}
+\caption[Synthetic eddy inlet mesh independence]{\label{fig:sem_mesh_inlet} Normal inlet velocity on one mesh (lines) and two mesh sections (symbols), for all three inlet orientations and time steps.}
+\end{figure}
+
+
 \section{Jet Centerline Velocity Decay}
 
 \textbf{Gregor J\"ager, BFT Cognos GmbH, Germany}\\
