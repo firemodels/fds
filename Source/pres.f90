@@ -2184,6 +2184,13 @@ CF_LOOP_1 : DO ICF = 1,MESHES(NM)%N_CUTFACE_MESH
 ENDDO CF_LOOP_1
 ENDIF CC_IF_1
 
+! A cell with no open face, such as the only cell of a pocket sealed by solids, has no coupling. Store its diagonal
+! so the row is part of the matrix; the gauge row of an indefinite zone is then set to one.
+DO IROW=1,NUNKH
+   IF (NNZ_H_MAT(IROW)>0) CYCLE
+   NNZ_H_MAT(IROW) = 1
+   JD_H_MAT(1,IROW)= IROW
+ENDDO
 
 ! 3. Finally bring back indexes associated with faces to their JD(:,:) matrix.
 ! Regular Faces, loop is similar to before:
