@@ -6691,8 +6691,18 @@ DEVICE_LOOP: DO N=1,N_DEVC
 
    SDV%VALUE_1 = 0._EB
    SDV%VALUE_2 = 0._EB
-   IF (DV%SPATIAL_STATISTIC(1:3)=='MAX') SDV%VALUE_1 = -HUGE(0.0_EB) + 1.0_EB
-   IF (DV%SPATIAL_STATISTIC(1:3)=='MIN') SDV%VALUE_1 =  HUGE(0.0_EB) - 1.0_EB
+   IF (DV%SPATIAL_STATISTIC(1:3)=='MAX') THEN
+      SDV%VALUE_1 = -HUGE(0.0_EB) + 1.0_EB
+      SDV%VALUE_2 = REAL(SDV%MESH,EB)
+      IF (DV%SPATIAL_STATISTIC=='MAX X' .OR. DV%SPATIAL_STATISTIC=='MAX Y' .OR. DV%SPATIAL_STATISTIC=='MAX Z') &
+         SDV%VALUE_3 = -HUGE(0.0_EB)
+   ENDIF
+   IF (DV%SPATIAL_STATISTIC(1:3)=='MIN') THEN
+      SDV%VALUE_1 =  HUGE(0.0_EB) - 1.0_EB
+      SDV%VALUE_2 = REAL(SDV%MESH,EB)
+      IF (DV%SPATIAL_STATISTIC=='MIN X' .OR. DV%SPATIAL_STATISTIC=='MIN Y' .OR. DV%SPATIAL_STATISTIC=='MIN Z') &
+         SDV%VALUE_3 = HUGE(0.0_EB)
+   ENDIF    
 
    ! Select hvac or gas phase or solid phase output quantity
 
@@ -6812,7 +6822,7 @@ DEVICE_LOOP: DO N=1,N_DEVC
                                                  REAC_INDEX=DV%REAC_INDEX,DEVC_INDEX=N)
 
             CASE DEFAULT GAS_STATS_SELECT
-
+            
                K_DEVICE_CELL_LOOP: DO K=SDV%K1,SDV%K2
                   J_DEVICE_CELL_LOOP: DO J=SDV%J1,SDV%J2
                      I_DEVICE_CELL_LOOP: DO I=SDV%I1,SDV%I2
@@ -6872,18 +6882,42 @@ DEVICE_LOOP: DO N=1,N_DEVC
                                     CASE('MAX','MAXLOC X','MAXLOC Y','MAXLOC Z')
                                        IF (VALUE>SDV%VALUE_1) THEN
                                           SDV%VALUE_1 = VALUE
-                                          SDV%VALUE_2 = REAL(SDV%MESH,EB)
                                           IF (DV%SPATIAL_STATISTIC=='MAXLOC X') SDV%VALUE_3 = XC(I)
                                           IF (DV%SPATIAL_STATISTIC=='MAXLOC Y') SDV%VALUE_3 = YC(J)
                                           IF (DV%SPATIAL_STATISTIC=='MAXLOC Z') SDV%VALUE_3 = ZC(K)
                                        ENDIF
+                                    CASE('MAX X','MAX Y','MAX Z')
+                                       IF (DV%SPATIAL_STATISTIC=='MAX X' .AND. XC(I) > SDV%VALUE_3) THEN
+                                          SDV%VALUE_1 = VALUE
+                                          SDV%VALUE_3 = XC(I)
+                                       ENDIF
+                                       IF (DV%SPATIAL_STATISTIC=='MAX Y' .AND. YC(J) > SDV%VALUE_3) THEN
+                                          SDV%VALUE_1 = VALUE
+                                          SDV%VALUE_3 = YC(J)
+                                       ENDIF
+                                       IF (DV%SPATIAL_STATISTIC=='MAX Z' .AND. ZC(K) > SDV%VALUE_3) THEN
+                                          SDV%VALUE_1 = VALUE
+                                          SDV%VALUE_3 = ZC(K)
+                                       ENDIF
                                     CASE('MIN','MINLOC X','MINLOC Y','MINLOC Z')
                                        IF (VALUE<SDV%VALUE_1) THEN
                                           SDV%VALUE_1 = VALUE
-                                          SDV%VALUE_2 = REAL(SDV%MESH,EB)
                                           IF (DV%SPATIAL_STATISTIC=='MINLOC X') SDV%VALUE_3 = XC(I)
                                           IF (DV%SPATIAL_STATISTIC=='MINLOC Y') SDV%VALUE_3 = YC(J)
                                           IF (DV%SPATIAL_STATISTIC=='MINLOC Z') SDV%VALUE_3 = ZC(K)
+                                       ENDIF
+                                    CASE('MIN X','MIN Y','MIN Z')
+                                       IF (DV%SPATIAL_STATISTIC=='MIN X' .AND. XC(I) < SDV%VALUE_3) THEN
+                                          SDV%VALUE_1 = VALUE
+                                          SDV%VALUE_3 = XC(I)
+                                       ENDIF
+                                       IF (DV%SPATIAL_STATISTIC=='MIN Y' .AND. YC(J) < SDV%VALUE_3) THEN
+                                          SDV%VALUE_1 = VALUE
+                                          SDV%VALUE_3 = YC(J)
+                                       ENDIF
+                                       IF (DV%SPATIAL_STATISTIC=='MIN Z' .AND. ZC(K) < SDV%VALUE_3) THEN
+                                          SDV%VALUE_1 = VALUE
+                                          SDV%VALUE_3 = ZC(K)
                                        ENDIF
                                     CASE('MEAN')
                                        SDV%VALUE_1 = SDV%VALUE_1 + VALUE
@@ -7024,19 +7058,47 @@ IF (DV%SPATIAL_STATISTIC/='null' .AND. (VALUE <= DV%QUANTITY_RANGE(2) .AND. VALU
       CASE('MAX','MAXLOC X','MAXLOC Y','MAXLOC Z')
          IF (VALUE>SDV%VALUE_1) THEN
             SDV%VALUE_1 = VALUE
-            SDV%VALUE_2 = REAL(SDV%MESH,EB)
             IF (DV%SPATIAL_STATISTIC=='MAXLOC X') SDV%VALUE_3 = X_CENTER
             IF (DV%SPATIAL_STATISTIC=='MAXLOC Y') SDV%VALUE_3 = Y_CENTER
             IF (DV%SPATIAL_STATISTIC=='MAXLOC Z') SDV%VALUE_3 = Z_CENTER
          ENDIF
+      CASE('MAX X','MAX Y','MAX Z')
+            SDV%VALUE_1 = VALUE
+            SDV%VALUE_2 = REAL(SDV%MESH,EB)
+            IF (DV%SPATIAL_STATISTIC=='MAX X' .AND. X_CENTER > SDV%VALUE_3) THEN
+               SDV%VALUE_1 = VALUE
+               SDV%VALUE_3 = X_CENTER
+            ENDIF
+            IF (DV%SPATIAL_STATISTIC=='MAX Y' .AND. Y_CENTER > SDV%VALUE_3) THEN
+               SDV%VALUE_1 = VALUE
+               SDV%VALUE_3 = Y_CENTER
+            ENDIF
+            IF (DV%SPATIAL_STATISTIC=='MAX Z' .AND. Z_CENTER > SDV%VALUE_3) THEN
+               SDV%VALUE_1 = VALUE
+               SDV%VALUE_3 = Z_CENTER
+            ENDIF 
       CASE('MIN','MINLOC X','MINLOC Y','MINLOC Z')
          IF (VALUE<SDV%VALUE_1) THEN
             SDV%VALUE_1 = VALUE
-            SDV%VALUE_2 = REAL(SDV%MESH,EB)
             IF (DV%SPATIAL_STATISTIC=='MINLOC X') SDV%VALUE_3 = X_CENTER
             IF (DV%SPATIAL_STATISTIC=='MINLOC Y') SDV%VALUE_3 = Y_CENTER
             IF (DV%SPATIAL_STATISTIC=='MINLOC Z') SDV%VALUE_3 = Z_CENTER
          ENDIF
+      CASE('MIN X','MIN Y','MIN Z')
+            SDV%VALUE_1 = VALUE
+            SDV%VALUE_2 = REAL(SDV%MESH,EB)
+            IF (DV%SPATIAL_STATISTIC=='MIN X' .AND. X_CENTER < SDV%VALUE_3) THEN
+               SDV%VALUE_1 = VALUE
+               SDV%VALUE_3 = X_CENTER
+            ENDIF
+            IF (DV%SPATIAL_STATISTIC=='MIN Y' .AND. Y_CENTER < SDV%VALUE_3) THEN
+               SDV%VALUE_1 = VALUE
+               SDV%VALUE_3 = Y_CENTER
+            ENDIF
+            IF (DV%SPATIAL_STATISTIC=='MIN Z' .AND. Z_CENTER < SDV%VALUE_3) THEN
+               SDV%VALUE_1 = VALUE
+               SDV%VALUE_3 = Z_CENTER
+            ENDIF 
       CASE('MEAN')
          SDV%VALUE_1 = SDV%VALUE_1 + VALUE*PWT
          SDV%VALUE_2 = SDV%VALUE_2 + PWT

@@ -4532,14 +4532,28 @@ EXCHANGE_DEVICE: IF (N_DEVC>0) THEN
                   TC_ARRAY(N+2*N_DEVC) = TC_ARRAY(N+2*N_DEVC) + SDV%VALUE_3
                   TC_ARRAY(N+3*N_DEVC) = TC_ARRAY(N+3*N_DEVC) + SDV%VALUE_4
                CASE(2)
+                  IF (VERIFY(DV%SPATIAL_STATISTIC(5:5),'XYZ')==0) THEN
+                     IF (SDV%VALUE_3 < TC2_ARRAY(1,N)) THEN
+                        TC2_ARRAY(1,N) = SDV%VALUE_3
+                        TC2_ARRAY(2,N) = SDV%VALUE_2
+                     ENDIF
+                  ELSE
                   IF (SDV%VALUE_1<TC2_ARRAY(1,N)) THEN
                      TC2_ARRAY(1,N) = SDV%VALUE_1
                      TC2_ARRAY(2,N) = SDV%VALUE_2
                   ENDIF
+                  ENDIF
                CASE(3)
-                  IF (SDV%VALUE_1>TC2_ARRAY(1,N)) THEN
-                     TC2_ARRAY(1,N) = SDV%VALUE_1
-                     TC2_ARRAY(2,N) = SDV%VALUE_2
+                  IF (VERIFY(DV%SPATIAL_STATISTIC(5:5),'XYZ')==0) THEN
+                     IF (SDV%VALUE_3 > TC2_ARRAY(1,N)) THEN
+                        TC2_ARRAY(1,N) = SDV%VALUE_3
+                        TC2_ARRAY(2,N) = SDV%VALUE_2
+                     ENDIF
+                  ELSE
+                     IF (SDV%VALUE_1>TC2_ARRAY(1,N)) THEN
+                        TC2_ARRAY(1,N) = SDV%VALUE_1
+                        TC2_ARRAY(2,N) = SDV%VALUE_2
+                     ENDIF
                   ENDIF
             END SELECT
          ENDDO
@@ -4576,7 +4590,22 @@ EXCHANGE_DEVICE: IF (N_DEVC>0) THEN
 
          ! Special case for MINLOC or MAXLOC
 
-         IF (OP_INDEX>1 .AND. (DV%SPATIAL_STATISTIC(1:6)=='MINLOC'.OR.DV%SPATIAL_STATISTIC(1:6)=='MAXLOC')) THEN
+         IF (OP_INDEX>1 .AND. (DV%SPATIAL_STATISTIC(1:6)=='MINLOC'.OR.DV%SPATIAL_STATISTIC(1:6)=='MAXLOC' .OR. &
+                               DV%SPATIAL_STATISTIC(1:5)=='MAX X' .OR. DV%SPATIAL_STATISTIC(1:5)=='MIN X' .OR. &
+                               DV%SPATIAL_STATISTIC(1:5)=='MAX Y' .OR. DV%SPATIAL_STATISTIC(1:5)=='MIN Y' .OR. &
+                               DV%SPATIAL_STATISTIC(1:5)=='MAX Z' .OR. DV%SPATIAL_STATISTIC(1:5)=='MIN Z')) THEN
+            IF (TC2_ARRAY(2,N)<1._EB .OR. TC2_ARRAY(2,N)>NMESHES) THEN
+               IF (DV%SPATIAL_STATISTIC=='MINLOC X' .OR. DV%SPATIAL_STATISTIC=='MAXLOC X') DV%VALUE_1 = 0.5_EB*(DV%XI1+DV%XI2)
+               IF (DV%SPATIAL_STATISTIC=='MINLOC Y' .OR. DV%SPATIAL_STATISTIC=='MAXLOC Y') DV%VALUE_1 = 0.5_EB*(DV%YI1+DV%YI2)
+               IF (DV%SPATIAL_STATISTIC=='MINLOC Z' .OR. DV%SPATIAL_STATISTIC=='MAXLOC Z') DV%VALUE_1 = 0.5_EB*(DV%ZI1+DV%ZI2)
+               IF (DV%SPATIAL_STATISTIC=='MIN X') DV%VALUE_1 = DV%XI2
+               IF (DV%SPATIAL_STATISTIC=='MIN Y') DV%VALUE_1 = DV%YI2
+               IF (DV%SPATIAL_STATISTIC=='MIN Z') DV%VALUE_1 = DV%ZI2
+               IF (DV%SPATIAL_STATISTIC=='MAX X') DV%VALUE_1 = DV%XI1
+               IF (DV%SPATIAL_STATISTIC=='MAX Y') DV%VALUE_1 = DV%YI1
+               IF (DV%SPATIAL_STATISTIC=='MAX Z') DV%VALUE_1 = DV%ZI1
+               CYCLE DEVICE_LOOP_2
+            ENDIF
             NO_NEED_TO_RECV = .FALSE.
             DO NN=1,DV%N_SUBDEVICES
                SDV => DV%SUBDEVICE(NN)
