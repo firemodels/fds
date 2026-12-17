@@ -2057,16 +2057,21 @@ W_ADD = VT%DFSEM_ROT(3,1)*UPR(1) + VT%DFSEM_ROT(3,2)*UPR(2) + VT%DFSEM_ROT(3,3)*
 END SUBROUTINE EDDY_VELOCITY_CONTRIB
 
 
-SUBROUTINE DFSEM_SET_PRINCIPAL_FRAME(VT)
+SUBROUTINE DFSEM_SET_PRINCIPAL_FRAME(VT,EDDY_GAMMA2)
 
-! Validate the stress tensor and eddy lengths, then store the principal-stress coordinates.
+! Select or validate the eddy shape, then store the principal-stress coordinates and lengths.
 
 TYPE(VENTS_TYPE), INTENT(INOUT) :: VT
+INTEGER, INTENT(IN) :: EDDY_GAMMA2
 
 REAL(EB) :: R_LOC(3,3),Q_LOC(3,3),LAMBDA(3),STRESS_SCALE,SCALED_STRESS(3),SLOS2
 REAL(EB), PARAMETER :: STRESS_TOL=100._EB*EPSILON(1._EB)
-CHARACTER(MESSAGE_LENGTH) :: MESSAGE
-INTEGER :: J
+CHARACTER(2*MESSAGE_LENGTH) :: MESSAGE
+CHARACTER(64) :: EDDY_SHAPE
+CHARACTER(24) :: COMPATIBLE_GAMMA2
+CHARACTER(1) :: GAMMA2_VALUE
+INTEGER :: GAMMA2
+LOGICAL :: COMPATIBLE_SHAPE(8)
 
 ! Normalize to make the eigenvalue and realizability tolerances relative to the input stresses.
 STRESS_SCALE = MAXVAL(ABS(VT%R_IJ))
@@ -2080,16 +2085,46 @@ ENDIF
 LAMBDA = MAX(LAMBDA,0._EB)
 
 ! Poletto realizability requires nonnegative eddy-intensity variances in all principal directions.
-SCALED_STRESS = LAMBDA*(VT%L_EDDY(1)/VT%L_EDDY)**2
-SLOS2 = SUM(SCALED_STRESS)
-DO J=1,3
-   IF (SLOS2-2._EB*SCALED_STRESS(J)<-STRESS_TOL*SLOS2) THEN
-      WRITE(MESSAGE,'(3A,I0,A)') 'ERROR: VENT ',TRIM(VT%ID), &
-         ' DFSEM eddy-intensity variance is negative in principal direction ',J, &
-         '. Choose a compatible EDDY_GAMMA2 or revise REYNOLDS_STRESS.'
-      CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
-   ENDIF
+DO GAMMA2=1,8
+   SCALED_STRESS(1) = LAMBDA(1)
+   SCALED_STRESS(2:3) = LAMBDA(2:3)*REAL(GAMMA2,EB)
+   SLOS2 = SUM(SCALED_STRESS)
+   COMPATIBLE_SHAPE(GAMMA2) = ALL(SLOS2-2._EB*SCALED_STRESS>=-STRESS_TOL*SLOS2)
 ENDDO
+IF (.NOT.ANY(COMPATIBLE_SHAPE)) THEN
+   WRITE(MESSAGE,'(3A)') 'ERROR: VENT ',TRIM(VT%ID), &
+      ': no EDDY_GAMMA2 value from 1 to 8 is compatible with the specified REYNOLDS_STRESS tensor.'
+   MESSAGE = TRIM(MESSAGE)//NEW_LINE('A')//'Revise REYNOLDS_STRESS; the supported DFSEM eddy shapes cannot realize this tensor.'
+   CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
+ENDIF
+
+VT%EDDY_GAMMA2 = EDDY_GAMMA2
+IF (EDDY_GAMMA2==1) THEN
+   ! Choose the least elongated supported shape that can realize the prescribed stresses.
+   DO GAMMA2=1,8
+      IF (.NOT.COMPATIBLE_SHAPE(GAMMA2)) CYCLE
+      VT%EDDY_GAMMA2 = GAMMA2
+      EXIT
+   ENDDO
+ENDIF
+
+INCOMPATIBLE_EDDY_SHAPE: IF (.NOT.COMPATIBLE_SHAPE(VT%EDDY_GAMMA2)) THEN
+   WRITE(EDDY_SHAPE,'(A,I0,A)') 'elongated eddies (EDDY_GAMMA2=',EDDY_GAMMA2,')'
+   COMPATIBLE_GAMMA2 = ''
+   DO GAMMA2=1,8
+      IF (.NOT.COMPATIBLE_SHAPE(GAMMA2)) CYCLE
+      WRITE(GAMMA2_VALUE,'(I0)') GAMMA2
+      IF (LEN_TRIM(COMPATIBLE_GAMMA2)>0) COMPATIBLE_GAMMA2 = TRIM(COMPATIBLE_GAMMA2)//', '
+      COMPATIBLE_GAMMA2 = TRIM(COMPATIBLE_GAMMA2)//' '//GAMMA2_VALUE
+   ENDDO
+   WRITE(MESSAGE,'(5A)') 'ERROR: VENT ',TRIM(VT%ID),': ',TRIM(EDDY_SHAPE), &
+      ' are inconsistent with the specified REYNOLDS_STRESS tensor.'
+   MESSAGE = TRIM(MESSAGE)//NEW_LINE('A')// &
+      'Omit EDDY_GAMMA2 for automatic selection, or specify one of:'//TRIM(COMPATIBLE_GAMMA2)//'.'
+   MESSAGE = TRIM(MESSAGE)//NEW_LINE('A')//'EDDY_GAMMA2 is the squared eddy length-to-width ratio.'
+   CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
+ENDIF INCOMPATIBLE_EDDY_SHAPE
+VT%L_EDDY(2:3) = VT%L_EDDY(1)/SQRT(REAL(VT%EDDY_GAMMA2,EB))
 LAMBDA = LAMBDA*STRESS_SCALE
 
 VT%R_IJ = 0._EB

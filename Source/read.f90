@@ -12757,13 +12757,16 @@ MESH_LOOP_1: DO NM=1,NMESHES
                   ! L_EDDY is interpreted in principal-stress coordinates:
                   ! sigma_1 = L_EDDY (dominant stress direction), with sigma_2=sigma_3=sigma_1/gamma,
                   ! gamma = sqrt(EDDY_GAMMA2).
-                  ! C2 from Poletto et al. 2013 Table 1, indexed by gamma^2.
                   IF (EDDY_GAMMA2<1 .OR. EDDY_GAMMA2>8) THEN
                      WRITE(MESSAGE,'(3A)') 'ERROR: VENT ',TRIM(ID), &
                         ' EDDY_GAMMA2 must be an integer from 1 to 8.'
                      CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
                   ENDIF
-                  SELECT CASE(EDDY_GAMMA2)
+                  VT%L_EDDY = L_EDDY
+                  CALL DFSEM_SET_PRINCIPAL_FRAME(VT,EDDY_GAMMA2)
+                  IF (STOP_STATUS/=NO_STOP) RETURN
+                  ! C2 from Poletto et al. 2013 Table 1, indexed by gamma^2.
+                  SELECT CASE(VT%EDDY_GAMMA2)
                      CASE(1); VT%EDDY_C2 = 2.0_EB
                      CASE(2); VT%EDDY_C2 = 1.875_EB
                      CASE(3); VT%EDDY_C2 = 1.737_EB
@@ -12773,10 +12776,6 @@ MESH_LOOP_1: DO NM=1,NMESHES
                      CASE(7); VT%EDDY_C2 = 0.806_EB
                      CASE(8); VT%EDDY_C2 = 1.5_EB
                   END SELECT
-                  VT%L_EDDY = L_EDDY/SQRT(REAL(EDDY_GAMMA2,EB))
-                  VT%L_EDDY(1) = L_EDDY
-                  CALL DFSEM_SET_PRINCIPAL_FRAME(VT)
-                  IF (STOP_STATUS/=NO_STOP) RETURN
                ENDIF
 
                ! Check if the VENT is attached to a specific OBST

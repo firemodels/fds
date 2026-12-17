@@ -2776,6 +2776,7 @@ TYPE(SPECIES_MIXTURE_TYPE),POINTER :: SM
 TYPE(PROPERTY_TYPE), POINTER :: PY
 TYPE(ISOSURFACE_FILE_TYPE), POINTER :: IS
 TYPE(BOUNDARY_FILE_TYPE), POINTER :: BF
+TYPE(VENTS_TYPE), POINTER :: VT
 TYPE(DEVICE_TYPE), POINTER :: DV
 TYPE(SLICE_TYPE), POINTER :: SL
 TYPE(MATERIAL_TYPE),POINTER :: ML
@@ -3429,6 +3430,22 @@ PROPERTY_LOOP: DO N=1,N_PROP
    END SELECT
    WRITE(LU_OUTPUT,'(A,A   )') '     Smokeview ID                ', TRIM(PY%SMOKEVIEW_ID(1))
 ENDDO PROPERTY_LOOP
+
+! Report the eddy shape in principal-stress coordinates for each turbulent vent section.
+
+IF (SYNTHETIC_EDDY_METHOD) THEN
+   WRITE(LU_OUTPUT,'(//A/)') ' Synthetic Eddy Method'
+   DO NM=1,NMESHES
+      M => MESHES(NM)
+      DO N=1,M%N_VENT
+         VT => M%VENTS(N)
+         IF (VT%N_EDDY==0) CYCLE
+         WRITE(LU_OUTPUT,'(A,I0,2A)') '    Mesh ',NM,', VENT: ',TRIM(VT%ID)
+         WRITE(LU_OUTPUT,'(A,I0)') '    EDDY_GAMMA2: ',VT%EDDY_GAMMA2
+         WRITE(LU_OUTPUT,'(A,3ES13.5)') '    Principal eddy lengths (m): ',VT%L_EDDY
+      ENDDO
+   ENDDO
+ENDIF
 
 ! Write out maximum and minimum density and temperature
 
