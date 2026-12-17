@@ -594,7 +594,17 @@ Since calculations can extend to hours or days, there is a restart feature in FD
 
 It is also possible to control the stop time and the time restart files are dumped by using control functions as described in Sec.~\ref{info:CTRL}.
 
+\section{Adjusting Simulation Time and Output Intervals}
 
+To stop the simulation at a specific timestep number, create a \ct{CHID.stop} (or \ct{CHID_cat.stop} if \ct{CATF} was used) with an integer value as the first line. FDS will stop execution at that timestep nmumber.
+
+To change the simulation time use \ct{TIME} with \ct{T_END=new end time} in the \ct{.stop} file (see Sec.~\ref{info:TIME}). If the new end time is less than the current end time, no changes to output timings will be made; you will just get fewer lines or frames output. If the new end time is larger, changes to output timings will be made based on the \ct{DUMP} inputs (see Sec.~\ref{info:DT_DUMP}). For outputs using \ct{NFRAMES}, new output timings will be made as if that \ct{T_END} value was originally used. For example, if the end time was doubled, new outputs would occur at twice the time intervals.  For outputs using any of the \ct{DT_file type} inputs on \ct{DUMP}, those timings would be preserved.  Specifying a \ct{T_END} will override any timestep stopping point.
+
+Output intervals can be changed by having a \ct{DUMP} input in the \ct{.stop} file with some combination of the available \ct{NFRAMES} and \ct{DT_file type} inputs for \ct{DUMP}.  
+
+Both \ct{TIME} and \ct{DUMP} can be specified.  
+
+Adjustments can be done more than once; however, this requires deleting the old \ct{.stop} file and waiting at least on timestep before creating the new \ct{CHID.stop} file. Output interval adjustments in this case would be based on the current end time and output specifications rather than those from the original input file.
 
 
 \chapter{User Support}
@@ -848,7 +858,17 @@ Between job stops and restarts, major changes cannot be made in the calculation 
 
 Since the restart capability has been used infrequently by the developers, it should be considered a fragile construct. Examine the output to ensure that no sudden or unexpected events occur during the stop and restart.
 
+\section{Adjusting Simulation Time and Output Intervals}
 
+To stop the simulation at a specific time step, create a \ct{CHID.stop} (or \ct{CHID_cat.stop} if \ct{CATF} was used) with an integer value as the first line. FDS will stop execution at that timestep.
+
+To change the simulation time use \ct{TIME} with \ct{T_END} in the \ct{.stop} file (see Sec.~\ref{info:TIME}). If the \ct{T_END} is less than the current \ct{T_END}, no changes to output timings will be made; you will just get fewer lines or frames output. If the new \ct{T_END} is larger, changes to output timings will be made based on the \ct{DUMP} inputs (see Sec.~\ref{info:DT_DUMP}). For outputs using \ct{NFRAMES}, new output timings will be made as if that \ct{T_END} value was originally used. For example, if the end time was doubled, new outputs would now occur at twice the current time intervals. For outputs using any of the \ct{DT_file type} inputs on \ct{DUMP}, those timings will be preserved. Specifying a \ct{T_END} will override any timestep stopping point.
+
+Output intervals can be changed by having a \ct{DUMP} input in the \ct{.stop} file with some combination of \ct{NFRAMES} and the \ct{DT_file type} inputs for \ct{DUMP}.  
+
+Both \ct{TIME} and \ct{DUMP} can be specified in the \ct{.stop} file.  
+
+Adjustments can be done more than once; however, this requires deleting the old \ct{.stop} file and waiting at least on timestep before creating the new \ct{CHID.stop} file. Output interval adjustments in this case would be based on the current end time and output specifications rather than those from the original input file.
 
 
 \chapter{Setting the Bounds of Time and Space}
@@ -14467,7 +14487,7 @@ Keyword             & Type     & Description                      & Units       
 895 \> \ct{DEVC ... uses invalid gas phase SPATIAL_STATISTIC.} \> Section~\ref{info:statistics} \\
 896 \> \ct{DEVC ... requires XB for SPATIAL_STATISTIC.} \> Section~\ref{info:statistics} \\
 897 \> \ct{DEVC ... NODE 1 = NODE 2.} \> Section~\ref{info:hvacoutputquantities} \\
-898 \> \ct{DEVC ... should not use XYZ or XB for an HVAC output QUANTITY.} \> Section~\ref{info:hvacoutputquantities} \\
+898 \> \ct{DEVC ... do not use XYZ or XB for an HVAC or CONTROL output QUANTITY.} \> Section~\ref{info:hvacoutputquantities} \\
 899 \> \ct{DEVC ... ID should not contain a comma.} \> Section~\ref{info:DEVC} \\
 \>                                                                                \>                          \\
 901 \> \ct{CTRL ... must have a FUNCTION_TYPE.} \> Section~\ref{info:basic_control} \\
