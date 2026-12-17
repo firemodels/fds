@@ -13,6 +13,6 @@
 &RAMP ID='ramp sin', CTRL_ID_DEP='sin(2*pi*(t-t0)/10)' /
 
 &CTRL ID='writer', FUNCTION_TYPE='CUSTOM', RAMP_ID='ramp sin', INPUT_ID='t' /
-&DEVC ID='sin function', XYZ=0,0,0, QUANTITY='CONTROL VALUE', CTRL_ID='writer', UNITS='--' /
+&DEVC ID='sin function', QUANTITY='CONTROL VALUE', CTRL_ID='writer', UNITS='--' /
 
 &TAIL /
