@@ -4187,7 +4187,7 @@ SPECIES_LOOP: DO Z_INDEX = 1,N_TRACKED_SPECIES
                   ELSEIF (TMP_DROP_NEW>T_BOIL_EFF) THEN
                      ! If the PARTICLE temperature reaches boiling, use only enough energy from gas to vaporize liquid
                      ITMP = NINT(TMP_DROP)
-                     C_DROP2 = SUM(SS%C_P_L(MIN(ITMP,I_BOIL):MAX(ITMP,ITMP2)))/REAL(ABS(I_BOIL-ITMP)+1,EB)
+                     C_DROP2 = SUM(SS%C_P_L(MIN(ITMP,I_BOIL):MAX(ITMP,I_BOIL)))/REAL(ABS(I_BOIL-ITMP)+1,EB)
                      M_VAP  = MAX(0._EB,MIN(M_DROP,(Q_TOT-M_DROP*C_DROP2*(T_BOIL_EFF-TMP_DROP))/ &
                               (H_V-C_DROP2*(T_BOIL_EFF-TMP_DROP))))
                      IF (M_VAP == M_DROP) THEN
