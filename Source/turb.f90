@@ -1191,7 +1191,8 @@ BOUNDARY_LAYER_CODE = LAMINAR_SMOOTH
 
 ! Step 2: compute turbulent (LES) stress
 
-LES_IF: IF (SIM_MODE/=DNS_MODE) THEN
+! Retain no slip when sand-grain roughness exceeds the distance to the velocity sample.
+LES_IF: IF (SIM_MODE/=DNS_MODE .AND. S<=Y_EXTERNAL_POINT) THEN
 
    ! NOTE: 2 iterations converges TAU_W to roughly 5 % residual error
    !       3 iterations converges TAU_W to roughly 1 % residual error

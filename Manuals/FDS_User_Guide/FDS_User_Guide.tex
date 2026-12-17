@@ -6873,7 +6873,7 @@ The Obukhov length, $L$, can be chosen from Table~\ref{OL}. Suggested values of 
 
 \begin{warning}
     \centering
-    WARNING: It is not recommended to use MO theory in highly resolved LES where the grid resolution near the surface is smaller than the sand grain roughness \cite{Basu:2017}.  In this situation, FDS will fall back on using a \ct{NO_SLIP} boundary to compute the wall stress.
+    WARNING: It is not recommended to use MO theory in highly resolved LES where the wall-normal distance from the surface to the velocity sampling point is smaller than the sand grain roughness \cite{Basu:2017}.  In this situation, FDS will fall back on using a \ct{NO_SLIP} boundary to compute the wall stress.
 \end{warning}
 
 The scaling potential temperature, $\theta_*$, can be obtained from the relation:

@@ -894,6 +894,8 @@ $QFDS -d Turbulence mu0_32.fds
 $QFDS -d Turbulence deardorff_32.fds
 $QFDS -d Turbulence deardorff_64.fds
 $QFDS -d Turbulence tensor_diffusivity.fds
+$QFDS -d Turbulence wall_model_rough.fds
+$QFDS -d Turbulence geom_wall_model_rough.fds
 $QFDS -d Turbulence vreman_32.fds
 $QFDS -d Turbulence vreman_64.fds
 $QFDS -d Turbulence wale_32.fds
