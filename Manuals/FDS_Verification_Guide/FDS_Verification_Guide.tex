@@ -2136,6 +2136,22 @@ In FDS, $\tau_w$ is obtained only from the wall model. The resolution of the wal
 \end{figure}
 
 
+\section[Rough-Wall No-Slip Limit]{Rough-Wall No-Slip Limit}
+\label{wall_model_rough}
+\label{geom_wall_model_rough}
+\label{wall_model_rough_utau}
+
+The cases \ct{wall_model_rough} and \ct{geom_wall_model_rough} compare the automatic no-slip boundary condition for large surface roughness with an explicit \ct{NO_SLIP=T} surface. Each case contains three independent meshes with 0.1~m cells and a streamwise background wind of 1~m/s. The Cartesian case uses an \ct{OBST} with its upper surface at $z=0$ and \ct{Z_0=0.05}~m. The cut-cell case uses a \ct{GEOM} with its upper surface at $z=0.075$~m and \ct{Z_0=0.0625}~m. A third mesh uses \ct{ROUGHNESS=0.075}~m in the Cartesian case and \ct{ROUGHNESS=0.10}~m in the cut-cell case. These values lie between half and one local wall-normal sampling width, checking the cutoff $s>\Delta n/2$. The remaining exposed boundaries are open, and all meshes run on one MPI process.
+
+Three velocity probes per mesh record ten time steps of 0.001~s. The Cartesian probe heights are $z=0.05$, 0.15, and 0.25~m; the cut-cell probe heights are $z=0.085$, 0.15, and 0.25~m. A wall device also records the Cartesian friction velocity. Every recorded value is compared with its explicit no-slip counterpart with an absolute tolerance of $10^{-10}$~m/s. The velocity devices subtract the fixed initial velocity $U_0=1$~m/s using \ct{CONVERSION_ADDEND=-1}. Figure~\ref{fig:wall_model_rough} shows the velocity change $U-U_0$ in mm/s.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/wall_model_rough}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_wall_model_rough}
+\caption[Rough-wall no-slip limit]{\label{fig:wall_model_rough} Velocity changes from the initial velocity $U_0=1$~m/s with automatic roughness fallback for large roughness (filled symbols) and roughness near the cutoff (plus signs), compared with explicit no slip (lines), for Cartesian walls (left) and cut faces (right). Black, red, and blue denote probes in order of increasing height.}
+\end{figure}
+
 \section{Heated Channel Flow}
 
 The simulation of turbulent channel flow (Re$_{\tau}=180$) with a heat source was performed to verify the log law near-wall model for heat transfer \cite{FDS_Tech_Guide}. The height of the channel is $H=2$ m, the width is $W=6$ m, and the length is $L=12$ m. There are 96 cells in the stream-wise direction ($\delta x = 0.125$ m) and 48 cells in the spanwise and wall-normal directions ($\delta y=\delta z=0.125$ m).  The midpoint of the first cell in viscous units is $z^+ \approx 18$, putting the first velocity unknown within the buffer layer. For this reason, the dynamic Smagorinsky SGS model is used for the residual stress. Additionally, these cases were run with (\ct{SIMULATION_MODE='LES'} on \ct{MISC}), which accounts for both molecular and turbulent transport coefficients, a must for distinguishing between fluids with different molecular Prandtl or Schmidt numbers (here the Reynolds number is so low that molecular effects may dominate locally).  The flow is maintained by a mean pressure gradient ($9.0 \times 10^{-6}$ Pa/m) in the stream-wise direction (follows from Re$_{\tau}=180$). A constant volumetric heat source (0.5 W/m$^3$) is imposed on the fluid. The boundary conditions for momentum equations are no-slip at top and bottom walls and periodic for the stream-wise and spanwise directions. The boundary condition for the energy equation is constant temperature ($T_w = 20 \,\mbox{\unit{\degreeCelsius}} $) at the wall. To evaluate the effects of Prandtl number (Pr) and compare the DNS study \cite{Kim:1987} with FDS, the specific heat ($c_p = 1$ \unit{kJ/(kg.K)}) and viscosity ($\mu = 1.8216 \times 10^{-5}$ \unit{kg/(m.s)}) are fixed and the conductivity, $k$, of the fluid (air) is adjusted to:
