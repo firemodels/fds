@@ -105,12 +105,9 @@ def principal_shape(demo):
         rotation[:, 0] *= -1
     if np.linalg.det(rotation) < 0:
         rotation[:, 2] *= -1
-    for gamma2 in range(1, 9):
-        scaled = values * [1, gamma2, gamma2]
-        if np.all(scaled.sum() - 2 * scaled >= -100 * np.finfo(float).eps * scaled.sum()):
-            lengths = np.array([demo.length, demo.length / np.sqrt(gamma2), demo.length / np.sqrt(gamma2)])
-            return gamma2, values, rotation, lengths
-    raise ValueError('No compatible shape.')
+    gamma2 = max(1., values[0] / values[1:].sum())
+    lengths = np.array([demo.length, demo.length / np.sqrt(gamma2), demo.length / np.sqrt(gamma2)])
+    return gamma2, values, rotation, lengths
 
 
 def replay(demo):
@@ -149,7 +146,8 @@ def check_run(results, demo, gamma2, lengths):
     output = (results / 'sem_eddy_motion.out').read_text()
     if 'FDS completed successfully' not in output:
         raise ValueError('The companion FDS run must complete successfully.')
-    if f'EDDY_GAMMA2: {gamma2}' not in output:
+    shape = re.search(r'EDDY_GAMMA2:\s*(\S+)', output)
+    if not shape or not np.isclose(float(shape.group(1)), gamma2, rtol=1e-5):
         raise ValueError('FDS selected a different eddy shape.')
     match = re.search(r'Principal eddy lengths \(m\):\s*(.*)', output)
     if not match or not np.allclose([float(x) for x in match.group(1).split()], lengths, rtol=1e-5):
@@ -168,18 +166,18 @@ def check_run(results, demo, gamma2, lengths):
             raise ValueError('The FDS simulation time differs from the replay.')
 
 
-def intensity_magnitudes(eigenvalues, lengths, gamma2):
-    c2 = [2., 1.875, 1.737, 1.75, .91, .825, .806, 1.5][gamma2 - 1]
+def intensity_magnitudes(eigenvalues, lengths):
     scaled = eigenvalues / lengths ** 2
-    return np.sqrt(np.maximum(0., (scaled.sum() - 2 * scaled) / (2 * c2)))
+    variance = scaled.sum() - 2 * scaled
+    variance[variance <= 100 * np.finfo(float).eps * scaled.sum()] = 0.
+    return np.sqrt(variance)
 
 
-def verify_inlet_signal(results, demo, positions, signs, rotation, lengths, eigenvalues, gamma2):
+def verify_inlet_signal(results, demo, positions, signs, rotation, lengths, eigenvalues):
     """Check the replay against the companion case's actual FDS inlet probe."""
-    c2 = [2., 1.875, 1.737, 1.75, .91, .825, .806, 1.5][gamma2 - 1]
-    alpha = intensity_magnitudes(eigenvalues, lengths, gamma2)
+    alpha = intensity_magnitudes(eigenvalues, lengths)
     volume = 2 * demo.length * np.prod(demo.span)
-    c1 = np.sqrt(945 * c2 * volume / (32 * np.pi * demo.count * np.prod(lengths)))
+    c1 = np.sqrt(945 * volume / (64 * np.pi * demo.count * np.prod(lengths)))
     # The companion case has a 12 by 12 inlet grid and its probe is at cell (6,6).
     y, z = np.meshgrid((np.arange(12) + .5) * demo.span[0] / 12,
                        (np.arange(12) + .5) * demo.span[1] / 12, indexing='ij')
@@ -304,8 +302,8 @@ def main():
     gamma2, eigenvalues, rotation, lengths = principal_shape(demo)
     check_run(args.results, demo, gamma2, lengths)
     times, positions, signs, generations = replay(demo)
-    signal_error = verify_inlet_signal(args.results, demo, positions, signs, rotation, lengths, eigenvalues, gamma2)
-    alpha = intensity_magnitudes(eigenvalues, lengths, gamma2)
+    signal_error = verify_inlet_signal(args.results, demo, positions, signs, rotation, lengths, eigenvalues)
+    alpha = intensity_magnitudes(eigenvalues, lengths)
     selected = int(np.argmin(positions[0, :, 0]))
     recycled = np.flatnonzero(np.diff(generations[:, selected]) > 0) + 1
     if not len(recycled):
@@ -348,12 +346,17 @@ def main():
         right.clear()
         draw_space(left, positions[cycle], rotation, lengths, demo, selected, alpha * signs[cycle, selected])
         draw_selected(right, rotation, lengths, alpha * signs[cycle, selected])
-        active_signs = ', '.join('+' if value > 0 else '-' for value in signs[cycle, selected])
+        active_signs = ', '.join('0' if magnitude == 0 else ('+' if value > 0 else '-')
+                                 for value, magnitude in zip(signs[cycle, selected], alpha))
         heading.set_text(f't = {times[cycle]:.2f} s | eddy {selected + 1} | generation {generations[cycle, selected]}\n'
                          f'Semi-axes {lengths[0]:.3f}, {lengths[1]:.3f}, {lengths[2]:.3f} m | intensity signs ({active_signs})')
         return heading, footer
 
-    for cycle, name in [(recycled[0] - 1, 'before_recycle'), (recycled[0], 'after_recycle')]:
+    changed = [cycle for cycle in recycled
+               if np.any(alpha * signs[cycle, selected] != alpha * signs[cycle - 1, selected])]
+    if not changed:
+        raise ValueError('Run long enough to show recycling with a changed nonzero intensity component.')
+    for cycle, name in [(changed[0] - 1, 'before_recycle'), (changed[0], 'after_recycle')]:
         update(cycle)
         figure.savefig(output / f'sem_eddy_motion_{name}.pdf')
         figure.savefig(output / f'sem_eddy_motion_{name}.png', dpi=160)

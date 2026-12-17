@@ -3441,7 +3441,7 @@ IF (SYNTHETIC_EDDY_METHOD) THEN
          VT => M%VENTS(N)
          IF (VT%N_EDDY==0) CYCLE
          WRITE(LU_OUTPUT,'(A,I0,2A)') '    Mesh ',NM,', VENT: ',TRIM(VT%ID)
-         WRITE(LU_OUTPUT,'(A,I0)') '    EDDY_GAMMA2: ',VT%EDDY_GAMMA2
+         WRITE(LU_OUTPUT,'(A,ES13.5)') '    EDDY_GAMMA2: ',VT%EDDY_GAMMA2
          WRITE(LU_OUTPUT,'(A,3ES13.5)') '    Principal eddy lengths (m): ',VT%L_EDDY
       ENDDO
    ENDDO

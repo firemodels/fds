@@ -5,7 +5,7 @@
 &RADI RADIATION=.FALSE. /
 &WIND SPEED=10., DIRECTION=270., STRATIFICATION=.FALSE. /
 
-! Spherical eddies cannot realize this tensor; automatic selection gives EDDY_GAMMA2=2.
+! Spherical eddies cannot realize this tensor; automatic selection gives EDDY_GAMMA2 approximately 1.101105.
 &VENT ID='TURBULENT_INLET', DB='XMIN', SURF_ID='OPEN', N_EDDY=100, L_EDDY=1.,
       REYNOLDS_STRESS(1,1)=48.4,
       REYNOLDS_STRESS(2,1:2)=0.,29.3,

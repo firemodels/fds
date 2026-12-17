@@ -12240,6 +12240,7 @@ END SUBROUTINE RE_ALLOCATE_OBST
 
 SUBROUTINE READ_VENT
 
+USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_IS_FINITE
 USE GEOMETRY_FUNCTIONS, ONLY : BLOCK_CELL,CIRCLE_CELL_INTERSECTION_AREA
 USE DEVICE_VARIABLES, ONLY : DEVICE
 USE CONTROL_VARIABLES, ONLY : CONTROL
@@ -12247,9 +12248,9 @@ USE MISC_FUNCTIONS, ONLY: PROCESS_MESH_NEIGHBORHOOD
 USE TURBULENCE, ONLY: DFSEM_SET_PRINCIPAL_FRAME
 
 INTEGER :: N,N_TOTAL,NM,NNN,IOR,I1,I2,J1,J2,K1,K2,RGB(3),N_EDDY,II,JJ,KK,OBST_INDEX,N_EXPLICIT,N_IMPLICIT_VENTS,I_MODE,&
-           N_ORIGINAL_VENTS,IC0,IC1,IC,EDDY_GAMMA2
+           N_ORIGINAL_VENTS,IC0,IC1,IC
 REAL(EB) :: SPREAD_RATE,TRANSPARENCY,XYZ(3),TMP_EXTERIOR,DYNAMIC_PRESSURE,XB_USER(6),XB_MESH(6), &
-            REYNOLDS_STRESS(3,3),TURBULENCE_INTENSITY,UVW(3),RADIUS,L_EDDY
+            REYNOLDS_STRESS(3,3),TURBULENCE_INTENSITY,UVW(3),RADIUS,L_EDDY,EDDY_GAMMA2
 CHARACTER(LABEL_LENGTH) :: ID,DEVC_ID,CTRL_ID,SURF_ID,PRESSURE_RAMP,TMP_EXTERIOR_RAMP,MULT_ID,OBST_ID
 CHARACTER(25) :: COLOR
 TYPE(MULTIPLIER_TYPE), POINTER :: MR
@@ -12757,25 +12758,18 @@ MESH_LOOP_1: DO NM=1,NMESHES
                   ! L_EDDY is interpreted in principal-stress coordinates:
                   ! sigma_1 = L_EDDY (dominant stress direction), with sigma_2=sigma_3=sigma_1/gamma,
                   ! gamma = sqrt(EDDY_GAMMA2).
-                  IF (EDDY_GAMMA2<1 .OR. EDDY_GAMMA2>8) THEN
+                  IF (.NOT.IEEE_IS_FINITE(EDDY_GAMMA2)) THEN
+                     WRITE(MESSAGE,'(3A)') 'ERROR: VENT ',TRIM(ID),' EDDY_GAMMA2 must be finite.'
+                     CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
+                  ENDIF
+                  IF (EDDY_GAMMA2<1._EB) THEN
                      WRITE(MESSAGE,'(3A)') 'ERROR: VENT ',TRIM(ID), &
-                        ' EDDY_GAMMA2 must be an integer from 1 to 8.'
+                        ' EDDY_GAMMA2 must be a finite real number greater than or equal to 1.'
                      CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
                   ENDIF
                   VT%L_EDDY = L_EDDY
                   CALL DFSEM_SET_PRINCIPAL_FRAME(VT,EDDY_GAMMA2)
                   IF (STOP_STATUS/=NO_STOP) RETURN
-                  ! C2 from Poletto et al. 2013 Table 1, indexed by gamma^2.
-                  SELECT CASE(VT%EDDY_GAMMA2)
-                     CASE(1); VT%EDDY_C2 = 2.0_EB
-                     CASE(2); VT%EDDY_C2 = 1.875_EB
-                     CASE(3); VT%EDDY_C2 = 1.737_EB
-                     CASE(4); VT%EDDY_C2 = 1.75_EB
-                     CASE(5); VT%EDDY_C2 = 0.91_EB
-                     CASE(6); VT%EDDY_C2 = 0.825_EB
-                     CASE(7); VT%EDDY_C2 = 0.806_EB
-                     CASE(8); VT%EDDY_C2 = 1.5_EB
-                  END SELECT
                ENDIF
 
                ! Check if the VENT is attached to a specific OBST
@@ -13025,7 +13019,7 @@ MB                = 'null'
 MULT_ID           = 'null'
 N_EDDY            = 0
 L_EDDY       = 0._EB
-EDDY_GAMMA2      = 1
+EDDY_GAMMA2      = 1._EB
 OBST_ID           = 'null'
 OUTLINE           = .FALSE.
 PBX               = -1.E6_EB
