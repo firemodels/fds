@@ -9885,8 +9885,9 @@ For a scalar quantity defined at the center of gas or solid phase cells, $\phi_{
 \ee
 Note also that you must specify a volume to sum over via the coordinate parameters, \ct{XB}, which can extend into multiple meshes.
 
-If you want to know where the specified \ct{QUANTITY} achieves its minimum or maximum value over the specified volume \ct{XB}, set \ct{SPATIAL_STATISTIC} to \ct{'MINLOC X'} or \ct{'MAXLOC X'} for the $x$ coordinate. Substitute \ct{Y} or \ct{Z} if you desire the $y$ or $z$ coordinate, in m.
+If you want to know where the specified \ct{QUANTITY} achieves its minimum or maximum value over the specified volume \ct{XB}, set \ct{SPATIAL_STATISTIC} to \ct{'MINLOC X'} or \ct{'MAXLOC X'} for the $x$ coordinate. Substitute \ct{Y} or \ct{Z} if you desire the $y$ or $z$ coordinate, in m. If a \ct{QUANTITY_RANGE} is given and no value exists inside the range, then the central point in the \ct{XB} (limited to the domain extents) is given.
 
+If you want to know the minimum or maximum location where the specified \ct{QUANTITY} exists within a specified \ct{QUANTITY_RANGE}, set \ct{SPATIAL_STATISTIC} to \ct{'MIN X'} or \ct{'MAX X'} for the $x$ coordinate. Substitute \ct{Y} or \ct{Z} if you desire the $y$ or $z$ coordinate, in m. If no value exists within the \ct{QUANTITY_RANGE}, then the output will return the minimum (for \ct{MAX X}) or maximum value (\ct{MIN X}) from the \ct{XB} (limited to the domain extents).
 
 \subsubsection{Average Value}
 

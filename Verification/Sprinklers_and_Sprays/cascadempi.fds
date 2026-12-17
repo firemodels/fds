@@ -1,4 +1,4 @@
-1 L water droplets cascading down over a stack of boxes. 
+1 L water droplets cascading down over a stack of boxes.
 The purpose of this case is to test functionality of the droplet routine.
 
 &HEAD CHID='cascadempi', TITLE='Water droplets cascading over a stack of boxes' /
@@ -46,24 +46,24 @@ The purpose of this case is to test functionality of the droplet routine.
 
 &DEVC ID='OBST-S-water liquid', QUANTITY='AMPUA', PART_ID='WATER PARTICLES', SPATIAL_STATISTIC='SURFACE INTEGRAL', XB=0,4,0,4,0,1 /
 &DEVC ID='OBST-S-water vapor',  QUANTITY='DENSITY', SPEC_ID='WATER VAPOR',   SPATIAL_STATISTIC='VOLUME INTEGRAL', XB=0,4,0,4,0,14  /
-&DEVC ID='OBST-S-water mass',   QUANTITY='CONTROL VALUE', CTRL_ID='OBST-S-Add', XYZ=1,1,1, UNITS='kg' /
+&DEVC ID='OBST-S-water mass',   QUANTITY='CONTROL VALUE', CTRL_ID='OBST-S-Add', UNITS='kg' /
 &CTRL ID='OBST-S-Add', FUNCTION_TYPE='SUM', INPUT_ID='OBST-S-water liquid','OBST-S-water vapor' /
 
 &DEVC ID='OBST-M-water liquid', QUANTITY='AMPUA', PART_ID='WATER PARTICLES', SPATIAL_STATISTIC='SURFACE INTEGRAL', XB=5,9,0,4,0,1 /
 &DEVC ID='OBST-M-water vapor',  QUANTITY='DENSITY', SPEC_ID='WATER VAPOR',   SPATIAL_STATISTIC='VOLUME INTEGRAL', XB=5,9,0,4,0,14  /
-&DEVC ID='OBST-M-water mass',   QUANTITY='CONTROL VALUE', CTRL_ID='OBST-M-Add', XYZ=6,1,1, UNITS='kg' /
+&DEVC ID='OBST-M-water mass',   QUANTITY='CONTROL VALUE', CTRL_ID='OBST-M-Add', UNITS='kg' /
 &CTRL ID='OBST-M-Add', FUNCTION_TYPE='SUM', INPUT_ID='OBST-M-water liquid','OBST-M-water vapor' /
 
 &DEVC ID='GEOM-S-water liquid', QUANTITY='AMPUA', PART_ID='WATER PARTICLES', SPATIAL_STATISTIC='SURFACE INTEGRAL', XB=0,4,5,9,0,1 /
 &DEVC ID='GEOM-S-water vapor',  QUANTITY='DENSITY', SPEC_ID='WATER VAPOR',   SPATIAL_STATISTIC='VOLUME INTEGRAL', XB=0,4,5,9,0,14  /
-&DEVC ID='GEOM-S-water mass',   QUANTITY='CONTROL VALUE', CTRL_ID='GEOM-S-Add', XYZ=1,6,1, UNITS='kg' /
+&DEVC ID='GEOM-S-water mass',   QUANTITY='CONTROL VALUE', CTRL_ID='GEOM-S-Add', UNITS='kg' /
 &CTRL ID='GEOM-S-Add', FUNCTION_TYPE='SUM', INPUT_ID='GEOM-S-water liquid','GEOM-S-water vapor' /
 
 &DEVC ID='GEOM-M-water liquid', QUANTITY='AMPUA', PART_ID='WATER PARTICLES', SPATIAL_STATISTIC='SURFACE INTEGRAL', XB=5,9,5,9,0,1 /
 &DEVC ID='GEOM-M-water vapor',  QUANTITY='DENSITY', SPEC_ID='WATER VAPOR',   SPATIAL_STATISTIC='VOLUME INTEGRAL', XB=5,9,5,9,0,14  /
-&DEVC ID='GEOM-M-water mass',   QUANTITY='CONTROL VALUE', CTRL_ID='GEOM-M-Add', XYZ=6,6,1, UNITS='kg' /
+&DEVC ID='GEOM-M-water mass',   QUANTITY='CONTROL VALUE', CTRL_ID='GEOM-M-Add', UNITS='kg' /
 &CTRL ID='GEOM-M-Add', FUNCTION_TYPE='SUM', INPUT_ID='GEOM-M-water liquid','GEOM-M-water vapor' /
 
-&RADI RADIATION=.FALSE./
+&RADI RADIATION=F/
 
 &TAIL /
