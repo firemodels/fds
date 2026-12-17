@@ -1,4 +1,4 @@
-1 L water droplets cascading down over a stack of boxes. 
+1 L water droplets cascading down over a stack of boxes.
 The purpose of this case is to test functionality of the droplet routine.
 
 &HEAD CHID='cascade', TITLE='Water droplets cascading over a stack of boxes' /
@@ -21,7 +21,7 @@ The purpose of this case is to test functionality of the droplet routine.
  VENT MB='YMAX', SURF_ID='OPEN' /
 
 &SPEC ID='WATER VAPOR'/
-&PART ID='WATER PARTICLES', SPEC_ID='WATER VAPOR', DIAMETER=1000., SAMPLING_FACTOR=1, 
+&PART ID='WATER PARTICLES', SPEC_ID='WATER VAPOR', DIAMETER=1000., SAMPLING_FACTOR=1,
       SURFACE_DIAMETER=2000., DRIP_DIAMETER=500.,
       QUANTITIES='PARTICLE DIAMETER','PARTICLE VELOCITY' /
 
@@ -37,7 +37,7 @@ The purpose of this case is to test functionality of the droplet routine.
 
 &DEVC ID='water liquid', QUANTITY='AMPUA', PART_ID='WATER PARTICLES', SPATIAL_STATISTIC='SURFACE INTEGRAL', XB=-2,2,-2,2,0,1 /
 &DEVC ID='water vapor',  QUANTITY='DENSITY', SPEC_ID='WATER VAPOR',   SPATIAL_STATISTIC='VOLUME INTEGRAL', XB=-2,2,-2,2,0,14 /
-&DEVC ID='water mass',   QUANTITY='CONTROL VALUE', CTRL_ID='Add', XYZ=1,1,1, UNITS='kg' /
+&DEVC ID='water mass',   QUANTITY='CONTROL VALUE', CTRL_ID='Add', UNITS='kg' /
 &CTRL ID='Add', FUNCTION_TYPE='SUM', INPUT_ID='water liquid','water vapor' /
 
 &RADI RADIATION=.FALSE./
