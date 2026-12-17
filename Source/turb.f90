@@ -2293,7 +2293,7 @@ MESH_LOOP_2: DO IM = 1,NMESHES
       JJO = EWC%JJO_MIN
       KKO = EWC%KKO_MIN
 
-      M2=>MESHES(EXTERNAL_WALL(IW)%NOM)
+      M2=>MESHES(EWC%NOM)
 
       ! for I=0, IOR=+1, etc.
       SELECT CASE(IOR)
