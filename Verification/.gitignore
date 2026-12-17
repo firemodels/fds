@@ -6,6 +6,7 @@
 *.bf
 *.csv
 !Turbulence/sem_reynolds_stress.csv
+!Turbulence/tensor_diffusivity.csv
 *.png
 *.txt
 *.out

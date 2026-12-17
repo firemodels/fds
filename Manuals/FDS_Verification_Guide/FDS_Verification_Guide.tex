@@ -1805,6 +1805,52 @@ The prescribed gas properties give a density of 1~kg/m$^3$ and a molecular kinem
 
 
 \clearpage
+\section[Tensor Diffusivity]{Tensor Diffusivity}
+\label{tensor_diffusivity}
+\label{tensor_diffusivity_mass}
+\label{tensor_diffusivity_heat}
+
+The case \ct{tensor_diffusivity} verifies the experimental tensor diffusivity model with prescribed velocity, temperature, and species profiles. It uses \ct{TENSOR_DIFFUSIVITY=T} in LES mode. The domain is $-1\leq x,y\leq 1$~m and $-2\leq z\leq 2$~m, with uniform spacing $\Delta=0.25$~m and open boundaries. Spatial ramps prescribe
+\begin{equation}
+\bu=\frac{z^2}{2L\tau}(1,-2,3)
+\quad ; \quad T=T_0+Gz
+\quad ; \quad Z=Z_0+\beta z
+\end{equation}
+where $L=1$~m, $\tau=1$~s, $T_0=300$~K, $G=10$~K/m, $Z_0=0.2$, and $\beta=0.01$~m$^{-1}$. The two species have identical prescribed properties: molecular weight 30~g/mol, specific heat $c_p=1000$~J/(kg\,K), conductivity $k=0.01$~W/(m\,K), viscosity $10^{-5}$~Pa\,s, and molecular diffusivity $D_{\rm m}=10^{-5}$~m$^2$/s. At the prescribed pressure of 83144.72~Pa, the density is $\rho(z)=\rho_0T_0/T(z)$, with $\rho_0=1$~kg/m$^3$. Gravity, radiation, and initialization noise are disabled.
+
+The velocity ramps tabulate the quadratic profiles at their staggered grid locations. The ramp lookup count, \ct{NUMBER_INTERPOLATION_POINTS=544}, is divisible by both 16 and 17, aligning the lookup tables with the 16 face intervals and 17 cell-center intervals, including ghost cells. Centered differences then recover the exact velocity gradients. With $C_{\rm NL}=0.083$, the physical species flux, including molecular diffusion, is
+\begin{equation}
+j_i=-\rho D_{\rm m}\frac{\partial Z}{\partial x_i}-\rho C_{\rm NL}\Delta^2\sum_j\frac{\partial u_i}{\partial x_j}\frac{\partial Z}{\partial x_j}
+\end{equation}
+Define the density at a horizontal face by
+\begin{equation}
+\bar\rho(z)=\frac{\rho(z-\Delta/2)+\rho(z+\Delta/2)}{2}
+\end{equation}
+The analytical fluxes at the device locations are
+\begin{align}
+j_x(z)&=-\rho(z)C_{\rm NL}\Delta^2\frac{\beta z}{L\tau} \\
+j_y(z)&= 2\rho(z)C_{\rm NL}\Delta^2\frac{\beta z}{L\tau} \\
+j_z(z)&=-\bar\rho(z)\beta\left(D_{\rm m}+3C_{\rm NL}\Delta^2\frac{z}{L\tau}\right)
+\end{align}
+The $x$ and $y$ fluxes are sampled at cell-center heights, and the $z$ flux at cell-face heights. The transverse fluxes test off-diagonal tensor components: a vertical concentration gradient produces horizontal transport. Both signs of the velocity gradients are included.
+
+The vertical heat flux and its contribution to the divergence constraint are
+\begin{align}
+q_z(z)&=-G\left(k+3\bar\rho(z)c_pC_{\rm NL}\Delta^2\frac{z}{L\tau}\right) \\
+\mathcal{D}(z)&=\frac{q_z(z-\Delta/2)-q_z(z+\Delta/2)}{\Delta\rho(z)c_pT(z)}
+\end{align}
+The horizontal heat fluxes have no horizontal variation. The two species have identical thermodynamic properties, so species transport does not contribute to the divergence constraint. Molecular conduction has zero divergence because $k$ and $G$ are constant. Thus, the \ct{DIVERGENCE} devices isolate the tensor heat-flux contribution. The face-density averages in these expressions account for the spatial discretization.
+
+The velocity is held fixed with \ct{FREEZE_VELOCITY=T}. Two steps of $10^{-6}$~s are run, and the device statistics window retains only the sample at the first step. This tests the initialized constitutive fluxes rather than a developed flow solution. The script \ct{tensor_diffusivity.py} generates \ct{tensor_diffusivity.csv} from the expressions above. Every sampled value is checked, with absolute tolerances of $10^{-10}$~kg/(m$^2$\,s) for the mass fluxes and $10^{-9}$~s$^{-1}$ for the thermal divergence.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/tensor_diffusivity_mass}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/tensor_diffusivity_heat}
+\caption[Tensor diffusivity for prescribed scalar gradients]{\label{fig:tensor_diffusivity} Analytical and computed diffusive mass fluxes (left) and tensor heat-flux contribution to the divergence constraint (right).}
+\end{figure}
+
+\clearpage
 \section{Synthetic Eddy Method Inlet Stresses}
 \label{sem_reynolds_stress}
 \label{sem_reynolds_stress_normal}
