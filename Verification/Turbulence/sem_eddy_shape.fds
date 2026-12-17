@@ -1,0 +1,18 @@
+&HEAD CHID='sem_eddy_shape', TITLE='Automatic DFSEM eddy shape for anisotropic Reynolds stresses' /
+
+&MESH IJK=4,4,4, XB=0,4,0,4,0,4 /
+&TIME T_END=0.01 /
+&RADI RADIATION=.FALSE. /
+&WIND SPEED=10., DIRECTION=270., STRATIFICATION=.FALSE. /
+
+! Spherical eddies cannot realize this tensor; automatic selection gives EDDY_GAMMA2 approximately 1.101105.
+&VENT ID='TURBULENT_INLET', DB='XMIN', SURF_ID='OPEN', N_EDDY=100, L_EDDY=1.,
+      REYNOLDS_STRESS(1,1)=48.4,
+      REYNOLDS_STRESS(2,1:2)=0.,29.3,
+      REYNOLDS_STRESS(3,1:3)=-11.7,0.,23.5 /
+&VENT DB='XMAX', SURF_ID='OPEN' /
+&VENT DB='YMIN', SURF_ID='OPEN' /
+&VENT DB='YMAX', SURF_ID='OPEN' /
+&VENT DB='ZMAX', SURF_ID='OPEN' /
+
+&TAIL /

@@ -1805,6 +1805,52 @@ The prescribed gas properties give a density of 1~kg/m$^3$ and a molecular kinem
 
 
 \clearpage
+\section[Tensor Diffusivity]{Tensor Diffusivity}
+\label{tensor_diffusivity}
+\label{tensor_diffusivity_mass}
+\label{tensor_diffusivity_heat}
+
+The case \ct{tensor_diffusivity} verifies the experimental tensor diffusivity model with prescribed velocity, temperature, and species profiles. It uses \ct{TENSOR_DIFFUSIVITY=T} in LES mode. The domain is $-1\leq x,y\leq 1$~m and $-2\leq z\leq 2$~m, with uniform spacing $\Delta=0.25$~m and open boundaries. Spatial ramps prescribe
+\begin{equation}
+\bu=\frac{z^2}{2L\tau}(1,-2,3)
+\quad ; \quad T=T_0+Gz
+\quad ; \quad Z=Z_0+\beta z
+\end{equation}
+where $L=1$~m, $\tau=1$~s, $T_0=300$~K, $G=10$~K/m, $Z_0=0.2$, and $\beta=0.01$~m$^{-1}$. The two species have identical prescribed properties: molecular weight 30~g/mol, specific heat $c_p=1000$~J/(kg\,K), conductivity $k=0.01$~W/(m\,K), viscosity $10^{-5}$~Pa\,s, and molecular diffusivity $D_{\rm m}=10^{-5}$~m$^2$/s. At the prescribed pressure of 83144.72~Pa, the density is $\rho(z)=\rho_0T_0/T(z)$, with $\rho_0=1$~kg/m$^3$. Gravity, radiation, and initialization noise are disabled.
+
+The velocity ramps tabulate the quadratic profiles at their staggered grid locations. The ramp lookup count, \ct{NUMBER_INTERPOLATION_POINTS=544}, is divisible by both 16 and 17, aligning the lookup tables with the 16 face intervals and 17 cell-center intervals, including ghost cells. Centered differences then recover the exact velocity gradients. With $C_{\rm NL}=0.083$, the physical species flux, including molecular diffusion, is
+\begin{equation}
+j_i=-\rho D_{\rm m}\frac{\partial Z}{\partial x_i}-\rho C_{\rm NL}\Delta^2\sum_j\frac{\partial u_i}{\partial x_j}\frac{\partial Z}{\partial x_j}
+\end{equation}
+Define the density at a horizontal face by
+\begin{equation}
+\bar\rho(z)=\frac{\rho(z-\Delta/2)+\rho(z+\Delta/2)}{2}
+\end{equation}
+The analytical fluxes at the device locations are
+\begin{align}
+j_x(z)&=-\rho(z)C_{\rm NL}\Delta^2\frac{\beta z}{L\tau} \\
+j_y(z)&= 2\rho(z)C_{\rm NL}\Delta^2\frac{\beta z}{L\tau} \\
+j_z(z)&=-\bar\rho(z)\beta\left(D_{\rm m}+3C_{\rm NL}\Delta^2\frac{z}{L\tau}\right)
+\end{align}
+The $x$ and $y$ fluxes are sampled at cell-center heights, and the $z$ flux at cell-face heights. The transverse fluxes test off-diagonal tensor components: a vertical concentration gradient produces horizontal transport. Both signs of the velocity gradients are included.
+
+The vertical heat flux and its contribution to the divergence constraint are
+\begin{align}
+q_z(z)&=-G\left(k+3\bar\rho(z)c_pC_{\rm NL}\Delta^2\frac{z}{L\tau}\right) \\
+\mathcal{D}(z)&=\frac{q_z(z-\Delta/2)-q_z(z+\Delta/2)}{\Delta\rho(z)c_pT(z)}
+\end{align}
+The horizontal heat fluxes have no horizontal variation. The two species have identical thermodynamic properties, so species transport does not contribute to the divergence constraint. Molecular conduction has zero divergence because $k$ and $G$ are constant. Thus, the \ct{DIVERGENCE} devices isolate the tensor heat-flux contribution. The face-density averages in these expressions account for the spatial discretization.
+
+The velocity is held fixed with \ct{FREEZE_VELOCITY=T}. Two steps of $10^{-6}$~s are run, and the device statistics window retains only the sample at the first step. This tests the initialized constitutive fluxes rather than a developed flow solution. The script \ct{tensor_diffusivity.py} generates \ct{tensor_diffusivity.csv} from the expressions above. Every sampled value is checked, with absolute tolerances of $10^{-10}$~kg/(m$^2$\,s) for the mass fluxes and $10^{-9}$~s$^{-1}$ for the thermal divergence.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/tensor_diffusivity_mass}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/tensor_diffusivity_heat}
+\caption[Tensor diffusivity for prescribed scalar gradients]{\label{fig:tensor_diffusivity} Analytical and computed diffusive mass fluxes (left) and tensor heat-flux contribution to the divergence constraint (right).}
+\end{figure}
+
+\clearpage
 \section{Synthetic Eddy Method Inlet Stresses}
 \label{sem_reynolds_stress}
 \label{sem_reynolds_stress_normal}
@@ -1826,6 +1872,60 @@ The principal stresses are approximately $(0.01447,\,0.01000,\,0.00553)$~\unit{m
 \includegraphics[width=0.48\textwidth]{SCRIPT_FIGURES/sem_reynolds_stress_shear}
 \caption[Synthetic eddy inlet Reynolds stresses]{Prescribed (lines) and measured (symbols) inlet normal stresses (left) and shear stresses (right).}
 \label{fig:sem_reynolds_stress}
+\end{figure}
+
+
+\subsection[Automatic Eddy Shape]{Automatic Eddy Shape}
+\label{sem_eddy_shape}
+
+The \ct{sem_eddy_shape} case checks automatic eddy-shape selection on a single mesh of $4\times4\times4$ cells. An open wind inlet specifies \ct{L_EDDY=1}~m and Reynolds stresses $R_{11}=48.4$, $R_{22}=29.3$, $R_{33}=23.5$, and $R_{13}=R_{31}=-11.7$~\unit{m^2/s^2}, with the remaining shear stresses zero. The principal stresses are approximately $(53.035,\,29.300,\,18.865)$~\unit{m^2/s^2}; spherical eddies cannot realize this tensor because the largest principal stress exceeds the sum of the other two. With \ct{EDDY_GAMMA2} omitted, FDS automatically adjusts the default of 1 to $53.03486/(29.3+18.86514)\approx 1.10110$ and reports principal eddy lengths of approximately 1~m, 0.9530~m, and 0.9530~m. The case runs to 0.01~s to check initialization and time advancement; it does not assess turbulence statistics.
+
+\subsection[Eddy Orientation and Advection]{Eddy Orientation and Advection}
+\label{sem_eddy_motion}
+
+The \ct{sem_eddy_motion} demonstration uses a 3~m cube with $12\times12\times12$ cells, an inlet speed of 1~\unit{m/s}, and 12 synthetic eddies. The Reynolds stress tensor is that of \ct{sem_eddy_shape}, scaled by $10^{-3}$, and \ct{L_EDDY=0.6}~m. Automatic selection gives \ct{EDDY_GAMMA2}$\approx 1.10110$. Each ellipsoidal velocity-kernel support has semi-axes of approximately 0.6~m, 0.5718~m, and 0.5718~m, with its major axis tilted $21.6^\circ$ below the positive $x$ direction in the $x$--$z$ plane. All supports have this same size and orientation; their centers and signed intensity components are random. The common size is a synthetic-inlet model assumption. A distribution of eddy sizes would be a logical extension, requiring consistent population weighting to preserve the prescribed Reynolds stresses; this demonstration uses the current single-size population. The major axis of the support does not prescribe the circulation direction. At the minimum compatible elongation, the first principal intensity component is zero; the other two components still produce velocity fluctuations in all three principal directions.
+
+Figure~\ref{fig:sem_eddy_motion} follows one eddy from its initial placement, through the inlet plane, to its first recycling. The shaded band bounds the eddy centers at $x=\pm0.6$~m; the supports can extend beyond this band. When a center exits the eddy box, it is placed at the upstream face with new random transverse coordinates and intensity signs. The semi-axes and principal directions remain unchanged. The synthetic eddies are evaluated at the inlet; these ellipsoids are not tracked boundaries of vortices in the downstream LES flow.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{SCRIPT_FIGURES/sem_eddy_motion}
+\caption[Eddy orientation, advection, and recycling]{Projections of the synthetic eddy supports onto the $x$--$z$ plane. Orange identifies one eddy and its major axis, gray shows the other eddies, and the blue line marks the inlet.}
+\label{fig:sem_eddy_motion}
+\end{figure}
+
+Figure~\ref{fig:sem_eddy_motion_snapshots} shows the animation views immediately before and after the highlighted eddy is recycled. The left column shows the eddy population and inlet plane; the right column magnifies the highlighted eddy relative to its center. Purple arrows indicate directions of the fluctuating velocity contributed by that eddy, excluding the mean flow; their lengths do not encode speed. Recycling changes the center and intensity signs, while the orange ellipsoidal support and its major-axis direction remain unchanged.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{SCRIPT_FIGURES/sem_eddy_motion_before_recycle}
+\par\medskip
+\includegraphics[width=\textwidth]{SCRIPT_FIGURES/sem_eddy_motion_after_recycle}
+\caption[Synthetic eddy velocity directions before and after recycling]{Snapshots at 2.38~s, immediately before recycling (upper row), and 2.40~s, immediately after recycling (lower row). The magnified view shows the change in velocity directions within the fixed ellipsoidal support.}
+\label{fig:sem_eddy_motion_snapshots}
+\end{figure}
+
+The script \ct{Utilities/Python/scripts/sem_eddy_motion.py} produces these figures, an animation with three-dimensional velocity-direction arrows, and a CSV of replayed center trajectories. It reproduces the deterministic random-number and recycling rules for this constant-speed, fixed-time-step case and checks the reconstructed inlet velocity against the FDS device output. After running the case, invoke the script from the repository root as follows, using the directory containing the completed FDS outputs for \ct{--results}:
+\begin{lstlisting}
+python Utilities/Python/scripts/sem_eddy_motion.py \
+  --results Verification/Turbulence \
+  --output-dir Manuals/FDS_Verification_Guide/SCRIPT_FIGURES
+\end{lstlisting}
+The case runs for 2.4~s with a time step of 0.02~s. Its small eddy population illustrates the construction and is not intended to establish inlet turbulence statistics.
+
+\subsection[Inlet Mesh Independence]{Inlet Mesh Independence}
+\label{sem_mesh_x}
+\label{sem_mesh_y}
+\label{sem_mesh_z}
+
+The \ct{sem_mesh_x}, \ct{sem_mesh_y}, and \ct{sem_mesh_z} cases compare synthetic eddy inlet velocities with the inlet normal aligned with each coordinate direction. Each inlet is 1~m square, with a mean speed of 1~m/s, 200 eddies, an eddy length of 0.2~m, and a turbulence intensity of 0.1. The grid spacing is 0.0625~m. A corresponding \ct{_split} case divides the inlet into sections of 6 and 10 cells, retaining the same cell locations and random seed. The single-mesh cases run on one MPI process and the split cases on two. The mean normal fluctuation is removed over the entire inlet, so the pointwise inlet velocities should be independent of the mesh partition.
+
+Each case runs three time steps of 0.001~s. Sixteen probes along a line crossing the mesh partition record the normal velocity at each step, giving 48 comparisons per inlet orientation. The probe lines vary in $y$, $z$, and $x$ for the $x$-, $y$-, and $z$-normal inlets, respectively; the other transverse coordinate is fixed at 0.53125~m. Dataplot compares the paired outputs directly, with an absolute tolerance of $10^{-10}$~m/s at every sample. Figure~\ref{fig:sem_mesh_inlet} shows the inlet profiles.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/sem_mesh_inlet}
+\caption[Synthetic eddy inlet mesh independence]{\label{fig:sem_mesh_inlet} Normal inlet velocity on one mesh (lines) and two mesh sections (symbols), for all three inlet orientations and time steps.}
 \end{figure}
 
 
@@ -2073,6 +2173,22 @@ In FDS, $\tau_w$ is obtained only from the wall model. The resolution of the wal
 \label{fig_yplus}
 \end{figure}
 
+
+\section[Rough-Wall No-Slip Limit]{Rough-Wall No-Slip Limit}
+\label{wall_model_rough}
+\label{geom_wall_model_rough}
+\label{wall_model_rough_utau}
+
+The cases \ct{wall_model_rough} and \ct{geom_wall_model_rough} compare the automatic no-slip boundary condition for large surface roughness with an explicit \ct{NO_SLIP=T} surface. Each case contains three independent meshes with 0.1~m cells and a streamwise background wind of 1~m/s. The Cartesian case uses an \ct{OBST} with its upper surface at $z=0$ and \ct{Z_0=0.05}~m. The cut-cell case uses a \ct{GEOM} with its upper surface at $z=0.075$~m and \ct{Z_0=0.0625}~m. A third mesh uses \ct{ROUGHNESS=0.075}~m in the Cartesian case and \ct{ROUGHNESS=0.10}~m in the cut-cell case. These values lie between half and one local wall-normal sampling width, checking the cutoff $s>\Delta n/2$. The remaining exposed boundaries are open, and all meshes run on one MPI process.
+
+Three velocity probes per mesh record ten time steps of 0.001~s. The Cartesian probe heights are $z=0.05$, 0.15, and 0.25~m; the cut-cell probe heights are $z=0.085$, 0.15, and 0.25~m. A wall device also records the Cartesian friction velocity. Every recorded value is compared with its explicit no-slip counterpart with an absolute tolerance of $10^{-10}$~m/s. The velocity devices subtract the fixed initial velocity $U_0=1$~m/s using \ct{CONVERSION_ADDEND=-1}. Figure~\ref{fig:wall_model_rough} shows the velocity change $U-U_0$ in mm/s.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/wall_model_rough}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_wall_model_rough}
+\caption[Rough-wall no-slip limit]{\label{fig:wall_model_rough} Velocity changes from the initial velocity $U_0=1$~m/s with automatic roughness fallback for large roughness (filled symbols) and roughness near the cutoff (plus signs), compared with explicit no slip (lines), for Cartesian walls (left) and cut faces (right). Black, red, and blue denote probes in order of increasing height.}
+\end{figure}
 
 \section{Heated Channel Flow}
 

@@ -893,6 +893,9 @@ $QFDS -d Turbulence dsmag_64.fds
 $QFDS -d Turbulence mu0_32.fds
 $QFDS -d Turbulence deardorff_32.fds
 $QFDS -d Turbulence deardorff_64.fds
+$QFDS -d Turbulence tensor_diffusivity.fds
+$QFDS -d Turbulence wall_model_rough.fds
+$QFDS -d Turbulence geom_wall_model_rough.fds
 $QFDS -d Turbulence vreman_32.fds
 $QFDS -d Turbulence vreman_64.fds
 $QFDS -d Turbulence wale_32.fds
@@ -906,7 +909,15 @@ $QFDS -d Turbulence sem_par_leddy_p2.fds
 $QFDS -d Turbulence sem_atm_leddy_p2.fds
 $QFDS -d Turbulence sem_ramp_leddy_p2.fds
 $QFDS -d Turbulence sem_open_wind.fds
+$QFDS -d Turbulence sem_mesh_x.fds
+$QFDS -p 2 -d Turbulence sem_mesh_x_split.fds
+$QFDS -d Turbulence sem_mesh_y.fds
+$QFDS -p 2 -d Turbulence sem_mesh_y_split.fds
+$QFDS -d Turbulence sem_mesh_z.fds
+$QFDS -p 2 -d Turbulence sem_mesh_z_split.fds
 $QFDS -d Turbulence sem_reynolds_stress.fds
+$QFDS -d Turbulence sem_eddy_shape.fds
+$QFDS -d Turbulence sem_eddy_motion.fds
 $QFDS -d Turbulence ramp_prof_u_z.fds
 
 $QFDS -d WUI Bova_1a.fds

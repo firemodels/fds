@@ -696,13 +696,58 @@ For rough walls FDS employs the log law presented in Pope \cite{Pope:2000},
 \label{eqn_roughwallloglaw}
 u^+ = \frac{1}{\kappa} \ln \left(\frac{y}{s}\right) + \tilde{B}(s^+)
 \end{equation}
-where $s^+ = s/\delta_\nu$ is the roughness length in viscous units and $s$ is the dimensional roughness. The distance to the wall, $y$, is taken as $\delta y/2$ for the first off-wall grid cell.  The parameter $\tilde{B}$ varies with $s^+$ but attains a constant value $B_2=8.5$ in the fully rough limit.  In FDS, we implement $\tilde{B}$ as the following piece-wise function:
+where $s^+ = s/\delta_\nu$ is the roughness length in viscous units and $s$ is the dimensional roughness. Here $y$ is the wall-normal distance from the wall to the velocity sampling point, not a global coordinate direction. Define the local wall-normal sampling width as $\Delta n=2y$. For a Cartesian wall, $\Delta n$ equals the wall-normal cell width; for a cut face, it is determined from the local velocity sampling distance. Figure~\ref{fig:wall_model_sampling} illustrates these distances.  The parameter $\tilde{B}$ varies with $s^+$ but attains a constant value $B_2=8.5$ in the fully rough limit.  In FDS, we implement $\tilde{B}$ as the following piece-wise function:
 \begin{equation}
 \tilde{B} = \left\{ \begin{array}{lll} B + (1/\kappa)\ln(s^+)  & \mbox{for} &          s^+ < 5.83 \\
                                        \tilde{B}_{\rm max}     & \mbox{for} & 5.83 \le s^+ < 30.0 \\
                                        B_2                     & \mbox{for} &          s^+ \ge 30.0 \end{array} \right.
 \end{equation}
 where $\tilde{B}_{\rm max} = 9.5$.
+
+FDS applies the rough-wall log law only when the sand-grain roughness does not exceed the wall-normal distance to the velocity sample, $s\leq\Delta n/2$. When $s>\Delta n/2$, it applies a no-slip boundary condition using the resolved velocity gradient and effective viscosity. The same criterion is used for Cartesian walls and cut faces. The separate wall-model estimate of friction velocity then uses the viscous expression $u_\tau=\sqrt{\nu |u|/y}$.
+
+\begin{figure}[!ht]
+\centering
+\begin{minipage}[t]{0.48\linewidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\node at (2.3,3.7) {Cartesian wall};
+\draw[gray!60] (0,0) rectangle (4,2.8);
+\draw[gray!60] (2,0) -- (2,2.8);
+\fill[gray!25] (0,-0.4) rectangle (4,0);
+\draw[very thick] (0,0) -- (4,0);
+\node at (2,-0.22) {Solid};
+\draw[dashed,gray] (0,1.4) -- (4,1.4);
+\fill (2,1.4) circle (2pt) node[above left] {$P$};
+\draw[->,thick] (2,1.4) -- (3.3,1.4) node[midway,above] {$u$};
+\draw[<->] (0.6,0) -- (0.6,1.4) node[midway,left] {$y$};
+\draw[thin] (4,0) -- (4.7,0);
+\draw[thin] (4,2.8) -- (4.7,2.8);
+\draw[<->] (4.5,0) -- (4.5,2.8) node[midway,right] {$\Delta n$};
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\node at (2.3,3.7) {Cut face};
+\draw[gray!60,step=1] (0,0) grid (4,3);
+\fill[gray!25] (0,-0.4) -- (4,-0.4) -- (4,1) -- (0,0.2) -- cycle;
+\draw[very thick] (0,0.2) -- (4,1);
+\node at (2,0.05) {Solid};
+\draw[dashed] (2.24,0.648) -- (1.76,2.952);
+\fill (2,1.8) circle (2pt) node[above left] {$P$};
+\draw[->,thick] (2,1.8) -- (3,2) node[midway,above] {$u$};
+\draw[thin] (2.24,0.648) -- (1.64,0.528);
+\draw[thin] (2,1.8) -- (1.4,1.68);
+\draw[<->] (1.74,0.548) -- (1.5,1.7) node[midway,left] {$y$};
+\draw[thin] (2.24,0.648) -- (3.94,0.988);
+\draw[thin] (1.76,2.952) -- (3.46,3.292);
+\draw[<->] (3.74,0.948) -- (3.26,3.252) node[midway,right] {$\Delta n$};
+\end{tikzpicture}
+\end{minipage}
+\caption[Wall-model sampling distances]{\label{fig:wall_model_sampling} Schematic wall-model sampling locations. The point $P$ is a distance $y$ from the wall in the wall-normal direction, and $u$ is the sampled tangential velocity. The sampling width is $\Delta n=2y$. For a cut face, $\Delta n$ need not equal a Cartesian grid spacing.}
+\end{figure}
+\FloatBarrier
 
 
 \subsection{Near-Wall Eddy Viscosity Model}
