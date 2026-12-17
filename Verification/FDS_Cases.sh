@@ -916,6 +916,8 @@ $QFDS -p 2 -d Turbulence sem_mesh_y_split.fds
 $QFDS -d Turbulence sem_mesh_z.fds
 $QFDS -p 2 -d Turbulence sem_mesh_z_split.fds
 $QFDS -d Turbulence sem_reynolds_stress.fds
+$QFDS -d Turbulence sem_eddy_shape.fds
+$QFDS -d Turbulence sem_eddy_motion.fds
 $QFDS -d Turbulence ramp_prof_u_z.fds
 
 $QFDS -d WUI Bova_1a.fds

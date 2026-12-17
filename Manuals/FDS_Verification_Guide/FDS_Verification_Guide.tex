@@ -1875,6 +1875,44 @@ The principal stresses are approximately $(0.01447,\,0.01000,\,0.00553)$~\unit{m
 \end{figure}
 
 
+\subsection[Automatic Eddy Shape]{Automatic Eddy Shape}
+\label{sem_eddy_shape}
+
+The \ct{sem_eddy_shape} case checks automatic eddy-shape selection on a single mesh of $4\times4\times4$ cells. An open wind inlet specifies \ct{L_EDDY=1}~m and Reynolds stresses $R_{11}=48.4$, $R_{22}=29.3$, $R_{33}=23.5$, and $R_{13}=R_{31}=-11.7$~\unit{m^2/s^2}, with the remaining shear stresses zero. The principal stresses are approximately $(53.035,\,29.300,\,18.865)$~\unit{m^2/s^2}; spherical eddies cannot realize this tensor because the largest principal stress exceeds the sum of the other two. With \ct{EDDY_GAMMA2} omitted, FDS automatically adjusts the default of 1 to $53.03486/(29.3+18.86514)\approx 1.10110$ and reports principal eddy lengths of approximately 1~m, 0.9530~m, and 0.9530~m. The case runs to 0.01~s to check initialization and time advancement; it does not assess turbulence statistics.
+
+\subsection[Eddy Orientation and Advection]{Eddy Orientation and Advection}
+\label{sem_eddy_motion}
+
+The \ct{sem_eddy_motion} demonstration uses a 3~m cube with $12\times12\times12$ cells, an inlet speed of 1~\unit{m/s}, and 12 synthetic eddies. The Reynolds stress tensor is that of \ct{sem_eddy_shape}, scaled by $10^{-3}$, and \ct{L_EDDY=0.6}~m. Automatic selection gives \ct{EDDY_GAMMA2}$\approx 1.10110$. Each ellipsoidal velocity-kernel support has semi-axes of approximately 0.6~m, 0.5718~m, and 0.5718~m, with its major axis tilted $21.6^\circ$ below the positive $x$ direction in the $x$--$z$ plane. All supports have this same size and orientation; their centers and signed intensity components are random. The common size is a synthetic-inlet model assumption. A distribution of eddy sizes would be a logical extension, requiring consistent population weighting to preserve the prescribed Reynolds stresses; this demonstration uses the current single-size population. The major axis of the support does not prescribe the circulation direction. At the minimum compatible elongation, the first principal intensity component is zero; the other two components still produce velocity fluctuations in all three principal directions.
+
+Figure~\ref{fig:sem_eddy_motion} follows one eddy from its initial placement, through the inlet plane, to its first recycling. The shaded band bounds the eddy centers at $x=\pm0.6$~m; the supports can extend beyond this band. When a center exits the eddy box, it is placed at the upstream face with new random transverse coordinates and intensity signs. The semi-axes and principal directions remain unchanged. The synthetic eddies are evaluated at the inlet; these ellipsoids are not tracked boundaries of vortices in the downstream LES flow.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{SCRIPT_FIGURES/sem_eddy_motion}
+\caption[Eddy orientation, advection, and recycling]{Projections of the synthetic eddy supports onto the $x$--$z$ plane. Orange identifies one eddy and its major axis, gray shows the other eddies, and the blue line marks the inlet.}
+\label{fig:sem_eddy_motion}
+\end{figure}
+
+Figure~\ref{fig:sem_eddy_motion_snapshots} shows the animation views immediately before and after the highlighted eddy is recycled. The left column shows the eddy population and inlet plane; the right column magnifies the highlighted eddy relative to its center. Purple arrows indicate directions of the fluctuating velocity contributed by that eddy, excluding the mean flow; their lengths do not encode speed. Recycling changes the center and intensity signs, while the orange ellipsoidal support and its major-axis direction remain unchanged.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{SCRIPT_FIGURES/sem_eddy_motion_before_recycle}
+\par\medskip
+\includegraphics[width=\textwidth]{SCRIPT_FIGURES/sem_eddy_motion_after_recycle}
+\caption[Synthetic eddy velocity directions before and after recycling]{Snapshots at 2.38~s, immediately before recycling (upper row), and 2.40~s, immediately after recycling (lower row). The magnified view shows the change in velocity directions within the fixed ellipsoidal support.}
+\label{fig:sem_eddy_motion_snapshots}
+\end{figure}
+
+The script \ct{Utilities/Python/scripts/sem_eddy_motion.py} produces these figures, an animation with three-dimensional velocity-direction arrows, and a CSV of replayed center trajectories. It reproduces the deterministic random-number and recycling rules for this constant-speed, fixed-time-step case and checks the reconstructed inlet velocity against the FDS device output. After running the case, invoke the script from the repository root as follows, using the directory containing the completed FDS outputs for \ct{--results}:
+\begin{lstlisting}
+python Utilities/Python/scripts/sem_eddy_motion.py \
+  --results Verification/Turbulence \
+  --output-dir Manuals/FDS_Verification_Guide/SCRIPT_FIGURES
+\end{lstlisting}
+The case runs for 2.4~s with a time step of 0.02~s. Its small eddy population illustrates the construction and is not intended to establish inlet turbulence statistics.
+
 \subsection[Inlet Mesh Independence]{Inlet Mesh Independence}
 \label{sem_mesh_x}
 \label{sem_mesh_y}
