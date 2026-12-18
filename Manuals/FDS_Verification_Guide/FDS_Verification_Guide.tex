@@ -8569,6 +8569,20 @@ The box is closed and the gas stays at the ambient temperature, so the volume fl
    \label{fig:geom_bar_blowing_suction}
 \end{figure}
 
+\subsection{Wall Across a Coarse/Fine Mesh Interface}
+\label{geom_wall_refinement_interface}
+
+Where a \ct{GEOM} crosses the interface between a coarse and a fine mesh, both meshes must describe the same wall. When FDS blocks a cut cell of the coarse mesh at the interface it also blocks the fine cells under it, and when it blocks a fine cell, the coarse cell over it. A cell blocked this way may in turn block cells of a neighboring mesh, so the meshes exchange their blocked cells until none is added.
+
+In the case \ct{geom_wall_refinement_interface}, two fine meshes with 5~mm cells lie side by side under a coarse mesh with 1~cm cells. A flat \ct{GEOM} wall 1.6~cm thick, inclined 53\unit{\degree} from the horizontal, crosses the three mesh interfaces near the line where they meet. Air enters through the bottom of the fine meshes at 0.5~m/s over an area of 0.004~\unit{m^2} and leaves through an open vent of the coarse mesh. The volume flow through the open vent must equal 0.002~m$^3$/s within a relative error of 1~\% at the end of the 0.2~s run. The result is shown in Fig.~\ref{fig:geom_wall_refinement_interface}.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_wall_refinement_interface}
+   \caption[The \ct{geom_wall_refinement_interface} test case]{Volume flow through the open vent of the \ct{geom_wall_refinement_interface} case.}
+   \label{fig:geom_wall_refinement_interface}
+\end{figure}
+
 \FloatBarrier
 
 \section{Restart Function}
