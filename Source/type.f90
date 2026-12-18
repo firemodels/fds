@@ -311,6 +311,8 @@ TYPE BOUNDARY_PROP1_TYPE
    REAL(EB) :: Q_CON_F=0._EB         !< Convective heat flux at surface (W/m2)
    REAL(EB) :: Q_RAD_IN=0._EB        !< Incoming radiative flux (W/m2)
    REAL(EB) :: Q_RAD_OUT=0._EB       !< Outgoing radiative flux (W/m2)
+   REAL(EB) :: Q_RAD_IN_RAW=0._EB,Q_RAD_IN_MEAN=0._EB,RAD_AVG_DURATION=0._EB,RAD_AVG_TIME=-1.E20_EB
+   LOGICAL :: RAD_AVG_APPLIED=.FALSE. !< Q_RAD_IN holds the applied mean (radiation running average)
    REAL(EB) :: EMISSIVITY=1._EB      !< Surface emissivity
    REAL(EB) :: AREA_ADJUST=1._EB     !< Ratio of actual surface area to grid cell face area
    REAL(EB) :: T_IGN=0._EB           !< Ignition time (s)
