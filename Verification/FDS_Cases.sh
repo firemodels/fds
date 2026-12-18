@@ -596,6 +596,8 @@ $QFDS -d Radiation droplet_absorption_cyl.fds
 $QFDS -d Radiation emissivity.fds
 $QFDS -p 2 -d Radiation geom_rad.fds
 $QFDS -p 8 -d Radiation geom_rad_2.fds
+$QFDS -d Radiation geom_isothermal_enclosure.fds
+$QFDS -d Radiation geom_isothermal_enclosure_wsgg.fds
 $QFDS -d Radiation hot_spheres.fds
 $QFDS -d Radiation part_attenuation.fds
 $QFDS -d Radiation plate_view_factor_2D_30.fds

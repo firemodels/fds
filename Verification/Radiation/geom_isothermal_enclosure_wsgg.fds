@@ -1,0 +1,23 @@
+&HEAD CHID='geom_isothermal_enclosure_wsgg', TITLE='Incident radiation in an isothermal enclosure with an OBST and a GEOM, WSGG' /
+
+&MESH IJK=40,20,20, XB=0.0,2.0,0.0,1.0,0.0,1.0 /
+
+&TIME T_END=1., DT=0.01, LOCK_TIME_STEP=.TRUE. /
+&MISC TMPA=500. /
+&RADI WSGG_MODEL=.TRUE. /
+
+&SPEC ID='NITROGEN', BACKGROUND=.TRUE. /
+&SPEC ID='CARBON DIOXIDE', MASS_FRACTION_0=0.1 /
+&SPEC ID='WATER VAPOR', MASS_FRACTION_0=0.1 /
+
+The gas and all surfaces are at the same temperature.
+
+&SURF ID='HOT', TMP_FRONT=500., DEFAULT=.TRUE. /
+
+&OBST XB=0.3,0.7,0.3,0.7,0.3,0.7, SURF_ID='HOT' /
+&GEOM ID='box', XB=1.32,1.68,0.32,0.68,0.32,0.68, SURF_ID='HOT' /
+
+&DEVC ID='q min', XB=0.0,2.0,0.0,1.0,0.0,1.0, QUANTITY='INCIDENT HEAT FLUX', SPATIAL_STATISTIC='MIN' /
+&DEVC ID='q max', XB=0.0,2.0,0.0,1.0,0.0,1.0, QUANTITY='INCIDENT HEAT FLUX', SPATIAL_STATISTIC='MAX' /
+
+&TAIL /
