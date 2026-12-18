@@ -13717,8 +13717,8 @@ ORIENTATION_LOOP: DO IS=1,3
       VEL_GHOST = 0._EB
       SF=>SURFACE(SURF_INDEX)
       VELOCITY_BC_INDEX = SF%VELOCITY_BC_INDEX
-      ! Use no slip when roughness exceeds the distance to the velocity sample.
-      IF (SF%ROUGHNESS>DXN_STRM_UB) VELOCITY_BC_INDEX=NO_SLIP_BC
+      ! Use no slip when roughness reaches the local wall-normal sampling width.
+      IF (SF%ROUGHNESS>=2._EB*DXN_STRM_UB) VELOCITY_BC_INDEX=NO_SLIP_BC
       SELECT CASE(VELOCITY_BC_INDEX)
          CASE (FREE_SLIP_BC)
             VEL_GHOST = VEL_GAS

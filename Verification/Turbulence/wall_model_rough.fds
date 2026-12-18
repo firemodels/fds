@@ -9,8 +9,8 @@
 &WIND U0=1 /
 &MISC NOISE=F, STRATIFICATION=F, GVEC=0,0,0 /
 &RADI RADIATION=F /
-! This roughness lies between half and one local sampling width.
-&SURF ID='NEAR CUTOFF', ROUGHNESS=0.075 /
+! This roughness lies between one and two local sampling widths.
+&SURF ID='NEAR CUTOFF', ROUGHNESS=0.15 /
 &SURF ID='MODEL', Z_0=0.05 /
 &SURF ID='NO SLIP', Z_0=0.05, NO_SLIP=T /
 

@@ -704,7 +704,7 @@ where $s^+ = s/\delta_\nu$ is the roughness length in viscous units and $s$ is t
 \end{equation}
 where $\tilde{B}_{\rm max} = 9.5$.
 
-FDS applies the rough-wall log law only when the sand-grain roughness does not exceed the wall-normal distance to the velocity sample, $s\leq\Delta n/2$. When $s>\Delta n/2$, it applies a no-slip boundary condition using the resolved velocity gradient and effective viscosity. The same criterion is used for Cartesian walls and cut faces. The separate wall-model estimate of friction velocity then uses the viscous expression $u_\tau=\sqrt{\nu |u|/y}$.
+FDS applies the rough-wall log law when the sand-grain roughness is smaller than the local wall-normal sampling width, $s<\Delta n$. When $s\geq\Delta n$, it applies a no-slip boundary condition using the resolved velocity gradient and effective viscosity. The same criterion is used for Cartesian walls and cut faces, with $\Delta n=2y$. The separate wall-model estimate of friction velocity then uses the viscous expression $u_\tau=\sqrt{\nu |u|/y}$.
 
 \begin{figure}[!ht]
 \centering
