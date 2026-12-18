@@ -3456,6 +3456,23 @@ The case in the previous section is repeated, only now the two plates are not al
 
 
 
+\section{Isothermal Enclosure}
+\label{geom_isothermal_enclosure}
+\label{geom_isothermal_enclosure_wsgg}
+
+In an enclosure whose gas and surfaces are all at the same temperature, $T$, the radiation intensity is that of a blackbody at $T$ in every direction. Every surface receives the incident radiative flux $\sigma T^4$, whatever the emissivity of the surfaces and the absorption coefficient of the gas. In this case, an enclosure that is 2~m long, 1~m wide and 1~m high contains a box made with \ct{OBST} and a box made with \ct{GEOM} whose faces lie between the planes of the grid. The gas is a mixture of nitrogen, carbon dioxide and water vapor. The gas and all surfaces are at 500~\unit{\degreeCelsius}, for which $\sigma T^4=20.26$~\unit{kW/m^2}. The case is run with the default gray gas model and with the weighted sum of gray gases model, \ct{WSGG_MODEL}. Figure~\ref{geom_isothermal_enclosure_fig} compares the lowest and highest incident radiative flux over the faces of the walls, the \ct{OBST} and the \ct{GEOM} with $\sigma T^4$.
+
+\begin{figure}[!ht]
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_isothermal_enclosure} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_isothermal_enclosure_wsgg}
+\end{tabular*}
+\caption[The \ct{geom_isothermal_enclosure} test cases]{Lowest and highest incident radiative flux over the surfaces of an isothermal enclosure that contains an \ct{OBST} and a \ct{GEOM}, with the gray gas model (left) and the weighted sum of gray gases model (right).}
+\label{geom_isothermal_enclosure_fig}
+\end{figure}
+
+
+
 \section{Radiation inside a Box}
 \label{radiation_in_a_box}
 \label{radiation_box}
