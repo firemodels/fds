@@ -5251,6 +5251,24 @@ A 0.8~m by 0.8~m plate with surface temperature 1000~\unit{\degreeCelsius} and e
 
 
 
+\section{Thin Plate Exposed to a Gas at a Specified Temperature}
+\label{geom_tmp_gas_front}
+
+When the gas temperature at a solid surface is specified with \ct{TMP_GAS_FRONT}, the surface exchanges heat by convection with a gas at that temperature, $T_{\rm g}$, and receives the incident radiative flux of a blackbody at that temperature, $\sigma T_{\rm g}^4$. In this case, the solid is a metal plate of thickness $\delta=2$~mm, density $\rho=2700$~\unit{kg/m^3}, specific heat $c=0.9$~\unit{kJ/(kg.K)}, conductivity 200~\unit{W/(m.K)}, and emissivity $\epsilon=0.9$. Its back side is insulated. The gas temperature is 500~\unit{\degreeCelsius}, the convective heat transfer coefficient is $h=20$~\unit{W/(m^2.K)}, and the plate is initially at 20~\unit{\degreeCelsius}. The plate is thermally thin, and its temperature, $T$, is the solution of
+\be
+   \rho \, c \, \delta \, \frac{\d T}{\d t} = h \, (T_{\rm g}-T) + \epsilon \, \sigma \, (T_{\rm g}^4-T^4)
+\ee
+The plate forms the surface of a box made with \ct{OBST} and of a sphere made with \ct{GEOM}. Only the solid phase is computed. Figure~\ref{geom_tmp_gas_front_fig} compares the temperature of the box surface, and the lowest and highest temperatures over the faces of the sphere, with the numerical solution of the equation above.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_tmp_gas_front}
+\caption[The \ct{geom_tmp_gas_front} test case]{Temperature of a thin plate exposed to a gas at a specified temperature, on the surface of an \ct{OBST} and of a \ct{GEOM}.}
+\label{geom_tmp_gas_front_fig}
+\end{figure}
+
+
+
 \section{Specified Heat Flux Boundary Conditions}
 \label{adiabatic_con_flux}
 \label{adiabatic_net_flux}
