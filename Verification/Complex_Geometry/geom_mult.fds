@@ -1,0 +1,23 @@
+&HEAD CHID='geom_mult', TITLE='Translated and rotated GEOM copies' /
+
+&MESH IJK=40,44,8, XB=-5,5,-6,5,0,2 /
+&TIME T_END=0.1 /
+&MISC STRATIFICATION=.FALSE. /
+&RADI RADIATION=.FALSE. /
+
+&SURF ID='BOX', COLOR='GRAY' /
+&SURF ID='FRONT', COLOR='RED' /
+
+&MULT ID='row', DX=3.0, DX0=-3.0, DY0=-5.0, I_LOWER=0, I_UPPER=2 /
+&GEOM ID='translated_boxes', XB=-0.4,0.4,-0.3,0.3,0.0,1.0,
+      SURF_ID6='BOX','BOX','BOX','FRONT','BOX','BOX', MULT_ID='row' /
+
+&MOVE ID='place_first_box', ROTATION_ANGLE=90.0, DX=3.0 /
+&MOVE ID='rotate_step', X0=0.0, Y0=0.0, Z0=0.0,
+      AXIS=0.0,0.0,1.0, ROTATION_ANGLE=36.0 /
+&MULT ID='ring', MOVE_ID='rotate_step', N_LOWER=0, N_UPPER=9 /
+&GEOM ID='rotated_boxes', XB=-0.4,0.4,-0.3,0.3,0.0,1.0,
+      SURF_ID6='BOX','BOX','BOX','FRONT','BOX','BOX',
+      MOVE_ID='place_first_box', MULT_ID='ring' /
+
+&TAIL /

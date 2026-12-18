@@ -13,7 +13,7 @@ PRIVATE
 
 PUBLIC :: INIT_TURB_ARRAYS, VARDEN_DYNSMAG, &
           WALL_MODEL, COMPRESSION_WAVE, TENSOR_DIFFUSIVITY_MODEL, &
-          SYNTHETIC_TURBULENCE, SYNTHETIC_EDDY_SETUP, TEST_FILTER, &
+          SYNTHETIC_TURBULENCE, SYNTHETIC_EDDY_SETUP, DFSEM_SET_PRINCIPAL_FRAME, TEST_FILTER, &
           TWOD_VORTEX_CERFACS, TWOD_VORTEX_UMD, TWOD_SOBOROT_UMD, &
           NS_ANALYTICAL_SOLUTION, NS_U_EXACT, NS_V_EXACT, NS_H_EXACT, SANDIA_DAT, SPECTRAL_OUTPUT, SANDIA_OUT, &
           FILL_EDGES, WALE_VISCOSITY, TAU_WALL_IJ, TEST_FILTER_LOCAL, K_SGS_POPE
@@ -98,7 +98,7 @@ SUBROUTINE NS_ANALYTICAL_SOLUTION(NM,T,RK_STAGE)
 INTEGER, INTENT(IN) :: NM,RK_STAGE
 REAL(EB), INTENT(IN) :: T
 INTEGER :: I,J,K
-REAL(EB) :: UP,WP
+REAL(EB) :: U2,W2
 REAL(EB), POINTER, DIMENSION(:,:,:) :: UU,WW,RHOP
 REAL(EB), PARAMETER :: AA=2._EB
 
@@ -138,14 +138,14 @@ DO K=0,KBP1
    ENDDO
 ENDDO
 
-! KRES loop
+! Use the same face-based kinetic energy as the momentum equation.
 
 DO K=1,KBAR
    DO J=1,JBAR
       DO I=1,IBAR
-         UP = 0.5_EB*(UU(I,J,K) + UU(I-1,J,K))
-         WP = 0.5_EB*(WW(I,J,K) + WW(I,J,K-1))
-         KRES(I,J,K) = 0.5_EB*(UP**2 + WP**2)
+         U2 = 0.5_EB*(UU(I,J,K)**2+UU(I-1,J,K)**2)
+         W2 = 0.5_EB*(WW(I,J,K)**2+WW(I,J,K-1)**2)
+         KRES(I,J,K) = 0.5_EB*(U2+W2)
       ENDDO
    ENDDO
 ENDDO
@@ -617,7 +617,7 @@ WORK9=BETA23; CALL TEST_FILTER(BETAHAT23,WORK9)
 ! test filter the density
 
 RHOPHAT => WORK7
-RHOPTMP => WORK1
+RHOPTMP => WORK9
 RHOPTMP(0:IBP1,0:JBP1,0:KBP1) = RHOP(0:IBP1,0:JBP1,0:KBP1)
 CALL TEST_FILTER(RHOPHAT,RHOPTMP)
 
@@ -1113,46 +1113,34 @@ SUBROUTINE WALE_VISCOSITY(NU_T,G_IJ,DELTA)
 
 REAL(EB), INTENT(OUT) :: NU_T
 REAL(EB), INTENT(IN) :: G_IJ(3,3),DELTA
-REAL(EB) :: S_IJ(3,3),O_IJ(3,3),S2,O2,IV_SO,SD2,DENOM
-INTEGER :: I,J,K,L
+REAL(EB) :: S_IJ(3,3),G2_IJ(3,3),SD_IJ(3,3),S2,SD2,TRACE_G2,DENOM
+INTEGER :: I,J,K
 
-! compute strain and rotation tensors
+! Compute strain and the square of the velocity gradient tensor.
 
+G2_IJ = 0._EB
 DO J=1,3
    DO I=1,3
       S_IJ(I,J) = 0.5_EB * ( G_IJ(I,J) + G_IJ(J,I) )
-      O_IJ(I,J) = 0.5_EB * ( G_IJ(I,J) - G_IJ(J,I) )
-   ENDDO
-ENDDO
-
-! contraction of strain and rotation tensors
-
-S2 = 0._EB
-O2 = 0._EB
-DO J=1,3
-   DO I=1,3
-      S2 = S2 + S_IJ(I,J)*S_IJ(I,J)
-      O2 = O2 + O_IJ(I,J)*O_IJ(I,J)
-   ENDDO
-ENDDO
-
-! fourth order contraction
-
-IV_SO = 0._EB
-DO L=1,3
-   DO K=1,3
-      DO J=1,3
-         DO I=1,3
-            IV_SO = IV_SO + S_IJ(I,K)*S_IJ(K,J)*O_IJ(J,L)*O_IJ(L,I)
-         ENDDO
+      DO K=1,3
+         G2_IJ(I,J) = G2_IJ(I,J) + G_IJ(I,K)*G_IJ(K,J)
       ENDDO
    ENDDO
 ENDDO
 
-! using Caley-Hamilton theorem
+! The traceless symmetric square retains dilatation terms for nonzero velocity divergence.
 
-SD2 = ONSI*(S2*S2 + O2*O2) + TWTH*S2*O2 + 2._EB*IV_SO
-IF (SD2 < 0.0) SD2 = 0._EB
+TRACE_G2 = ONTH*(G2_IJ(1,1)+G2_IJ(2,2)+G2_IJ(3,3))
+S2 = 0._EB
+SD2 = 0._EB
+DO J=1,3
+   DO I=1,3
+      SD_IJ(I,J) = 0.5_EB*(G2_IJ(I,J)+G2_IJ(J,I))
+      IF (I==J) SD_IJ(I,J) = SD_IJ(I,J) - TRACE_G2
+      S2 = S2 + S_IJ(I,J)*S_IJ(I,J)
+      SD2 = SD2 + SD_IJ(I,J)*SD_IJ(I,J)
+   ENDDO
+ENDDO
 
 DENOM = S2**2.5_EB + SD2**1.25_EB
 IF (DENOM>TWENTY_EPSILON_EB) THEN
@@ -1203,7 +1191,8 @@ BOUNDARY_LAYER_CODE = LAMINAR_SMOOTH
 
 ! Step 2: compute turbulent (LES) stress
 
-LES_IF: IF (SIM_MODE/=DNS_MODE) THEN
+! Retain no slip when sand-grain roughness exceeds the distance to the velocity sample.
+LES_IF: IF (SIM_MODE/=DNS_MODE .AND. S<=Y_EXTERNAL_POINT) THEN
 
    ! NOTE: 2 iterations converges TAU_W to roughly 5 % residual error
    !       3 iterations converges TAU_W to roughly 1 % residual error
@@ -1288,9 +1277,9 @@ SUBROUTINE TENSOR_DIFFUSIVITY_MODEL(NM,OPT_N)
 INTEGER, INTENT(IN) :: NM
 INTEGER, INTENT(IN), OPTIONAL :: OPT_N
 INTEGER :: I,J,K,N
-REAL(EB) :: DZDX,DZDY,DZDZ,DUDX,DUDY,DUDZ,DVDX,DVDY,DVDZ,DWDX,DWDY,DWDZ,DTDX,DTDY,DTDZ,RHOBAR,DX2,DY2,DZ2,KX,KY,KZ
+REAL(EB) :: DZDX,DZDY,DZDZ,DUDX,DUDY,DUDZ,DVDX,DVDY,DVDZ,DWDX,DWDY,DWDZ,DTDX,DTDY,DTDZ,RHOBAR,CPBAR,DX2,DY2,DZ2,KX,KY,KZ
 REAL(EB), POINTER, DIMENSION(:,:,:,:) :: ZZP,RHO_D_DZDX,RHO_D_DZDY,RHO_D_DZDZ
-REAL(EB), POINTER, DIMENSION(:,:,:) :: RHOP,UU,VV,WW,KDTDX,KDTDY,KDTDZ
+REAL(EB), POINTER, DIMENSION(:,:,:) :: RHOP,UU,VV,WW,KDTDX,KDTDY,KDTDZ,CP
 REAL(EB), PARAMETER :: C_NL=0.083_EB ! C_NL=1/12, See Pope Exercise 13.28
 
 CALL POINT_TO_MESH(NM)
@@ -1338,8 +1327,8 @@ SCALAR_FLUX_IF: IF (PRESENT(OPT_N)) THEN
             DZ2 = DZ(K)**2
 
             RHO_D_DZDX(I,J,K,N) = RHO_D_DZDX(I,J,K,N) + RHOBAR*C_NL*( DX2*DZDX*DUDX + DY2*DZDY*DUDY + DZ2*DZDZ*DUDZ )
-            KX = C_NL * ( ABS(DX2*DUDX) + ABS(DY2*DUDY) + ABS(DZ2*DUDZ) ) ! stability strength for this x-face (m^2/s)
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KX)
+            KX = C_NL * ( ABS(DX2*DUDX) + ABS(DY2*DUDY) + ABS(DZ2*DUDZ) ) ! stability strength for this x-face (m2/s)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KX)
          ENDDO
       ENDDO
    ENDDO
@@ -1363,7 +1352,7 @@ SCALAR_FLUX_IF: IF (PRESENT(OPT_N)) THEN
 
             RHO_D_DZDY(I,J,K,N) = RHO_D_DZDY(I,J,K,N) + RHOBAR*C_NL*( DX2*DZDX*DVDX + DY2*DZDY*DVDY + DZ2*DZDZ*DVDZ )
             KY = C_NL * ( ABS(DX2*DVDX) + ABS(DY2*DVDY) + ABS(DZ2*DVDZ) )
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KY)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KY)
          ENDDO
       ENDDO
    ENDDO
@@ -1387,7 +1376,7 @@ SCALAR_FLUX_IF: IF (PRESENT(OPT_N)) THEN
 
             RHO_D_DZDZ(I,J,K,N) = RHO_D_DZDZ(I,J,K,N) + RHOBAR*C_NL*( DX2*DZDX*DWDX + DY2*DZDY*DWDY + DZ2*DZDZ*DWDZ )
             KZ = C_NL * ( ABS(DX2*DWDX) + ABS(DY2*DWDY) + ABS(DZ2*DWDZ) )
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KZ)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KZ)
          ENDDO
       ENDDO
    ENDDO
@@ -1400,20 +1389,30 @@ ELSE SCALAR_FLUX_IF
    KDTDX=>WORK1
    KDTDY=>WORK2
    KDTDZ=>WORK3
+   IF (.NOT.CONSTANT_SPECIFIC_HEAT_RATIO) CP=>WORK5
 
    IF (PREDICTOR) THEN
       UU=>U
       VV=>V
       WW=>W
+      RHOP=>RHOS
    ELSE
       UU=>US
       VV=>VS
       WW=>WS
+      RHOP=>RHO
    ENDIF
 
    DO K=1,KBAR
       DO J=1,JBAR
          DO I=0,IBAR
+            RHOBAR = 0.5_EB*(RHOP(I,J,K)+RHOP(I+1,J,K))
+            IF (CONSTANT_SPECIFIC_HEAT_RATIO) THEN
+               CPBAR = CP_GAMMA
+            ELSE
+               CPBAR = 0.5_EB*(CP(I,J,K)+CP(I+1,J,K))
+            ENDIF
+
             DUDX = (UU(I+1,J,K)-UU(I-1,J,K))/(DX(I)+DX(I+1))
             DUDY = (UU(I,J+1,K)-UU(I,J-1,K))/(DYN(J-1)+DYN(J))
             DUDZ = (UU(I,J,K+1)-UU(I,J,K-1))/(DZN(K-1)+DZN(K))
@@ -1426,9 +1425,9 @@ ELSE SCALAR_FLUX_IF
             DY2 = DY(J)**2
             DZ2 = DZ(K)**2
 
-            KDTDX(I,J,K) = KDTDX(I,J,K) + C_NL*(DX2*DUDX*DTDX + DY2*DUDY*DTDY + DZ2*DUDZ*DTDZ)
-            KX = C_NL * ( ABS(DX2*DUDX) + ABS(DY2*DUDY) + ABS(DZ2*DUDZ) ) ! stability strength for this x-face (m^2/s)
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KX)
+            KDTDX(I,J,K) = KDTDX(I,J,K) + RHOBAR*CPBAR*C_NL*(DX2*DUDX*DTDX + DY2*DUDY*DTDY + DZ2*DUDZ*DTDZ)
+            KX = C_NL * ( ABS(DX2*DUDX) + ABS(DY2*DUDY) + ABS(DZ2*DUDZ) ) ! stability strength for this x-face (m2/s)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KX)
          ENDDO
       ENDDO
    ENDDO
@@ -1436,6 +1435,13 @@ ELSE SCALAR_FLUX_IF
    DO K=1,KBAR
       DO J=0,JBAR
          DO I=1,IBAR
+            RHOBAR = 0.5_EB*(RHOP(I,J,K)+RHOP(I,J+1,K))
+            IF (CONSTANT_SPECIFIC_HEAT_RATIO) THEN
+               CPBAR = CP_GAMMA
+            ELSE
+               CPBAR = 0.5_EB*(CP(I,J,K)+CP(I,J+1,K))
+            ENDIF
+
             DVDX = (VV(I+1,J,K)-VV(I-1,J,K))/(DXN(I-1)+DXN(I))
             DVDY = (VV(I,J+1,K)-VV(I,J-1,K))/(DY(J)+DY(J+1))
             DVDZ = (VV(I,J,K+1)-VV(I,J,K-1))/(DZN(K-1)+DZN(K))
@@ -1448,9 +1454,9 @@ ELSE SCALAR_FLUX_IF
             DY2 = DYN(J)**2
             DZ2 = DZ(K)**2
 
-            KDTDY(I,J,K) = KDTDY(I,J,K) + C_NL*(DX2*DVDX*DTDX + DY2*DVDY*DTDY + DZ2*DVDZ*DTDZ)
+            KDTDY(I,J,K) = KDTDY(I,J,K) + RHOBAR*CPBAR*C_NL*(DX2*DVDX*DTDX + DY2*DVDY*DTDY + DZ2*DVDZ*DTDZ)
             KY = C_NL * ( ABS(DX2*DVDX) + ABS(DY2*DVDY) + ABS(DZ2*DVDZ) )
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KY)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KY)
          ENDDO
       ENDDO
    ENDDO
@@ -1458,6 +1464,12 @@ ELSE SCALAR_FLUX_IF
    DO K=0,KBAR
       DO J=1,JBAR
          DO I=1,IBAR
+            RHOBAR = 0.5_EB*(RHOP(I,J,K)+RHOP(I,J,K+1))
+            IF (CONSTANT_SPECIFIC_HEAT_RATIO) THEN
+               CPBAR = CP_GAMMA
+            ELSE
+               CPBAR = 0.5_EB*(CP(I,J,K)+CP(I,J,K+1))
+            ENDIF
 
             DWDX = (WW(I+1,J,K)-WW(I-1,J,K))/(DXN(I-1)+DXN(I))
             DWDY = (WW(I,J+1,K)-WW(I,J-1,K))/(DYN(J-1)+DYN(J))
@@ -1471,9 +1483,9 @@ ELSE SCALAR_FLUX_IF
             DY2 = DY(J)**2
             DZ2 = DZN(K)**2
 
-            KDTDZ(I,J,K) = KDTDZ(I,J,K) + C_NL*(DX2*DWDX*DTDX + DY2*DWDY*DTDY + DZ2*DWDZ*DTDZ)
+            KDTDZ(I,J,K) = KDTDZ(I,J,K) + RHOBAR*CPBAR*C_NL*(DX2*DWDX*DTDX + DY2*DWDY*DTDY + DZ2*DWDZ*DTDZ)
             KZ = C_NL * ( ABS(DX2*DWDX) + ABS(DY2*DWDY) + ABS(DZ2*DWDZ) )
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KZ)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KZ)
          ENDDO
       ENDDO
    ENDDO
@@ -1624,28 +1636,12 @@ SUBROUTINE SYNTHETIC_EDDY_SETUP(NM)
 
 INTEGER, INTENT(IN) :: NM
 TYPE(VENTS_TYPE), POINTER :: VT
-INTEGER :: NE,NV,J
-REAL(EB) :: SIGMA_MAX,LAMBDA(3),SIGMA2(3),SLOS2
+INTEGER :: NE,NV
+REAL(EB) :: SIGMA_MAX
 
 VENT_LOOP: DO NV=1,MESHES(NM)%N_VENT
    VT => MESHES(NM)%VENTS(NV)
    IF (VT%N_EDDY==0) CYCLE VENT_LOOP
-   CALL DFSEM_SET_PRINCIPAL_FRAME(VT)
-   ! Poletto realizability: X_VAL_j = sum_k λ_k/σ_k^2 - 2 λ_j/σ_j^2 must be > 0
-   IF (ALL(VT%L_EDDY>TWO_EPSILON_EB)) THEN
-      LAMBDA(1) = VT%R_IJ(1,1); LAMBDA(2) = VT%R_IJ(2,2); LAMBDA(3) = VT%R_IJ(3,3)
-      SIGMA2 = VT%L_EDDY**2
-      SLOS2 = SUM(LAMBDA/SIGMA2)
-      DO J=1,3
-         IF (SLOS2 - 2._EB*LAMBDA(J)/SIGMA2(J) <= TWO_EPSILON_EB) THEN
-            WRITE(LU_ERR,'(A,A,A,I0,A)') &
-               'WARNING: VENT ',TRIM(VT%ID), &
-               ' DFSEM cannot realize principal stress component ',J, &
-               '; component amplitude set to 0. Increase EDDY_GAMMA2 or reduce stress anisotropy.'
-            EXIT
-         ENDIF
-      ENDDO
-   ENDIF
    SIGMA_MAX = MAXVAL(VT%L_EDDY)
    SELECT CASE(ABS(VT%IOR))
       CASE(1)
@@ -1672,10 +1668,10 @@ VENT_LOOP: DO NV=1,MESHES(NM)%N_VENT
    END SELECT
    VT%EDDY_BOX_VOLUME = (VT%X_EDDY_MAX-VT%X_EDDY_MIN)*(VT%Y_EDDY_MAX-VT%Y_EDDY_MIN)*(VT%Z_EDDY_MAX-VT%Z_EDDY_MIN)
 
-   ! normalization constant C1
+   ! The compact kernel has integral (1-r^2)^2 r_i^2 dV = 32*pi/945 over the unit sphere.
    IF (ALL(VT%L_EDDY>TWO_EPSILON_EB)) THEN
-      VT%EDDY_C1 = SQRT(945._EB*VT%EDDY_C2*VT%EDDY_BOX_VOLUME / &
-                  (32._EB*PI*REAL(VT%N_EDDY,EB) * PRODUCT(VT%L_EDDY)))
+      VT%EDDY_C1 = SQRT(945._EB*VT%EDDY_BOX_VOLUME / &
+                  (64._EB*PI*REAL(VT%N_EDDY,EB) * PRODUCT(VT%L_EDDY)))
    ENDIF
 
    EDDY_LOOP: DO NE=1,VT%N_EDDY
@@ -1848,22 +1844,11 @@ MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       VT%V_EDDY = VT%V_EDDY*VT%EDDY_C1
       VT%W_EDDY = VT%W_EDDY*VT%EDDY_C1
 
-      ! subtract mean from normal components so that fluctuations do not affect global volume flow
-      SELECT CASE (ABS(VT%IOR))
-         CASE(1)
-            VT%U_EDDY = VT%U_EDDY - SUM(VT%U_EDDY)/SIZE(VT%U_EDDY)
-         CASE(2)
-            VT%V_EDDY = VT%V_EDDY - SUM(VT%V_EDDY)/SIZE(VT%V_EDDY)
-         CASE(3)
-            VT%W_EDDY = VT%W_EDDY - SUM(VT%W_EDDY)/SIZE(VT%W_EDDY)
-      END SELECT
-
    ENDDO VENT_APPLY_LOOP
 ENDDO MESH_APPLY_LOOP
 
-! Subtract the vent mean of the normal component so fluctuations do not
-! change volume flow. Must be global over TOTAL_INDEX (all mesh sections) 
-! to avod jumps at mesh interfaces
+! Subtract the mean normal fluctuation over all mesh sections of each TOTAL_INDEX
+! to preserve volume flow without introducing jumps at mesh interfaces.
 ALLOCATE(VENT_MEAN_SUM(N_VENT_TOTAL),SOURCE=0._EB)
 ALLOCATE(VENT_MEAN_CNT(N_VENT_TOTAL),SOURCE=0._EB)
 DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
@@ -1954,6 +1939,7 @@ USE MATH_FUNCTIONS, ONLY: SEM_U01
 INTEGER, INTENT(IN) :: NE,NV,NM
 REAL(EB), INTENT(IN) :: T
 REAL(EB) :: EPS_EDDY(3),LAMBDA(3),SIGMA2(3),SLOS2,X_VAL,ALPHA_MAG,U_MEAN
+REAL(EB), PARAMETER :: STRESS_TOL=100._EB*EPSILON(1._EB)
 TYPE(VENTS_TYPE), POINTER :: VT
 INTEGER :: J
 INTEGER(KIND=8) :: SEM_BASE_SEED
@@ -1965,8 +1951,8 @@ EPS_EDDY(1) = MERGE(1._EB,-1._EB,SEM_U01(VT%TOTAL_INDEX,NE,ICYC,4,SEM_BASE_SEED)
 EPS_EDDY(2) = MERGE(1._EB,-1._EB,SEM_U01(VT%TOTAL_INDEX,NE,ICYC,5,SEM_BASE_SEED)<0.5_EB)
 EPS_EDDY(3) = MERGE(1._EB,-1._EB,SEM_U01(VT%TOTAL_INDEX,NE,ICYC,6,SEM_BASE_SEED)<0.5_EB)
 
-! DFSEM intensities (Poletto et al. 2013, Eq. 13):
-! <alpha_beta^2> = (sum_j lambda_j/sigma_j^2 - 2 lambda_beta/sigma_beta^2) / (2 C2)
+! DFSEM intensity variances; the common normalization is included in EDDY_C1:
+! <alpha_beta^2> = sum_j lambda_j/sigma_j^2 - 2 lambda_beta/sigma_beta^2
 ! Quantities are in principal-stress coordinates (lambda sorted descending in R_IJ diagonal).
 ! alpha is stored in CU/CV/CW in principal coordinates.
 !
@@ -1979,9 +1965,10 @@ SLOS2 = SUM(LAMBDA/SIGMA2)
 VT%CU_EDDY(NE)=0._EB; VT%CV_EDDY(NE)=0._EB; VT%CW_EDDY(NE)=0._EB
 DO J=1,3
    X_VAL = SLOS2 - 2._EB*LAMBDA(J)/SIGMA2(J)
-   IF (X_VAL > 0._EB) THEN
-      ALPHA_MAG = SQRT(X_VAL/(2._EB*VT%EDDY_C2))
+   IF (X_VAL > STRESS_TOL*SLOS2) THEN
+      ALPHA_MAG = SQRT(X_VAL)
    ELSE
+      ! Realizability is checked when reading the VENT; allow roundoff at zero amplitude.
       ALPHA_MAG = 0._EB
    ENDIF
    SELECT CASE(J)
@@ -2071,17 +2058,53 @@ W_ADD = VT%DFSEM_ROT(3,1)*UPR(1) + VT%DFSEM_ROT(3,2)*UPR(2) + VT%DFSEM_ROT(3,3)*
 END SUBROUTINE EDDY_VELOCITY_CONTRIB
 
 
-SUBROUTINE DFSEM_SET_PRINCIPAL_FRAME(VT)
+SUBROUTINE DFSEM_SET_PRINCIPAL_FRAME(VT,EDDY_GAMMA2)
 
-! Set the eddy tensor R_IJ to the principal-stress coordinates
+! Select or validate the eddy shape, then store the principal-stress coordinates and lengths.
 
 TYPE(VENTS_TYPE), INTENT(INOUT) :: VT
+REAL(EB), INTENT(IN) :: EDDY_GAMMA2
 
-REAL(EB) :: R_LOC(3,3),Q_LOC(3,3),LAMBDA(3)
+REAL(EB) :: R_LOC(3,3),Q_LOC(3,3),LAMBDA(3),STRESS_SCALE,SCALED_STRESS(3),SLOS2,GAMMA2_MIN
+REAL(EB), PARAMETER :: STRESS_TOL=100._EB*EPSILON(1._EB)
+CHARACTER(2*MESSAGE_LENGTH) :: MESSAGE
 
+! Normalize to make the eigenvalue and realizability tolerances relative to the input stresses.
+STRESS_SCALE = MAXVAL(ABS(VT%R_IJ))
 R_LOC = VT%R_IJ
+IF (STRESS_SCALE>0._EB) R_LOC = R_LOC/STRESS_SCALE
 CALL EIGEN_SYMMETRIC_3X3_DESC(R_LOC,LAMBDA,Q_LOC)
-LAMBDA = MAX(LAMBDA,1.E-10_EB)
+IF (MINVAL(LAMBDA)<-STRESS_TOL*MAXVAL(ABS(LAMBDA))) THEN
+   WRITE(MESSAGE,'(3A)') 'ERROR: VENT ',TRIM(VT%ID),' REYNOLDS_STRESS must be positive semidefinite.'
+   CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
+ENDIF
+LAMBDA = MAX(LAMBDA,0._EB)
+
+! Nonnegative intensity variances require gamma^2 >= lambda_1/(lambda_2+lambda_3).
+GAMMA2_MIN = 1._EB
+IF (LAMBDA(1)>SUM(LAMBDA(2:3))) THEN
+   IF (SUM(LAMBDA(2:3))<=LAMBDA(1)/HUGE(1._EB)) THEN
+      WRITE(MESSAGE,'(3A)') 'ERROR: VENT ',TRIM(VT%ID), &
+         ': REYNOLDS_STRESS has no resolvable transverse variance; no finite DFSEM eddy shape can realize it.'
+      CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
+   ENDIF
+   GAMMA2_MIN = LAMBDA(1)/SUM(LAMBDA(2:3))
+ENDIF
+VT%EDDY_GAMMA2 = EDDY_GAMMA2
+IF (ABS(EDDY_GAMMA2-1._EB)<TWO_EPSILON_EB) VT%EDDY_GAMMA2 = GAMMA2_MIN
+
+! Divide the realizability inequalities by gamma^2 to avoid large intermediate products.
+SCALED_STRESS(1) = LAMBDA(1)/VT%EDDY_GAMMA2
+SCALED_STRESS(2:3) = LAMBDA(2:3)
+SLOS2 = SUM(SCALED_STRESS)
+IF (ANY(SLOS2-2._EB*SCALED_STRESS < -STRESS_TOL*SLOS2)) THEN
+   WRITE(MESSAGE,'(3A,ES13.5,A)') 'ERROR: VENT ',TRIM(VT%ID),': EDDY_GAMMA2=',EDDY_GAMMA2, &
+      ' is inconsistent with the specified REYNOLDS_STRESS tensor.'
+   MESSAGE = TRIM(MESSAGE)//NEW_LINE('A')//'Omit EDDY_GAMMA2 for automatic selection of the least elongated compatible shape.'
+   CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
+ENDIF
+VT%L_EDDY(2:3) = VT%L_EDDY(1)/SQRT(VT%EDDY_GAMMA2)
+LAMBDA = LAMBDA*STRESS_SCALE
 
 VT%R_IJ = 0._EB
 VT%R_IJ(1,1) = LAMBDA(1)
@@ -2120,7 +2143,7 @@ DO ITER=1,40
    IF (ABS(D(2,3))>MAX_OFF) THEN
       MAX_OFF = ABS(D(2,3)); P = 2; QI = 3
    ENDIF
-   IF (MAX_OFF<1.E-12_EB) EXIT
+   IF (MAX_OFF<TWO_EPSILON_EB) EXIT
 
    APP = D(P,P)
    AQQ = D(QI,QI)
@@ -2285,7 +2308,7 @@ MESH_LOOP_2: DO IM = 1,NMESHES
       JJO = EWC%JJO_MIN
       KKO = EWC%KKO_MIN
 
-      M2=>MESHES(EXTERNAL_WALL(IW)%NOM)
+      M2=>MESHES(EWC%NOM)
 
       ! for I=0, IOR=+1, etc.
       SELECT CASE(IOR)
@@ -2768,53 +2791,49 @@ SUBROUTINE fourier_f2003(data3,nn,ndim,isign,iform,work)
 !     reference--
 !     ieee audio transactions (june 1967), special issue on the fft.
 
-      INTEGER, INTENT(IN) :: nn(3),ndim,isign,iform
-      COMPLEX(EB), INTENT(INOUT) :: data3(nn(1),nn(2),nn(3))
-      REAL(EB), INTENT (INOUT) :: work(2*nn(1))
+INTEGER, INTENT(IN) :: nn(3),ndim,isign,iform
+COMPLEX(EB), INTENT(INOUT) :: data3(nn(1),nn(2),nn(3))
+REAL(EB), INTENT (INOUT) :: work(2*nn(1))
 
-      INTEGER :: ifact(32),ntot,idim,np1,n,np2,m,ntwo,iif,idiv,iquot,irem,inon2,     &
-                 icase,ifmin,i1rng,i,j,k,np2hf,i2,i1max,i1,i3,j3,nwork,ifp2,ifp1,    &
-                 i2max,np1tw,ipar,k1,k2,mmax,lmax,l,kmin,kdif,kstep,k3,k4,np1hf,     &
-                 j1min,j1,j2min,j2max,j2,j2rng,j1max,j3max,jmin,jmax,iconj,nhalf,    &
-                 imin,imax,nprev=0,np0=0
+INTEGER :: ifact(32),ntot,idim,np1,n,np2,m,ntwo,iif,idiv,iquot,irem,inon2,     &
+    icase,ifmin,i1rng,i,j,k,np2hf,i2,i1max,i1,i3,j3,nwork,ifp2,ifp1,    &
+    i2max,np1tw,ipar,k1,k2,mmax,lmax,l,kmin,kdif,kstep,k3,k4,np1hf,     &
+    j1min,j1,j2min,j2max,j2,j2rng,j1max,j3max,jmin,jmax,iconj,nhalf,    &
+    imin,imax,nprev=0,np0=0
 
-      REAL(EB) :: data(2*nn(1)*nn(2)*nn(3)),tempr,tempi,u1r,u1i,u2r,u2i,u3r,         &
-                  u3i,u4r,u4i,t2r,t2i,t3r,t3i,t4r,t4i,sumr,sumi,oldsr,oldsi,         &
-                  difr,difi,theta,wr,wi,w2r,w2i,w3r,w3i,wstpr,wstpi,twowr
+REAL(EB) :: data(2*nn(1)*nn(2)*nn(3)),tempr,tempi,u1r,u1i,u2r,u2i,u3r,         &
+    u3i,u4r,u4i,t2r,t2i,t3r,t3i,t4r,t4i,sumr,sumi,oldsr,oldsi,         &
+    difr,difi,theta,wr,wi,w2r,w2i,w3r,w3i,wstpr,wstpi,twowr
 
-      REAL(EB), PARAMETER :: twopi=6.2831853071796, rthlf=0.70710678118655
+REAL(EB), PARAMETER :: twopi=6.2831853071796, rthlf=0.70710678118655
 
-      ! reshape data3 to 1D array
-      data=0._EB
-      n=1
-      do k=1,nn(3)
-        do j=1,nn(2)
-          do i=1,nn(1)
-            data(n)=real(data3(i,j,k),EB)
-            data(n+1)=aimag(data3(i,j,k))
-            n=n+2
-          enddo
-        enddo
+! reshape data3 to 1D array
+data=0._EB
+n=1
+do k=1,nn(3)
+   do j=1,nn(2)
+      do i=1,nn(1)
+         data(n)=real(data3(i,j,k),EB)
+         data(n+1)=aimag(data3(i,j,k))
+         n=n+2
       enddo
+   enddo
+enddo
 
-      if(ndim-1.lt.0) goto 920
-      ntot=2
-      do idim=1,ndim
-      if(nn(idim).le.0) goto 920
-      ntot=ntot*nn(idim)
-      enddo
+if(ndim.lt.1) return
+ntot=2
+do idim=1,ndim
+   if(nn(idim).le.0) return
+   ntot=ntot*nn(idim)
+enddo
 !
 !     main loop for each dimension
 !
-      np1=2
-      do idim=1,ndim
-      n=nn(idim)
-      np2=np1*n
-      if(n-1.lt.0) then
-         goto 920
-      elseif(n-1.eq.0) then
-         goto 900
-      endif
+np1=2
+do idim=1,ndim
+   n=nn(idim)
+   np2=np1*n
+   if(n.gt.1) then
 !
 !     is n a power of two and if not, what are its factors
 !
@@ -2822,32 +2841,38 @@ SUBROUTINE fourier_f2003(data3,nn,ndim,isign,iform,work)
       ntwo=np1
       iif=1
       idiv=2
-10    iquot=m/idiv
-      irem=m-idiv*iquot
-      if(iquot-idiv.lt.0) goto 50
-      if(irem.ne.0) goto 20
-      ntwo=ntwo+ntwo
-      ifact(iif)=idiv
-      iif=iif+1
-      m=iquot
-      go to 10
-20    idiv=3
+      do
+         iquot=m/idiv
+         irem=m-idiv*iquot
+         if(iquot.lt.idiv .or. irem.ne.0) exit
+         ntwo=ntwo+ntwo
+         ifact(iif)=idiv
+         iif=iif+1
+         m=iquot
+      enddo
       inon2=iif
-30    iquot=m/idiv
-      irem=m-idiv*iquot
-      if(iquot-idiv.lt.0) goto 60
-      if(irem.ne.0) goto 40
-      ifact(iif)=idiv
-      iif=iif+1
-      m=iquot
-      go to 30
-40    idiv=idiv+2
-      go to 30
-50    inon2=iif
-      if(irem.ne.0) goto 60
-      ntwo=ntwo+ntwo
-      go to 70
-60    ifact(iif)=m
+      if(iquot.lt.idiv) then
+         if(irem.eq.0) then
+            ntwo=ntwo+ntwo
+         else
+            ifact(iif)=m
+         endif
+      else
+         idiv=3
+         do
+            iquot=m/idiv
+            irem=m-idiv*iquot
+            if(iquot.lt.idiv) exit
+            if(irem.eq.0) then
+               ifact(iif)=idiv
+               iif=iif+1
+               m=iquot
+            else
+               idiv=idiv+2
+            endif
+         enddo
+         ifact(iif)=m
+      endif
 !
 !     separate four cases--
 !        1. complex transform or real transform for the 4th, 9th,etc.
@@ -2863,452 +2888,464 @@ SUBROUTINE fourier_f2003(data3,nn,ndim,isign,iform,work)
 !           are the odd numbered real values.  separate and supply
 !           the second half by conjugate symmetry.
 !
-70    icase=1
+      icase=1
       ifmin=1
       i1rng=np1
-      if(idim-4.ge.0) goto 100
-      if(iform.gt.0) goto 100
-      icase=2
-      i1rng=np0*(1+nprev/2)
-      if(idim-1.gt.0) goto 100
-      icase=3
-      i1rng=np1
-      if(ntwo-np1.le.0) goto 100
-      icase=4
-      ifmin=2
-      ntwo=ntwo/2
-      n=n/2
-      np2=np2/2
-      ntot=ntot/2
-      i=1
-      do j=1,ntot
-      data(j)=data(i)
-      i=i+2
-      enddo
+      if(idim.lt.4 .and. iform.le.0) then
+         icase=2
+         i1rng=np0*(1+nprev/2)
+         if(idim.eq.1) then
+            icase=3
+            i1rng=np1
+            if(ntwo.gt.np1) then
+               icase=4
+               ifmin=2
+               ntwo=ntwo/2
+               n=n/2
+               np2=np2/2
+               ntot=ntot/2
+               i=1
+               do j=1,ntot
+                  data(j)=data(i)
+                  i=i+2
+               enddo
+            endif
+         endif
+      endif
 !
 !     shuffle data by bit reversal, since n=2**k.  as the shuffling
 !     can be done by simple interchange, no working array is needed
 !
-100   if(ntwo-np2.lt.0) goto 200
-      np2hf=np2/2
-      j=1
-      do i2=1,np2,np1
-      if(j-i2.ge.0) goto 130
-      i1max=i2+np1-2
-      do i1=i2,i1max,2
-         do i3=i1,ntot,np2
-            j3=j+i3-i2
-            tempr=data(i3)
-            tempi=data(i3+1)
-            data(i3)=data(j3)
-            data(i3+1)=data(j3+1)
-            data(j3)=tempr
-            data(j3+1)=tempi
+      if(ntwo.ge.np2) then
+         np2hf=np2/2
+         j=1
+         do i2=1,np2,np1
+            if(j.lt.i2) then
+               i1max=i2+np1-2
+               do i1=i2,i1max,2
+                  do i3=i1,ntot,np2
+                     j3=j+i3-i2
+                     tempr=data(i3)
+                     tempi=data(i3+1)
+                     data(i3)=data(j3)
+                     data(i3+1)=data(j3+1)
+                     data(j3)=tempr
+                     data(j3+1)=tempi
+                  enddo
+               enddo
+            endif
+            m=np2hf
+            do
+               if(j.le.m) exit
+               j=j-m
+               m=m/2
+               if(m.lt.np1) exit
+            enddo
+            j=j+m
          enddo
-      enddo
-130   m=np2hf
-140   if(j-m.le.0) goto 150
-      j=j-m
-      m=m/2
-      if(m-np1.ge.0) goto 140
-150   j=j+m
-      enddo
-      goto 300
+      else
 !
 !     shuffle data by digit reversal for general n
 !
-200   nwork=2*n
-      do i1=1,np1,2
-      do i3=i1,ntot,np2
-      j=i3
-      loop_260: do i=1,nwork,2
-      if(icase-3.ne.0) goto 220
-      work(i)=data(j)
-      work(i+1)=data(j+1)
-      go to 230
-220   work(i)=data(j)
-      work(i+1)=0._EB
-230   ifp2=np2
-      iif=ifmin
-240   ifp1=ifp2/ifact(iif)
-      j=j+ifp1
-      if(j-i3-ifp2.lt.0) cycle loop_260
-      j=j-ifp2
-      ifp2=ifp1
-      iif=iif+1
-      if(ifp2-np1.gt.0) goto 240
-      enddo loop_260
-      i2max=i3+np2-np1
-      i=1
-      do i2=i3,i2max,np1
-      data(i2)=work(i)
-      data(i2+1)=work(i+1)
-      i=i+2
-      enddo
-      enddo
-      enddo
+         nwork=2*n
+         do i1=1,np1,2
+            do i3=i1,ntot,np2
+               j=i3
+               loop_260: do i=1,nwork,2
+                  if(icase.eq.3) then
+                     work(i)=data(j)
+                     work(i+1)=data(j+1)
+                  else
+                     work(i)=data(j)
+                     work(i+1)=0._EB
+                  endif
+                  ifp2=np2
+                  iif=ifmin
+                  do
+                     ifp1=ifp2/ifact(iif)
+                     j=j+ifp1
+                     if(j-i3-ifp2.lt.0) cycle loop_260
+                     j=j-ifp2
+                     ifp2=ifp1
+                     iif=iif+1
+                     if(ifp2.le.np1) exit
+                  enddo
+               enddo loop_260
+               i2max=i3+np2-np1
+               i=1
+               do i2=i3,i2max,np1
+                  data(i2)=work(i)
+                  data(i2+1)=work(i+1)
+                  i=i+2
+               enddo
+            enddo
+         enddo
+      endif
 !
 !     main loop for factors of two.  perform fourier transforms of
 !     length four, with one of length two if needed.  the twiddle factor
 !     w=exp(isign*2*pi*sqrt(-1)*m/(4*mmax)).  check for w=isign*sqrt(-1)
 !     and repeat for w=w*(1+isign*sqrt(-1))/sqrt(2).
 !
-300   if(ntwo-np1.le.0) goto 600
-      np1tw=np1+np1
-      ipar=ntwo/np1
-310   if(ipar-2.lt.0) then
-         goto 350
-      elseif(ipar-2.eq.0) then
-         goto 330
+      if(ntwo.gt.np1) then
+         np1tw=np1+np1
+         ipar=ntwo/np1
+         do while(ipar.gt.2)
+            ipar=ipar/4
+         enddo
+         if(ipar.eq.2) then
+            do i1=1,i1rng,2
+               do k1=i1,ntot,np1tw
+                  k2=k1+np1
+                  tempr=data(k2)
+                  tempi=data(k2+1)
+                  data(k2)=data(k1)-tempr
+                  data(k2+1)=data(k1+1)-tempi
+                  data(k1)=data(k1)+tempr
+                  data(k1+1)=data(k1+1)+tempi
+               enddo
+            enddo
+         endif
+         mmax=np1
+         do while(mmax.lt.ntwo/2)
+            lmax=max(np1tw,mmax/2)
+            loop_570: do l=np1,lmax,np1tw
+               m=l
+               if(mmax.gt.np1) then
+                  theta=-twopi*REAL(l,EB)/REAL(4*mmax,EB)
+                  if(isign.ge.0) theta=-theta
+                  wr=cos(theta)
+                  wi=sin(theta)
+               endif
+               do
+                  if(mmax.gt.np1) then
+                     w2r=wr*wr-wi*wi
+                     w2i=2._EB*wr*wi
+                     w3r=w2r*wr-w2i*wi
+                     w3i=w2r*wi+w2i*wr
+                  endif
+                  loop_530: do i1=1,i1rng,2
+                     kmin=i1+ipar*m
+                     if(mmax.le.np1) kmin=i1
+                     kdif=ipar*mmax
+                     do
+                        kstep=4*kdif
+                        if(kstep.gt.ntwo) exit
+                        do k1=kmin,ntot,kstep
+                           k2=k1+kdif
+                           k3=k2+kdif
+                           k4=k3+kdif
+                           if(mmax.le.np1) then
+                              u1r=data(k1)+data(k2)
+                              u1i=data(k1+1)+data(k2+1)
+                              u2r=data(k3)+data(k4)
+                              u2i=data(k3+1)+data(k4+1)
+                              u3r=data(k1)-data(k2)
+                              u3i=data(k1+1)-data(k2+1)
+                              if(isign.lt.0) then
+                                 u4r=data(k3+1)-data(k4+1)
+                                 u4i=data(k4)-data(k3)
+                              else
+                                 u4r=data(k4+1)-data(k3+1)
+                                 u4i=data(k3)-data(k4)
+                              endif
+                           else
+                              t2r=w2r*data(k2)-w2i*data(k2+1)
+                              t2i=w2r*data(k2+1)+w2i*data(k2)
+                              t3r=wr*data(k3)-wi*data(k3+1)
+                              t3i=wr*data(k3+1)+wi*data(k3)
+                              t4r=w3r*data(k4)-w3i*data(k4+1)
+                              t4i=w3r*data(k4+1)+w3i*data(k4)
+                              u1r=data(k1)+t2r
+                              u1i=data(k1+1)+t2i
+                              u2r=t3r+t4r
+                              u2i=t3i+t4i
+                              u3r=data(k1)-t2r
+                              u3i=data(k1+1)-t2i
+                              if(isign.lt.0) then
+                                 u4r=t3i-t4i
+                                 u4i=t4r-t3r
+                              else
+                                 u4r=t4i-t3i
+                                 u4i=t3r-t4r
+                              endif
+                           endif
+                           data(k1)=u1r+u2r
+                           data(k1+1)=u1i+u2i
+                           data(k2)=u3r+u4r
+                           data(k2+1)=u3i+u4i
+                           data(k3)=u1r-u2r
+                           data(k3+1)=u1i-u2i
+                           data(k4)=u3r-u4r
+                           data(k4+1)=u3i-u4i
+                        enddo
+                        kdif=kstep
+                        kmin=4*(kmin-i1)+i1
+                     enddo
+                  enddo loop_530
+                  m=m+lmax
+                  if(m.gt.mmax) exit
+                  if(isign.lt.0) then
+                     tempr=wr
+                     wr=(wr+wi)*rthlf
+                     wi=(wi-tempr)*rthlf
+                  else
+                     tempr=wr
+                     wr=(wr-wi)*rthlf
+                     wi=(tempr+wi)*rthlf
+                  endif
+               enddo
+            enddo loop_570
+            ipar=3-ipar
+            mmax=mmax+mmax
+         enddo
       endif
-      ipar=ipar/4
-      go to 310
-330   do i1=1,i1rng,2
-      do k1=i1,ntot,np1tw
-      k2=k1+np1
-      tempr=data(k2)
-      tempi=data(k2+1)
-      data(k2)=data(k1)-tempr
-      data(k2+1)=data(k1+1)-tempi
-      data(k1)=data(k1)+tempr
-      data(k1+1)=data(k1+1)+tempi
-      enddo
-      enddo
-350   mmax=np1
-360   if(mmax-ntwo/2.ge.0) goto 600
-      lmax=max(np1tw,mmax/2)
-      loop_570: do l=np1,lmax,np1tw
-      m=l
-      if(mmax-np1.le.0) goto 420
-      theta=-twopi*REAL(l,EB)/REAL(4*mmax,EB)
-      if(isign.lt.0) goto 400
-      theta=-theta
-400   wr=cos(theta)
-      wi=sin(theta)
-410   w2r=wr*wr-wi*wi
-      w2i=2._EB*wr*wi
-      w3r=w2r*wr-w2i*wi
-      w3i=w2r*wi+w2i*wr
-420   loop_530: do i1=1,i1rng,2
-      kmin=i1+ipar*m
-      if(mmax-np1.gt.0) goto 440
-      kmin=i1
-440   kdif=ipar*mmax
-450   kstep=4*kdif
-      if(kstep-ntwo.gt.0) cycle loop_530
-      do k1=kmin,ntot,kstep
-      k2=k1+kdif
-      k3=k2+kdif
-      k4=k3+kdif
-      if(mmax-np1.gt.0) goto 480
-      u1r=data(k1)+data(k2)
-      u1i=data(k1+1)+data(k2+1)
-      u2r=data(k3)+data(k4)
-      u2i=data(k3+1)+data(k4+1)
-      u3r=data(k1)-data(k2)
-      u3i=data(k1+1)-data(k2+1)
-      if(isign.ge.0) goto 472
-      u4r=data(k3+1)-data(k4+1)
-      u4i=data(k4)-data(k3)
-      go to 510
-472   u4r=data(k4+1)-data(k3+1)
-      u4i=data(k3)-data(k4)
-      go to 510
-480   t2r=w2r*data(k2)-w2i*data(k2+1)
-      t2i=w2r*data(k2+1)+w2i*data(k2)
-      t3r=wr*data(k3)-wi*data(k3+1)
-      t3i=wr*data(k3+1)+wi*data(k3)
-      t4r=w3r*data(k4)-w3i*data(k4+1)
-      t4i=w3r*data(k4+1)+w3i*data(k4)
-      u1r=data(k1)+t2r
-      u1i=data(k1+1)+t2i
-      u2r=t3r+t4r
-      u2i=t3i+t4i
-      u3r=data(k1)-t2r
-      u3i=data(k1+1)-t2i
-      if(isign.ge.0) goto 500
-      u4r=t3i-t4i
-      u4i=t4r-t3r
-      go to 510
-500   u4r=t4i-t3i
-      u4i=t3r-t4r
-510   data(k1)=u1r+u2r
-      data(k1+1)=u1i+u2i
-      data(k2)=u3r+u4r
-      data(k2+1)=u3i+u4i
-      data(k3)=u1r-u2r
-      data(k3+1)=u1i-u2i
-      data(k4)=u3r-u4r
-      data(k4+1)=u3i-u4i
-      enddo
-      kdif=kstep
-      kmin=4*(kmin-i1)+i1
-      go to 450
-      enddo loop_530
-      m=m+lmax
-      if(m-mmax.gt.0) cycle loop_570
-      if(isign.ge.0) goto 560
-      tempr=wr
-      wr=(wr+wi)*rthlf
-      wi=(wi-tempr)*rthlf
-      go to 410
-560   tempr=wr
-      wr=(wr-wi)*rthlf
-      wi=(tempr+wi)*rthlf
-      go to 410
-      enddo loop_570
-      ipar=3-ipar
-      mmax=mmax+mmax
-      go to 360
 !
 !     main loop for factors not equal to two.  apply the twiddle factor
 !     w=exp(isign*2*pi*sqrt(-1)*(j1-1)*(j2-j1)/(ifp1+ifp2)), then
 !     perform a fourier transform of length ifact(iif), making use of
 !     conjugate symmetries.
 !
-600   if(ntwo-np2.ge.0) goto 700
-      ifp1=ntwo
-      iif=inon2
-      np1hf=np1/2
-610   ifp2=ifact(iif)*ifp1
-      j1min=np1+1
-      if(j1min-ifp1.gt.0) goto 640
-      do j1=j1min,ifp1,np1
-      theta=-twopi*REAL(j1-1,EB)/REAL(ifp2,EB)
-      if(isign.lt.0) goto 625
-      theta=-theta
-625   wstpr=cos(theta)
-      wstpi=sin(theta)
-      wr=wstpr
-      wi=wstpi
-      j2min=j1+ifp1
-      j2max=j1+ifp2-ifp1
-      do j2=j2min,j2max,ifp1
-      i1max=j2+i1rng-2
-      do i1=j2,i1max,2
-      do j3=i1,ntot,ifp2
-      tempr=data(j3)
-      data(j3)=data(j3)*wr-data(j3+1)*wi
-      data(j3+1)=tempr*wi+data(j3+1)*wr
-      enddo
-      enddo
-      tempr=wr
-      wr=wr*wstpr-wi*wstpi
-      wi=tempr*wstpi+wi*wstpr
-      enddo
-      enddo
-640   theta=-twopi/REAL(ifact(iif),EB)
-      if(isign.lt.0) goto 650
-      theta=-theta
-650   wstpr=cos(theta)
-      wstpi=sin(theta)
-      j2rng=ifp1*(1+ifact(iif)/2)
-      do i1=1,i1rng,2
-      do i3=i1,ntot,np2
-      j2max=i3+j2rng-ifp1
-      do j2=i3,j2max,ifp1
-      j1max=j2+ifp1-np1
-      do j1=j2,j1max,np1
-      j3max=j1+np2-ifp2
-      do j3=j1,j3max,ifp2
-      jmin=j3-j2+i3
-      jmax=jmin+ifp2-ifp1
-      i=1+(j3-i3)/np1hf
-      if(j2-i3.gt.0) goto 665
-      sumr=0._EB
-      sumi=0._EB
-      do j=jmin,jmax,ifp1
-      sumr=sumr+data(j)
-      sumi=sumi+data(j+1)
-      enddo
-      work(i)=sumr
-      work(i+1)=sumi
-      go to 680
-665   iconj=1+(ifp2-2*j2+i3+j3)/np1hf
-      j=jmax
-      sumr=data(j)
-      sumi=data(j+1)
-      oldsr=0._EB
-      oldsi=0._EB
-      j=j-ifp1
-670   tempr=sumr
-      tempi=sumi
-      sumr=twowr*sumr-oldsr+data(j)
-      sumi=twowr*sumi-oldsi+data(j+1)
-      oldsr=tempr
-      oldsi=tempi
-      j=j-ifp1
-      if(j-jmin.gt.0) goto 670
-      tempr=wr*sumr-oldsr+data(j)
-      tempi=wi*sumi
-      work(i)=tempr-tempi
-      work(iconj)=tempr+tempi
-      tempr=wr*sumi-oldsi+data(j+1)
-      tempi=wi*sumr
-      work(i+1)=tempr+tempi
-      work(iconj+1)=tempr-tempi
-680   continue
-      enddo
-      enddo
-      if(j2-i3.gt.0) goto 686
-      wr=wstpr
-      wi=wstpi
-      go to 690
-686   tempr=wr
-      wr=wr*wstpr-wi*wstpi
-      wi=tempr*wstpi+wi*wstpr
-690   twowr=wr+wr
-      enddo
-      i=1
-      i2max=i3+np2-np1
-      do i2=i3,i2max,np1
-      data(i2)=work(i)
-      data(i2+1)=work(i+1)
-      i=i+2
-      enddo
-      enddo
-      enddo
-      iif=iif+1
-      ifp1=ifp2
-      if(ifp1-np2.lt.0) goto 610
+      if(ntwo.lt.np2) then
+         ifp1=ntwo
+         iif=inon2
+         np1hf=np1/2
+         do
+            ifp2=ifact(iif)*ifp1
+            j1min=np1+1
+            do j1=j1min,ifp1,np1
+               theta=-twopi*REAL(j1-1,EB)/REAL(ifp2,EB)
+               if(isign.ge.0) theta=-theta
+               wstpr=cos(theta)
+               wstpi=sin(theta)
+               wr=wstpr
+               wi=wstpi
+               j2min=j1+ifp1
+               j2max=j1+ifp2-ifp1
+               do j2=j2min,j2max,ifp1
+                  i1max=j2+i1rng-2
+                  do i1=j2,i1max,2
+                     do j3=i1,ntot,ifp2
+                        tempr=data(j3)
+                        data(j3)=data(j3)*wr-data(j3+1)*wi
+                        data(j3+1)=tempr*wi+data(j3+1)*wr
+                     enddo
+                  enddo
+                  tempr=wr
+                  wr=wr*wstpr-wi*wstpi
+                  wi=tempr*wstpi+wi*wstpr
+               enddo
+            enddo
+            theta=-twopi/REAL(ifact(iif),EB)
+            if(isign.ge.0) theta=-theta
+            wstpr=cos(theta)
+            wstpi=sin(theta)
+            j2rng=ifp1*(1+ifact(iif)/2)
+            do i1=1,i1rng,2
+               do i3=i1,ntot,np2
+                  j2max=i3+j2rng-ifp1
+                  do j2=i3,j2max,ifp1
+                     j1max=j2+ifp1-np1
+                     do j1=j2,j1max,np1
+                        j3max=j1+np2-ifp2
+                        do j3=j1,j3max,ifp2
+                           jmin=j3-j2+i3
+                           jmax=jmin+ifp2-ifp1
+                           i=1+(j3-i3)/np1hf
+                           if(j2.le.i3) then
+                              sumr=0._EB
+                              sumi=0._EB
+                              do j=jmin,jmax,ifp1
+                                 sumr=sumr+data(j)
+                                 sumi=sumi+data(j+1)
+                              enddo
+                              work(i)=sumr
+                              work(i+1)=sumi
+                           else
+                              iconj=1+(ifp2-2*j2+i3+j3)/np1hf
+                              j=jmax
+                              sumr=data(j)
+                              sumi=data(j+1)
+                              oldsr=0._EB
+                              oldsi=0._EB
+                              j=j-ifp1
+                              do
+                                 tempr=sumr
+                                 tempi=sumi
+                                 sumr=twowr*sumr-oldsr+data(j)
+                                 sumi=twowr*sumi-oldsi+data(j+1)
+                                 oldsr=tempr
+                                 oldsi=tempi
+                                 j=j-ifp1
+                                 if(j.le.jmin) exit
+                              enddo
+                              tempr=wr*sumr-oldsr+data(j)
+                              tempi=wi*sumi
+                              work(i)=tempr-tempi
+                              work(iconj)=tempr+tempi
+                              tempr=wr*sumi-oldsi+data(j+1)
+                              tempi=wi*sumr
+                              work(i+1)=tempr+tempi
+                              work(iconj+1)=tempr-tempi
+                           endif
+                        enddo
+                     enddo
+                     if(j2.le.i3) then
+                        wr=wstpr
+                        wi=wstpi
+                     else
+                        tempr=wr
+                        wr=wr*wstpr-wi*wstpi
+                        wi=tempr*wstpi+wi*wstpr
+                     endif
+                     twowr=wr+wr
+                  enddo
+                  i=1
+                  i2max=i3+np2-np1
+                  do i2=i3,i2max,np1
+                     data(i2)=work(i)
+                     data(i2+1)=work(i+1)
+                     i=i+2
+                  enddo
+               enddo
+            enddo
+            iif=iif+1
+            ifp1=ifp2
+            if(ifp1.ge.np2) exit
+         enddo
+      endif
 !
 !     complete a real transform in the 1st dimension, n even, by con-
 !     jugate symmetries.
 !
-700   select case(icase)
-         case(1,3)
-            goto 900
-         case(2)
-            goto 800
-         case(4)
-            goto 701
-      end select
-701   nhalf=n
-      n=n+n
-      theta=-twopi/REAL(n,EB)
-      if(isign.lt.0) goto 703
-      theta=-theta
-703   wstpr=cos(theta)
-      wstpi=sin(theta)
-      wr=wstpr
-      wi=wstpi
-      imin=3
-      jmin=2*nhalf-1
-      go to 725
-710   j=jmin
-      do i=imin,ntot,np2
-      sumr=(data(i)+data(j))/2._EB
-      sumi=(data(i+1)+data(j+1))/2._EB
-      difr=(data(i)-data(j))/2._EB
-      difi=(data(i+1)-data(j+1))/2._EB
-      tempr=wr*sumi+wi*difr
-      tempi=wi*sumi-wr*difr
-      data(i)=sumr+tempr
-      data(i+1)=difi+tempi
-      data(j)=sumr-tempr
-      data(j+1)=-difi+tempi
-      j=j+np2
-      enddo
-      imin=imin+2
-      jmin=jmin-2
-      tempr=wr
-      wr=wr*wstpr-wi*wstpi
-      wi=tempr*wstpi+wi*wstpr
-725   if(imin-jmin.lt.0) then
-         goto 710
-      elseif(imin-jmin.gt.0) then
-         goto 740
-      endif
-      if(isign.ge.0) goto 740
-      do i=imin,ntot,np2
-      data(i+1)=-data(i+1)
-      enddo
-740   np2=np2+np2
-      ntot=ntot+ntot
-      j=ntot+1
-      imax=ntot/2+1
-745   imin=imax-2*nhalf
-      i=imin
-      go to 755
-750   data(j)=data(i)
-      data(j+1)=-data(i+1)
-755   i=i+2
-      j=j-2
-      if(i-imax.lt.0) goto 750
-      data(j)=data(imin)-data(imin+1)
-      data(j+1)=0._EB
-      if(i-j.lt.0) then
-         goto 770
-      else
-         goto 780
-      endif
-765   data(j)=data(i)
-      data(j+1)=data(i+1)
-770   i=i-2
-      j=j-2
-      if(i-imin.gt.0) goto 765
-      data(j)=data(imin)+data(imin+1)
-      data(j+1)=0._EB
-      imax=imin
-      go to 745
-780   data(1)=data(1)+data(2)
-      data(2)=0._EB
-      go to 900
+      select case(icase)
+      case(4)
+         nhalf=n
+         n=n+n
+         theta=-twopi/REAL(n,EB)
+         if(isign.ge.0) theta=-theta
+         wstpr=cos(theta)
+         wstpi=sin(theta)
+         wr=wstpr
+         wi=wstpi
+         imin=3
+         jmin=2*nhalf-1
+         do while(imin.lt.jmin)
+            j=jmin
+            do i=imin,ntot,np2
+               sumr=(data(i)+data(j))/2._EB
+               sumi=(data(i+1)+data(j+1))/2._EB
+               difr=(data(i)-data(j))/2._EB
+               difi=(data(i+1)-data(j+1))/2._EB
+               tempr=wr*sumi+wi*difr
+               tempi=wi*sumi-wr*difr
+               data(i)=sumr+tempr
+               data(i+1)=difi+tempi
+               data(j)=sumr-tempr
+               data(j+1)=-difi+tempi
+               j=j+np2
+            enddo
+            imin=imin+2
+            jmin=jmin-2
+            tempr=wr
+            wr=wr*wstpr-wi*wstpi
+            wi=tempr*wstpi+wi*wstpr
+         enddo
+         if(imin.eq.jmin .and. isign.lt.0) then
+            do i=imin,ntot,np2
+               data(i+1)=-data(i+1)
+            enddo
+         endif
+         np2=np2+np2
+         ntot=ntot+ntot
+         j=ntot+1
+         imax=ntot/2+1
+         do
+            imin=imax-2*nhalf
+            i=imin
+            do
+               i=i+2
+               j=j-2
+               if(i.ge.imax) exit
+               data(j)=data(i)
+               data(j+1)=-data(i+1)
+            enddo
+            data(j)=data(imin)-data(imin+1)
+            data(j+1)=0._EB
+            if(i.ge.j) exit
+            do
+               i=i-2
+               j=j-2
+               if(i.le.imin) exit
+               data(j)=data(i)
+               data(j+1)=data(i+1)
+            enddo
+            data(j)=data(imin)+data(imin+1)
+            data(j+1)=0._EB
+            imax=imin
+         enddo
+         data(1)=data(1)+data(2)
+         data(2)=0._EB
+
 !
 !     complete a real transform for the 2nd or 3rd dimension by
 !     conjugate symmetries.
 !
-800   if(i1rng-np1.ge.0) goto 900
-      do i3=1,ntot,np2
-      i2max=i3+np2-np1
-      do i2=i3,i2max,np1
-      imin=i2+i1rng
-      imax=i2+np1-2
-      jmax=2*i3+np1-imin
-      if(i2-i3.le.0) goto 820
-      jmax=jmax+np2
-820   if(idim-2.le.0) goto 850
-      j=jmax+np0
-      do i=imin,imax,2
-      data(i)=data(j)
-      data(i+1)=-data(j+1)
-      j=j-2
-      enddo
-850   j=jmax
-      do i=imin,imax,np0
-      data(i)=data(j)
-      data(i+1)=-data(j+1)
-      j=j-np0
-      enddo
-      enddo
-      enddo
+      case(2)
+         if(i1rng.lt.np1) then
+            do i3=1,ntot,np2
+               i2max=i3+np2-np1
+               do i2=i3,i2max,np1
+                  imin=i2+i1rng
+                  imax=i2+np1-2
+                  jmax=2*i3+np1-imin
+                  if(i2.gt.i3) jmax=jmax+np2
+                  if(idim.gt.2) then
+                     j=jmax+np0
+                     do i=imin,imax,2
+                        data(i)=data(j)
+                        data(i+1)=-data(j+1)
+                        j=j-2
+                     enddo
+                  endif
+                  j=jmax
+                  do i=imin,imax,np0
+                     data(i)=data(j)
+                     data(i+1)=-data(j+1)
+                     j=j-np0
+                  enddo
+               enddo
+            enddo
+         endif
+      end select
+   endif
 !
 !     end of loop on each dimension
 !
-900   np0=np1
-      np1=np2
-      nprev=n
+   np0=np1
+   np1=np2
+   nprev=n
+enddo
+
+! reshape data back to 3D complex array
+
+!! for debug purposes
+!print *,size(data)
+!do i=1,size(data)
+!   print *,data(i)
+!enddo
+!stop
+
+n=1
+do k=1,nn(3)
+   do j=1,nn(2)
+      do i=1,nn(1)
+         data3(i,j,k)=cmplx(data(n),data(n+1),kind=EB)
+         n=n+2
       enddo
-
-      ! reshape data back to 3D complex array
-
-      !! for debug purposes (move to 920)
-      !print *,size(data)
-      !do i=1,size(data)
-      !   print *,data(i)
-      !enddo
-      !stop
-
-920   n=1
-      do k=1,nn(3)
-        do j=1,nn(2)
-          do i=1,nn(1)
-            data3(i,j,k)=cmplx(data(n),data(n+1),kind=EB)
-            n=n+2
-          enddo
-        enddo
-      enddo
-      return
+   enddo
+enddo
+return
 
 END SUBROUTINE fourier_f2003
 

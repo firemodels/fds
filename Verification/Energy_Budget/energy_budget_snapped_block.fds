@@ -1,0 +1,23 @@
+&HEAD CHID='energy_budget_snapped_block', TITLE='Specified heat flux on an obstruction that snaps to a larger block' /
+
+A 0.52 m cube in a sealed, adiabatic 1.6 m box snaps to the 0.1 m grid as a 0.6 m cube. Its surfaces give off a
+convective heat flux of 10 kW/m2. The internal energy of the air rises at 10 x 6 x 0.52^2 = 16.224 kW, the specified
+flux times the specified area.
+
+&MESH IJK=16,16,16, XB=-0.8,0.8,-0.8,0.8,-0.8,0.8 /
+
+&TIME T_END=20., DT=0.01 /
+
+&RADI RADIATION=.FALSE. /
+
+&SURF ID='WALLS', ADIABATIC=.TRUE., DEFAULT=.TRUE. /
+&SURF ID='HOT', COLOR='RED', CONVECTIVE_HEAT_FLUX=10., TAU_Q=0. /
+
+&OBST XB=-0.26,0.26,-0.26,0.26,-0.26,0.26, SURF_ID='HOT' /
+
+&DEVC ID='U', XB=-0.8,0.8,-0.8,0.8,-0.8,0.8, QUANTITY='INTERNAL ENERGY', SPATIAL_STATISTIC='VOLUME INTEGRAL',
+      RELATIVE=.TRUE., TIME_AVERAGED=.FALSE. /
+&DEVC ID='q', XB=-0.8,0.8,-0.8,0.8,-0.8,0.8, QUANTITY='CONVECTIVE HEAT FLUX', SPATIAL_STATISTIC='MEAN', SURF_ID='HOT',
+      TIME_AVERAGED=.FALSE. /
+
+&TAIL /

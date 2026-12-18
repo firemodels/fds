@@ -66,10 +66,14 @@ Following Finney~\cite{Finney:FARSITE}, the above wind speed is referred to as `
 \begin{equation}
 \mathbf{U} = \mathbf{U}_{\rm mf} + \mathbf{U}_{\rm s}
 \end{equation}
-This not only determines the shape of the ellipse, based on the magnitude of $\mathbf{U}$, but the direction of maximum spread, $\theta$. This approach then provides spread rates along the surface of the slope, $R_{x'}$ and $R_{y'}$. Equation~\ref{eq:level_set}, on the other hand, considers the projection of the fireline onto the horizontal plane. Therefore the spread rates used in Eq.~\ref{eq:level_set} are scaled based on the slope, $\left(\frac{\partial z}{\partial x},\frac{\partial z}{\partial y}\right)$, as
+This not only determines the shape of the ellipse, based on the magnitude of $\mathbf{U}$, but the direction of maximum spread, $\theta$. This approach then provides spread rates along the surface of the slope, $R_{x'}$ and $R_{y'}$. Equation~\ref{eq:level_set}, on the other hand, considers the projection of the fireline onto the horizontal plane. Therefore the spread rates used in Eq.~\ref{eq:level_set} are scaled based on the terrain slope in the direction of spread
+\begin{equation}
+s = \frac{1}{\sqrt{R_{x'}^2+R_{y'}^2}} \left( \frac{\partial z}{\partial x} R_{x'} + \frac{\partial z}{\partial y} R_{y'} \right)
+\end{equation}
+A front advancing a horizontal distance $\delta h$ in this direction changes elevation by $s \, \delta h$, so it travels $\delta h \sqrt{1+s^2}$ along the surface. The horizontal spread rates are then
 \begin{gather}
-R_x = R_{x'} \, \cos \left(\arctan \left(\frac{\partial z}{\partial x}\right)\right) \\[8pt]
-R_y = R_{y'} \, \cos \left(\arctan \left(\frac{\partial z}{\partial y}\right)\right) \\[8pt]
+R_x = \frac{R_{x'}}{\sqrt{1+s^2}} \\[8pt]
+R_y = \frac{R_{y'}}{\sqrt{1+s^2}}
 \end{gather}
 
 \subsection{Rothermel Spread Model}
@@ -122,6 +126,19 @@ As a vector, this virtual wind acts in the direction of the slope
 \begin{equation}
 \mathbf{U}_{\rm s} = \frac{U_{\rm s}}{\phi_{\rm S}} \left(\phi_{\mathrm{S},x},\phi_{\mathrm{S},y}\right)
 \end{equation}
+
+\subsection{Vector Model}
+
+As an alternative to the elliptical model, the spread rate can be computed directly in the direction of the unit normal to the fireline, $\hat{\mathbf{n}} = -\nabla \phi / |\nabla \phi|$, which is perpendicular to $(x_s,y_s)$. The midflame wind and the terrain slope are projected onto this direction, and only the components driving the front forward are retained
+\begin{gather}
+U_{\rm mf,n} = \max\left(0, \mathbf{U}_{\rm mf} \cdot \hat{\mathbf{n}}\right) \\[8pt]
+s_{\rm n} = \max\left(0, \nabla z \cdot \hat{\mathbf{n}}\right)
+\end{gather}
+The Rothermel wind and slope factors are then evaluated with these components, $\phi_{\rm W}(U_{\rm mf,n})$ from Eq.~\ref{eq:roth_wind} and $\phi_{\rm S}(s_{\rm n})$ from Eq.~\ref{eq:roth_slope} with $\tan \Phi = s_{\rm n}$, and the spread rate along the surface acts in the normal direction
+\begin{equation}
+(R_{x'},R_{y'}) = R_0 \, (1 + \phi_{\rm W} + \phi_{\rm S}) \, \hat{\mathbf{n}}
+\end{equation}
+This is the form used in other level set fire spread models, such as WRF-SFIRE. Flanking and backing fires spread at $R_0$. As with the elliptical model, the spread rates are projected onto the horizontal plane using the terrain slope in the direction of spread. Because $\hat{\mathbf{n}}$ is computed from the discrete gradient of the level set function, the spread rate in this model is more sensitive to the orientation of the fireline relative to the grid than the elliptical model.
 
 \subsection{Midflame Wind Speed}
 

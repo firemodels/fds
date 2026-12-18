@@ -5,6 +5,8 @@
 *.q
 *.bf
 *.csv
+!Turbulence/sem_reynolds_stress.csv
+!Turbulence/tensor_diffusivity.csv
 *.png
 *.txt
 *.out
@@ -16,3 +18,4 @@ tt
 rr
 do_*
 .scarc???
+Turbulence/sem_eddy_motion_demo/

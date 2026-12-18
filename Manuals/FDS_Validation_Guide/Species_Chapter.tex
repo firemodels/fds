@@ -78,6 +78,25 @@ Carbon dioxide and carbon monoxide were measured near the ceiling in the forward
 
 \clearpage
 
+\subsection{FM/NBS Multi-Room Experiments}
+
+Oxygen and carbon dioxide were measured 0.97~m below the ceiling in the burn room, and carbon dioxide was measured at the same depth in the corridor (Station~4) and in the two target rooms (Stations~8 and 1). The measurements are shifted by the transport delay times given in the report. The burn room oxygen analyzer read 0.225 before the fire in Test~21, so the comparison of oxygen is based on the decrease from the initial value. The predicted carbon dioxide volume fractions are 3~\% to 28~\% higher than measured. The predicted decrease in burn room oxygen is 22~\% larger than measured in Test~19 and 10~\% smaller in Test~21.
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_19_O2_BR} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_21_O2_BR} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_19_CO2_BR} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_21_CO2_BR} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_19_CO2} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_21_CO2}
+\end{tabular*}
+\caption[FM/NBS Multi-Room Experiments, O$_2$ and CO$_2$ concentration, Tests 19 and 21]{FM/NBS Multi-Room Experiments, O$_2$ and CO$_2$ concentration, Tests 19 (left) and 21 (right).}
+\label{FM_NBS_O2_CO2}
+\end{figure}
+
+\clearpage
+
 \subsection{LLNL Enclosure}
 
 Oxygen and carbon dioxide concentrations were reported for a single location within the LLNL Enclosure. The test report~\cite{Foote:LLNL1986} specifies the lateral location of the sensors (1.5~m from the wall opposite the exhaust duct, along the room centerline), but the reported height is only ``top of room.'' In the model, the sensors were located 4.3~m off the floor, 0.2~m below the ceiling of the compartment.
@@ -814,6 +833,46 @@ Results of the low exhaust rate (78 ACH) and high exhaust rate (265 ACH) tests f
 
 \clearpage
 
+\subsection{FM/NBS Multi-Room Experiments}
+\label{FM_NBS_Smoke}
+
+The FM/NBS experiments are described in Section~\ref{FM_NBS_Description}. Figure~\ref{FM_NBS_Smoke_Leakage} shows the extinction coefficient 1.37~m below the ceiling in the corridor (Station~4) and in the two target rooms (Stations~8 and 1) in Tests~17 and 18. In these experiments the doors to the target rooms were closed, and smoke could enter the target rooms only through the cracks around the doors. In Test~17 the burn room window was closed, and the fire pressurized the enclosure. Smoke was first detected in the target rooms 75~s to 80~s after ignition in the experiment. At 240~s, the measured extinction coefficient was 0.69~m$^{-1}$ in Target Room~1 and 0.42~m$^{-1}$ in Target Room~2. In Test~18 the window was open, and very little smoke entered the target rooms. Because these values are close to the resolution of the figures from which they were digitized, they are not included in the summary statistics.
+
+Figure~\ref{FM_NBS_Smoke_Open} shows the extinction coefficient 1.37~m below the ceiling in Tests~19 and 21, in which all of the interior doors were open. The photometers saturate at extinction coefficients between approximately 2.5~m$^{-1}$ and 4~m$^{-1}$.
+
+Figure~\ref{FM_NBS_Transit} compares the measured and predicted time for the smoke front to travel along the corridor from Station~6, near the burn room, to Station~2, near the north end. The front is taken to arrive at a station when the extinction coefficient 5~cm below the ceiling exceeds 0.1~m$^{-1}$. The predicted arrival is recorded at the time step at which this happens, not at the 10~s output interval.
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_17_Smoke_Sta_8} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_17_Smoke_Sta_1} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_18_Smoke_Sta_8} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_18_Smoke_Sta_1} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_17_Smoke} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_18_Smoke}
+\end{tabular*}
+\caption[FM/NBS Multi-Room Experiments, extinction coefficient, Tests 17 and 18]{FM/NBS Multi-Room Experiments, extinction coefficient 1.37~m below the ceiling, Tests 17 (left) and 18 (right). The doors to the target rooms (Stations~8 and 1) were closed.}
+\label{FM_NBS_Smoke_Leakage}
+\end{figure}
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_19_Smoke} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_21_Smoke}
+\end{tabular*}
+\caption[FM/NBS Multi-Room Experiments, extinction coefficient, Tests 19 and 21]{FM/NBS Multi-Room Experiments, extinction coefficient 1.37~m below the ceiling, Tests 19 and 21.}
+\label{FM_NBS_Smoke_Open}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Smoke_Transit_Time}
+\caption[FM/NBS Multi-Room Experiments, smoke front transit time]{FM/NBS Multi-Room Experiments, time for the smoke front to travel from Station~6 to Station~2 in the corridor. The measured times are shown for all of the tests in the report.}
+\label{FM_NBS_Transit}
+\end{figure}
+
+\clearpage
+
 \subsection{NIST/NRC Experiments}
 
 The figures on the following pages contain comparisons of measured and predicted smoke transmission along an 80~cm path in an upper corner of the test compartment. The experiments are divided into two. Figure~\ref{smoke_closed} displays the results of the experiments in which the compartment door was closed. Figure~\ref{smoke_open} displays the results of the experiments in which the compartment door was open. The results are significantly different---the simulations of the closed door experiments predict significantly less transmission. The most likely reason for this is that FDS has not accounted for the agglomeration and deposition of the smoke on the walls, something that is far more important when the compartment is not well-ventilated.
@@ -869,13 +928,57 @@ Beam obscuration measurements were made at different locations within the compar
 
 \clearpage
 
+\subsection{BCL/VIB Hasenheide Apartment}
+\label{BCL_VIB_Hasenheide_Smoke_Section}
+
+Figures~\ref{BCL_VIB_Hasenheide_Smoke_1} and \ref{BCL_VIB_Hasenheide_Smoke_2} compare the measured and predicted transmissivity for each of the BCL/VIB Hasenheide experiments (Sec.~\ref{BCL_VIB_Hasenheide_Description}). The transmissivity is $100(I/I_0)^{1/L}$ in percent per meter ($L$ in m). It is compared along the LEM beams 2.3~m above the floor in rooms F1, F2, and F3 and along the beam of the movable LEM in F2. The measured values are computed from the extinction coefficient as $100\exp(-K\cdot1~{\rm m})$. The predicted values are the FDS output quantity \ct{TRANSMISSIVITY} along the same beams. The comparison uses the minimum transmissivity before $t_{\rm vent}$. In the figures, solid lines are measured and dashed lines predicted values.
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_160_S2_R1_Transmission} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_160_S2_R2_Transmission} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_160_S2_R3_Transmission} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_160_S3_R1_Transmission} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_160_S3_R2_Transmission} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_160_S4_R1_Transmission} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_160_S4_R2_Transmission} &
+
+\end{tabular*}
+\caption[BCL/VIB Hasenheide experiments, smoke transmissivity, series Hep\_160\_075]{BCL/VIB Hasenheide experiments, smoke transmissivity, series Hep\_160\_075.}
+\label{BCL_VIB_Hasenheide_Smoke_1}
+\end{figure}
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_160_S1_R1_Transmission} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_160_S1_R2_Transmission} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_160_S1_R3_Transmission} &
+ \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_220_S1_R1_Transmission} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_220_S1_R2_Transmission} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_220_S1_R3_Transmission} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/BCL_VIB_Hasenheide/Hasenheide_Hep_220_S1_R4_Transmission}
+\end{tabular*}
+\caption[BCL/VIB Hasenheide experiments, smoke transmissivity, series Hep\_160\_150 and Hep\_220\_300]{BCL/VIB Hasenheide experiments, smoke transmissivity, series Hep\_160\_150 and Hep\_220\_300.}
+\label{BCL_VIB_Hasenheide_Smoke_2}
+\end{figure}
+
+\clearpage
+
 \subsection{Summary, Smoke Obscuration}
 \label{Smoke Obscuration}
+\label{Extinction Coefficient}
 
 \begin{figure}[!h]
 \centering
 \includegraphics[height=3.5in]{SCRIPT_FIGURES/Scatterplots/FDS_Smoke_Obscuration}
 \caption[Summary of smoke obscuration predictions]{Summary of smoke obscuration predictions.}
+\end{figure}
+
+\begin{figure}[!h]
+\centering
+\includegraphics[height=3.5in]{SCRIPT_FIGURES/Scatterplots/FDS_Extinction_Coefficient}
+\caption[Summary of smoke extinction coefficient predictions]{Summary of smoke extinction coefficient predictions.}
 \end{figure}
 
 

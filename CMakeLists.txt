@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24 FATAL_ERROR)
 
 project(
     fds
-    VERSION 6.9.1
+    VERSION 6.11.2
     LANGUAGES Fortran
 )
 enable_language(Fortran)
@@ -14,6 +14,9 @@ option(USE_SUNDIALS        "Use the sundials library"                 ON)
 option(USE_SYSTEM_SUNDIALS "Use the sundials library from the system" OFF)
 
 option(USE_OPENMP          "Use OpenMP"                               ON)
+option(USE_WIN_IPO         "Enable /Qipo IPO for Windows Intel Release builds" OFF)
+set(GNU_LINUX_ARCH "-march=x86-64-v3" CACHE STRING "Architecture flag for x86_64 Linux GNU Release builds")
+set(LTO_FLAGS "-flto=auto" CACHE STRING "LTO flags for Linux GNU Release builds")
 
 # The existing FDS makefile links MKL statically, but this is optional and can
 # be changed to dynamic
@@ -21,6 +24,7 @@ set(MKL_LINK static CACHE STRING "Linking method for MKL (static or dynamic)")
 set_property(CACHE MKL_LINK PROPERTY STRINGS static dynamic)
 
 add_executable(fds
+    Source/vers.f90
     Source/main.f90
     Source/prec.f90
     Source/cons.f90
@@ -64,19 +68,35 @@ if (NOT(WIN32) AND NOT(BUILD_DATE_XLF))
     string(TIMESTAMP BUILD_DATE_XLF "%b %d\\, %Y  %H:%M:%S")
 endif()
 if (NOT(BUILD_DATE))
-    string(TIMESTAMP BUILD_DATE "%b %d, %Y  %H:%M:%S ")
+    if (WIN32)
+        # Space-free, ASCII-letter-prefixed default for Windows ifx -fpp
+        string(TIMESTAMP BUILD_DATE "%a-%m/%d/%Y-%H:%M:%S")
+    else()
+        string(TIMESTAMP BUILD_DATE "%b %d, %Y  %H:%M:%S")
+    endif()
+endif()
+set(_fds_build_date "${BUILD_DATE}")
+string(STRIP "${_fds_build_date}" _fds_build_date_stripped)
+if (_fds_build_date_stripped STREQUAL "")
+    set(_fds_build_date "unknown")
+elseif (WIN32)
+    # Guard Windows ifx -fpp against overrides containing whitespace or starting with a non-letter
+    string(REGEX REPLACE "[ \t]+" "-" _fds_build_date "${_fds_build_date_stripped}")
+    if (NOT _fds_build_date MATCHES "^[A-Za-z]")
+        set(_fds_build_date "Built-${_fds_build_date}")
+    endif()
 endif()
 if (NOT(GIT_DATE))
-    execute_process(COMMAND git log -1 --format=%cd          OUTPUT_VARIABLE GIT_DATE       OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND git log -1 --format=%cd          WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE GIT_DATE       OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 endif()
 if (NOT(GIT_BRANCH))
-    execute_process(COMMAND git rev-parse --abbrev-ref HEAD  OUTPUT_VARIABLE GIT_BRANCH     OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND git rev-parse --abbrev-ref HEAD  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE GIT_BRANCH     OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 endif()
 if (NOT(GIT_HASH))
-    execute_process(COMMAND git describe --long --abbrev=7   OUTPUT_VARIABLE GIT_HASH       OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND git describe --long --abbrev=7   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE GIT_HASH       OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 endif()
 if (NOT(GIT_DIRTY))
-    execute_process(COMMAND git diff --shortstat Source/*.f90 OUTPUT_VARIABLE GIT_DIRTY)
+    execute_process(COMMAND git diff --shortstat Source/*.f90 WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} OUTPUT_VARIABLE GIT_DIRTY ERROR_QUIET)
 endif()
 if (GIT_DIRTY STREQUAL "")
     set(GIT_STAT "")
@@ -84,7 +104,7 @@ else()
     set(GIT_STAT "-dirty")
 endif()
 
-target_compile_definitions(fds PRIVATE BUILDDATE_PP="${BUILD_DATE}")
+target_compile_definitions(fds PRIVATE BUILDDATE_PP="${_fds_build_date}")
 target_compile_definitions(fds PRIVATE GITHASH_PP="${GIT_HASH}${GIT_STAT}-${GIT_BRANCH}")
 target_compile_definitions(fds PRIVATE GITDATE_PP="${GIT_DATE}")
 
@@ -117,16 +137,39 @@ if (USE_OPENMP)
 endif()
 
 # Set compiler flags for various compilers
+set(_is_release "$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>")
 if (CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
     target_compile_options(fds PRIVATE -cpp -std=f2018 -frecursive -ffpe-summary=none -fall-intrinsics)
+    if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT GNU_LINUX_ARCH STREQUAL "")
+            separate_arguments(_fds_gnu_linux_arch_list NATIVE_COMMAND "${GNU_LINUX_ARCH}")
+            foreach(_arch_flag IN LISTS _fds_gnu_linux_arch_list)
+                target_compile_options(fds PRIVATE $<$<AND:${_is_release},$<COMPILE_LANGUAGE:Fortran>>:${_arch_flag}>)
+                target_link_options(fds PRIVATE $<${_is_release}:${_arch_flag}>)
+            endforeach()
+        endif()
+        if (NOT LTO_FLAGS STREQUAL "")
+            separate_arguments(_fds_lto_flags_list NATIVE_COMMAND "${LTO_FLAGS}")
+            foreach(_lto_flag IN LISTS _fds_lto_flags_list)
+                target_compile_options(fds PRIVATE $<$<AND:${_is_release},$<COMPILE_LANGUAGE:Fortran>>:${_lto_flag}>)
+                target_link_options(fds PRIVATE $<${_is_release}:${_lto_flag}>)
+            endforeach()
+        endif()
+    endif()
 elseif(CMAKE_Fortran_COMPILER_ID STREQUAL "Intel" OR CMAKE_Fortran_COMPILER_ID STREQUAL "IntelLLVM")
     target_compile_options(fds PRIVATE -fpp )
     # When compiling with Intel on Linux, enable the IFPORT library
     if (LINUX)
         target_compile_definitions(fds PRIVATE USE_IFPORT)
     endif()
-    # When compiling with Intel and not on Windows apply -no-wrap-margin.
-    if (NOT(WIN32))
+    if (WIN32)
+        # /Qipo is opt-in on Windows Intel builds to avoid lld-link.exe crashes
+        if (USE_WIN_IPO)
+            target_compile_options(fds PRIVATE $<$<AND:${_is_release},$<COMPILE_LANGUAGE:Fortran>>:/Qipo>)
+            target_link_options(fds PRIVATE $<${_is_release}:/Qipo>)
+        endif()
+    else()
+        # When compiling with Intel and not on Windows apply -no-wrap-margin.
         target_compile_options(fds PRIVATE -no-wrap-margin)
     endif()
 elseif(CMAKE_Fortran_COMPILER_ID STREQUAL "NVHPC")
@@ -138,7 +181,11 @@ endif()
 # If we are using the old Intel Fortran compiler (ifort) suppress the warning
 # that this is an old compiler.
 if(CMAKE_Fortran_COMPILER_ID STREQUAL "Intel" )
-    target_compile_options(fds PRIVATE /Qdiag-disable:10448)
+    if(WIN32)
+        target_compile_options(fds PRIVATE /Qdiag-disable:10448)
+    else()
+        target_compile_options(fds PRIVATE -diag-disable=10448)
+    endif()
 endif()
 
 if(WIN32)
@@ -205,7 +252,9 @@ if(USE_SUNDIALS)
         set(EXAMPLES_ENABLE_F2003 OFF CACHE BOOL "" FORCE)
         set(EXAMPLES_INSTALL OFF CACHE BOOL "" FORCE)
         set(ENABLE_OPENMP ON CACHE BOOL "" FORCE)
-        set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+        if(NOT WIN32)
+            set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+        endif()
         # if(HYPRE_FOUND)
         #     set(ENABLE_HYPRE ON CACHE BOOL "" FORCE)
         #     FetchContent_MakeAvailable(HYPRE SUNDIALS)

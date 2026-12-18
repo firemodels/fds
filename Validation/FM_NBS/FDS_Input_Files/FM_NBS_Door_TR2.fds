@@ -1,0 +1,82 @@
+&HEAD CHID='FM_NBS_Door_TR2', TITLE='FM/NBS Multiroom Experiments, Leakage of Closed Target Room 2 Door' /
+
+Heskestad and Hill, NBS-GCR-86-502, Fig. 23. Air is supplied to a sealed plenum over each of the five segments of the
+door perimeter. Each plenum leaks to ambient through a localized leak that represents one crack segment.
+
+Cracks:   the report finds that the effective crack width varies as Re**(1/4), which is the same as a mass flow rate that
+          varies as dP**(2/3), so LEAK_PRESSURE_EXPONENT=0.667. AREA is the effective crack width at 10 Pa times the length.
+Undercut: the effective width is constant, so LEAK_PRESSURE_EXPONENT=0.5.
+The effective widths include the discharge coefficient, so DISCHARGE_COEFFICIENT=1.
+
+The leak area follows the pressure at the start of the time step. The time step is locked at a value below the pressure
+relaxation time of the plenum, V*dP/(gamma*P*Vdot), because the pressure of a small sealed volume oscillates otherwise.
+
+&MESH IJK=10,10,10, XB=0.0,2.0,0.0,2.0,0.0,2.0, MULT_ID='mesh' /
+&MULT ID='mesh', DX=3.0, I_UPPER=4 /
+
+&TIME T_END=250., DT=0.02, LOCK_TIME_STEP=T /
+&MISC TMPA=20., STRATIFICATION=F /
+&RADI RADIATION=F /
+&SPEC ID='AIR', BACKGROUND=T /
+&DUMP DT_DEVC=2., NFRAMES=10, SIG_FIGS=5 /
+
+Top: effective width 3.44 mm, length 0.886 m
+
+&ZONE XYZ=1.0,1.0,1.0 /
+&SURF ID='supply top', SPEC_ID='AIR', MASS_FLUX=0.01974, RAMP_MF='supply', COLOR='GREEN' /
+&VENT XB=0.0,0.0,0.4,1.6,0.4,1.6, SURF_ID='supply top' /
+&VENT XB=2.0,2.0,0.4,1.6,0.4,1.6, SURF_ID='INERT', ID='Top', COLOR='RED' /
+&HVAC TYPE_ID='LEAK', ID='Top', VENT_ID='Top', VENT2_ID='AMBIENT', AREA=3.046E-03, DISCHARGE_COEFFICIENT=1.,
+      LEAK_PRESSURE_EXPONENT=0.667, LEAK_REFERENCE_PRESSURE=10., LEAK_ENTHALPY=T /
+&DEVC XYZ=1.0,1.0,1.0, QUANTITY='PRESSURE', ID='dP Top' /
+&DEVC QUANTITY='DUCT MASS FLOW', DUCT_ID='Top', CONVERSION_FACTOR=1000., UNITS='g/s', ID='Mdot Top' /
+
+Top Third: effective width 2.00 mm, length 1.338 m
+
+&ZONE XYZ=4.0,1.0,1.0 /
+&SURF ID='supply top third', SPEC_ID='AIR', MASS_FLUX=0.01922, RAMP_MF='supply', COLOR='GREEN' /
+&VENT XB=3.0,3.0,0.4,1.6,0.4,1.6, SURF_ID='supply top third' /
+&VENT XB=5.0,5.0,0.4,1.6,0.4,1.6, SURF_ID='INERT', ID='Top Third', COLOR='RED' /
+&HVAC TYPE_ID='LEAK', ID='Top Third', VENT_ID='Top Third', VENT2_ID='AMBIENT', AREA=2.676E-03, DISCHARGE_COEFFICIENT=1.,
+      LEAK_PRESSURE_EXPONENT=0.667, LEAK_REFERENCE_PRESSURE=10., LEAK_ENTHALPY=T /
+&DEVC XYZ=4.0,1.0,1.0, QUANTITY='PRESSURE', ID='dP Top Third' /
+&DEVC QUANTITY='DUCT MASS FLOW', DUCT_ID='Top Third', CONVERSION_FACTOR=1000., UNITS='g/s', ID='Mdot Top Third' /
+
+Middle Third: effective width 1.80 mm, length 1.338 m
+
+&ZONE XYZ=7.0,1.0,1.0 /
+&SURF ID='supply middle third', SPEC_ID='AIR', MASS_FLUX=0.01914, RAMP_MF='supply', COLOR='GREEN' /
+&VENT XB=6.0,6.0,0.4,1.6,0.4,1.6, SURF_ID='supply middle third' /
+&VENT XB=8.0,8.0,0.4,1.6,0.4,1.6, SURF_ID='INERT', ID='Middle Third', COLOR='RED' /
+&HVAC TYPE_ID='LEAK', ID='Middle Third', VENT_ID='Middle Third', VENT2_ID='AMBIENT', AREA=2.413E-03, DISCHARGE_COEFFICIENT=1.,
+      LEAK_PRESSURE_EXPONENT=0.667, LEAK_REFERENCE_PRESSURE=10., LEAK_ENTHALPY=T /
+&DEVC XYZ=7.0,1.0,1.0, QUANTITY='PRESSURE', ID='dP Middle Third' /
+&DEVC QUANTITY='DUCT MASS FLOW', DUCT_ID='Middle Third', CONVERSION_FACTOR=1000., UNITS='g/s', ID='Mdot Middle Third' /
+
+Bottom Third: effective width 1.77 mm, length 1.338 m
+
+&ZONE XYZ=10.0,1.0,1.0 /
+&SURF ID='supply bottom third', SPEC_ID='AIR', MASS_FLUX=0.01702, RAMP_MF='supply', COLOR='GREEN' /
+&VENT XB=9.0,9.0,0.4,1.6,0.4,1.6, SURF_ID='supply bottom third' /
+&VENT XB=11.0,11.0,0.4,1.6,0.4,1.6, SURF_ID='INERT', ID='Bottom Third', COLOR='RED' /
+&HVAC TYPE_ID='LEAK', ID='Bottom Third', VENT_ID='Bottom Third', VENT2_ID='AMBIENT', AREA=2.369E-03, DISCHARGE_COEFFICIENT=1.,
+      LEAK_PRESSURE_EXPONENT=0.667, LEAK_REFERENCE_PRESSURE=10., LEAK_ENTHALPY=T /
+&DEVC XYZ=10.0,1.0,1.0, QUANTITY='PRESSURE', ID='dP Bottom Third' /
+&DEVC QUANTITY='DUCT MASS FLOW', DUCT_ID='Bottom Third', CONVERSION_FACTOR=1000., UNITS='g/s', ID='Mdot Bottom Third' /
+
+Undercut: effective width 8.70 mm, length 0.886 m
+
+&ZONE XYZ=13.0,1.0,1.0 /
+&SURF ID='supply undercut', SPEC_ID='AIR', MASS_FLUX=0.04288, RAMP_MF='supply', COLOR='GREEN' /
+&VENT XB=12.0,12.0,0.4,1.6,0.4,1.6, SURF_ID='supply undercut' /
+&VENT XB=14.0,14.0,0.4,1.6,0.4,1.6, SURF_ID='INERT', ID='Undercut', COLOR='RED' /
+&HVAC TYPE_ID='LEAK', ID='Undercut', VENT_ID='Undercut', VENT2_ID='AMBIENT', AREA=7.706E-03, DISCHARGE_COEFFICIENT=1.,
+      LEAK_PRESSURE_EXPONENT=0.5, LEAK_REFERENCE_PRESSURE=10., LEAK_ENTHALPY=T /
+&DEVC XYZ=13.0,1.0,1.0, QUANTITY='PRESSURE', ID='dP Undercut' /
+&DEVC QUANTITY='DUCT MASS FLOW', DUCT_ID='Undercut', CONVERSION_FACTOR=1000., UNITS='g/s', ID='Mdot Undercut' /
+
+&RAMP ID='supply', T=  0., F=0. /
+&RAMP ID='supply', T=240., F=1. /
+&RAMP ID='supply', T=250., F=1. /
+
+&TAIL /

@@ -26,5 +26,5 @@ Here are some other useful links:
 
 [Nightly Builds (includes Documentation)](https://github.com/firemodels/test_bundles/releases/tag/FDS_TEST)
 
-Pull requests welcome!
+
 

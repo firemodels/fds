@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Required minimum version
-REQUIRED_VERSION="3.21.0"
+REQUIRED_VERSION="3.24.0"
 
 # Function to compare versions
 version_ge() {

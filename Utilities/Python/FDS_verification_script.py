@@ -3,6 +3,7 @@
 # 2 April 2024
 
 import subprocess
+import sys
 import fdsplotlib
 import matplotlib.pyplot as plt
 import runpy
@@ -12,13 +13,18 @@ print("Using:", fdsplotlib.__file__)
 
 # If there is an error in one of the sub-scripts, print the message but do not stop the main script.
 
-def safe_run(script_path):
+def safe_run(script_path, args=None):
+    previous_argv = sys.argv
     try:
+        if args is not None:
+            sys.argv = [script_path, *args]
         runpy.run_path(script_path, run_name="__main__")
         plt.clf()         # Clear the current figure (if any)
         plt.close('all')  # Close all open figure windows
     except Exception as exc:
         print(f"Error in {script_path}: {exc}")
+    finally:
+        sys.argv = previous_argv
 
 # Scripts to run prior to dataplot
 
@@ -91,13 +97,15 @@ print("fluid_part...");                     safe_run("./scripts/fluid_part.py")
 print("freecon_sphere...");                 safe_run("./scripts/freecon_sphere.py")
 print("geom_channel_test...");              safe_run("./scripts/geom_channel_test.py")
 print("geom_positive_errors...");           safe_run("./scripts/geom_positive_errors.py")
+print("geom_mult...");                      safe_run("./scripts/geom_mult.py")
 print("heated_channel...");                 safe_run("./scripts/heated_channel.py")
+print("hot_chimney...");                    safe_run("./scripts/hot_chimney.py")
 print('hot_layer_collapse...');             safe_run("./scripts/hot_layer_collapse.py")
 print("ht3d_sphere...");                    safe_run("./scripts/ht3d_sphere.py")
 print('hvac_mass_transport...');            safe_run("./scripts/hvac_mass_transport.py")
 print("jet_decay...");                      safe_run("./scripts/jet_decay.py")
 print("law_of_the_wall...");                safe_run("./scripts/law_of_the_wall.py")
-print("level_set_ellipse...");              safe_run("./scripts/level_set_ellipse.py")
+print("level_set_projection...");           safe_run("./scripts/level_set_projection.py")
 print("mesh_transformation...");            safe_run("./scripts/mesh_transformation.py")
 print("make_smv_images...");                safe_run("./scripts/make_smv_images.py")
 print("mass_balance...");                   safe_run("./scripts/mass_balance.py")
@@ -105,6 +113,7 @@ print("mass_balance_gas_volume...");        safe_run("./scripts/mass_balance_gas
 print("mass_balance_reac...");              safe_run("./scripts/mass_balance_reac.py")
 print("natconh...");                        safe_run("./scripts/natconh.py")
 print("natconv...");                        safe_run("./scripts/natconv.py")
+print("openmp_histograms...");              safe_run("./scripts/openmp_histograms.py")
 print("openmp_timing_benchmarks...");       safe_run("./scripts/openmp_timing_benchmarks.py")
 print("particle_size_distribution...");     safe_run("./scripts/particle_size_distribution.py")
 print("plate_view_factor...");              safe_run("./scripts/plate_view_factor.py")
@@ -115,6 +124,9 @@ print("ribbed_channel...");                 safe_run("./scripts/ribbed_channel.p
 print('rotcube_cc_mms_error...');           safe_run("./scripts/rotcube_cc_mms_error.py")
 print("saad_mms...");                       safe_run("./scripts/saad_mms_temporal_error.py")
 print("scaling_tests...");                  safe_run("./scripts/scaling_tests.py")
+print("sem_eddy_motion...");                 safe_run("./scripts/sem_eddy_motion.py", [
+    "--results", "../../Verification/Turbulence",
+    "--output-dir", "../../Manuals/FDS_Verification_Guide/SCRIPT_FIGURES", "--no-animation"])
 print("shunn_mms...");                      safe_run("./scripts/shunn_mms.py")
 print("soborot_mass_transport...");         safe_run("./scripts/soborot_mass_transport.py")
 print("synthetic_eddy_method...");          safe_run("./scripts/synthetic_eddy_method.py")

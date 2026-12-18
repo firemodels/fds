@@ -1,0 +1,25 @@
+&HEAD CHID='geom_helium_air_isothermal_1mesh', TITLE='Helium and air mixing through the cut cells of a turned GEOM block, one mesh' /
+
+&MESH IJK=64,1,64, XB=0.,0.08,0.,0.00125,0.,0.08 /
+
+&TIME T_END=1. /
+&DUMP DT_DEVC=0.05, SIG_FIGS=12 /
+&MISC SIMULATION_MODE='DNS', NOISE=.FALSE., GVEC=0.,0.,0., BNDF_DEFAULT=.FALSE. /
+&WIND STRATIFICATION=.FALSE. /
+&RADI RADIATION=.FALSE. /
+
+&SPEC ID='HELIUM' /
+
+&SURF ID='ADIABATIC', ADIABATIC=.TRUE., DEFAULT=.TRUE. /
+
+Helium above air, the interface on the grid plane z = 0.04 m, through the cut cells of the block
+&INIT XB=0.,0.08,0.,0.00125,0.04,0.08, SPEC_ID(1)='HELIUM', MASS_FRACTION(1)=1. /
+
+Square block 0.02 m on a side, turned 30 degrees about y and moved 0.3 cell in x and z
+&MOVE ID='turn', X0=0.040375, Y0=0., Z0=0.040375, AXIS=0.,1.,0., ROTATION_ANGLE=30. /
+&GEOM ID='block', SURF_ID='ADIABATIC', XB=0.030375,0.050375,-0.02,0.03,0.030375,0.050375, MOVE_ID='turn' /
+
+&DEVC ID='maxT', XB=0.,0.08,0.,0.00125,0.,0.08, QUANTITY='TEMPERATURE', SPATIAL_STATISTIC='MAX' /
+&DEVC ID='minT', XB=0.,0.08,0.,0.00125,0.,0.08, QUANTITY='TEMPERATURE', SPATIAL_STATISTIC='MIN' /
+
+&TAIL /

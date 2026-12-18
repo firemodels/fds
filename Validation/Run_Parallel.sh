@@ -11,6 +11,7 @@ cd Askervein_Hill; ./Run_All.sh $OPTIONS; cd ..
 cd ATF_Corridors;  ./Run_All.sh $OPTIONS; cd ..
 cd Atmospheric_Dispersion;  ./Run_All.sh $OPTIONS; cd ..
 cd Backward_Facing_Step;  ./Run_All.sh $OPTIONS; cd ..
+cd BCL_VIB_Hasenheide;  ./Run_All.sh $OPTIONS; cd ..
 cd BGC_GRI_LNG_Fires;  ./Run_All.sh $OPTIONS; cd ..
 cd Bouchair_Solar_Chimney;  ./Run_All.sh $OPTIONS; cd ..
 cd Casara_Arts_Ribbed_Channel;  ./Run_All.sh $OPTIONS; cd ..
@@ -25,6 +26,7 @@ cd Edinburgh_Vegetation_Drag; ./Run_All.sh $OPTIONS; cd..
 cd FAA_Cargo_Compartments;  ./Run_All.sh $OPTIONS; cd ..
 cd FM_Burner;  ./Run_All.sh $OPTIONS; cd ..
 cd FM_FPRF_Datacenter;  ./Run_All.sh $OPTIONS; cd ..
+cd FM_NBS;  ./Run_All.sh $OPTIONS; cd ..
 cd FM_SNL;  ./Run_All.sh $OPTIONS; cd ..
 cd FM_Vertical_Wall_Flames;  ./Run_All.sh $OPTIONS; cd ..
 cd Harrison_Spill_Plumes;  ./Run_All.sh $OPTIONS; cd ..

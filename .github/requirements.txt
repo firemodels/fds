@@ -1,4 +1,5 @@
 # requirements.txt for pip install
+# Requires Python 3.9 through 3.14; enforced by python_requires in ../Utilities/Python/setup.py
 
 # User's minimal environment for FDS
 
@@ -13,11 +14,22 @@ cantera
 pyfdstools
 bibtexautocomplete
 PySide6
+pypdf>=6
 
 # added for bundle scripts
 pyinstaller
 dmgbuild
 pillow
+
+# Online manuals: HTML conversion and reader
+lxml==6.1.1
+
+# Online-manual accessibility audit (axe-core is bundled by the adapter).
+# Playwright constrains the compatible versions of these runtime dependencies.
+playwright==1.60.0
+axe-playwright-python==0.1.8
+pyee
+greenlet
 
 # Local utility packages (imports fdsplotlib)
 -e ../Utilities/Python

@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 set REQUIRED_MAJOR=3
-set REQUIRED_MINOR=21
+set REQUIRED_MINOR=24
 set VERSION_STRING=%REQUIRED_MAJOR%.%REQUIRED_MINOR%.0
 
 :: Check if cmake is installed

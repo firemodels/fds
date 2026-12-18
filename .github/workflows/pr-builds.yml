@@ -1,0 +1,84 @@
+name: PR builds
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-builds-${{ github.repository }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  selection:
+    name: Select PR builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      conventional: ${{ steps.selection.outputs.conventional }}
+    steps:
+      - name: Checkout build selector from the PR revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Keep the helper and this pull_request workflow at the same revision.
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Select tests independently of author approval and scanning
+        id: selection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/security/pr_security.py select-builds
+
+  linux:
+    needs: selection
+    if: needs.selection.outputs.conventional == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/linux.yml
+    with:
+      ref: ${{ github.sha }}
+
+  windows:
+    needs: selection
+    if: needs.selection.outputs.conventional == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/windows.yml
+    with:
+      ref: ${{ github.sha }}
+
+  line-endings:
+    needs: selection
+    permissions:
+      contents: read
+    uses: ./.github/workflows/Line_Endings.yml
+    with:
+      ref: ${{ github.sha }}
+
+  result:
+    name: FDS / PR builds
+    needs: [selection, linux, windows, line-endings]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Check selected build results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os
+          results = json.loads(os.environ['RESULTS'])
+          selected = results['selection'].get('outputs', {})
+          expected = {'selection': True, 'line-endings': True,
+                      'linux': selected.get('conventional') == 'true',
+                      'windows': selected.get('conventional') == 'true'}
+          failed = [name for name, required in expected.items()
+                    if results[name]['result'] != ('success' if required else 'skipped')]
+          if failed:
+              raise SystemExit('Failed or blocked: ' + ', '.join(failed))
+          print('All selected PR builds/checks passed')
+          PYTHON

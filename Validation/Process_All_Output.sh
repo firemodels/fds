@@ -89,6 +89,7 @@ PROCESS Arup_Tunnel
 PROCESS ATF_Corridors
 PROCESS Atmospheric_Dispersion
 PROCESS Backward_Facing_Step
+PROCESS BCL_VIB_Hasenheide
 PROCESS Beyler_Hood
 PROCESS BGC_GRI_LNG_Fires
 PROCESS Bittern_Sprinkler_Experiments
@@ -113,6 +114,7 @@ PROCESS FHWA_Tunnel
 PROCESS Fleury_Heat_Flux
 PROCESS FM_Burner
 PROCESS FM_FPRF_Datacenter
+PROCESS FM_NBS
 PROCESS FM_Parallel_Panels
 PROCESS FM_SNL
 PROCESS FM_Vertical_Wall_Flames

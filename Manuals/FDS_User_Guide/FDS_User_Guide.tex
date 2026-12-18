@@ -7,9 +7,9 @@
 % The mathematical style of these documents follows                                               %
 %                                                                                                 %
 % A. Thompson and B.N. Taylor. The NIST Guide for the Use of the International System of Units.   %
-%    NIST Special Publication 881, 2008.                                                          %
+%    NIST Special Publication 811, 2008.                                                          %
 %                                                                                                 %
-% http://www.nist.gov/pml/pubs/sp811/index.cfm                                                    %
+% https://www.nist.gov/pml/special-publication-811                                                %
 %                                                                                                 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -358,7 +358,7 @@ Running FDS using MPI requires shared disk access to each computer on which case
 The goal of making FDS and Smokeview publicly available has been to enable practicing engineers to perform fairly sophisticated simulations at a reasonable cost. Thus, FDS and Smokeview have been designed for computers running Microsoft Windows, macOS, and Linux.
 \begin{description}
 \item[MS Windows] An installation package is available for the 64~bit Windows operating system. Running FDS/Smokeview any version of MS Windows released prior to Windows 7 is not recommended.
-\item[macOS] Pre-compiled executables are installed into a user selected directory using an installation script.  macOS 10.4.x or later is recommended. You can always download the latest version of FDS source and compile FDS for other versions of macOS (see Chapter~\ref{info:compilation} for details).  Note that Rosetta allows running FDS compiled on x86-64 architecture on Apple silicon systems; therefore the FDS executable distributed with the macOS bundle will run on the newer Macs.  However, if compiling the source natively on Apple silicon with GNU and Open MPI, it is not currently possible to use the ULMAT pressure solver (which requires Intel MKL libraries), instead ULMAT HYPRE may be used (see Sec.~\ref{optional_pressure_solver}).
+\item[macOS] Pre-compiled bundles are provided for Apple silicon (ARM64) Macs and run natively without Rosetta. The minimum macOS version depends on the executables and runtime libraries included in each release. Executables are installed into a user selected directory using an installation script. You can download the FDS source and compile it for other supported systems (see Chapter~\ref{info:compilation} for details).
 \item[Linux] Pre-compiled executables are installed into a user selected directory using an installation script. If the pre-compiled FDS executable does not work (usually because of library incompatibilities), the FDS Fortran source code can be downloaded and compiled (See Chapter~\ref{info:compilation} for details). If Smokeview does not work on the Linux workstation, you can use the Windows version to view FDS output.
 \end{description}
 
@@ -393,7 +393,7 @@ If you are running FDS under any variety of Linux or macOS, you can determine th
 
 \subsection{Two Ways to Use Multiple Processors}
 
-FDS can be run on a single computer, using one or more cores, or it can be run on multiple computers. For each supported operating system (Windows, Linux, macOS) there are two executables. One is for running with OpenMP and one is for running without OpenMP. Both executables support using MPI.
+FDS can be run on a single computer, using one or more cores, or it can be run on multiple computers\footnote{While it is possible to run FDS across Windows or macOS networks, it has become increasingly difficult due to network security concerns. Dedicated Linux compute clusters are recommended for running large FDS jobs that require multiple computers or compute nodes.}. For each supported operating system (Windows, Linux, macOS) there are two executables. One is for running with OpenMP and one is for running without OpenMP. Both executables support using MPI.
 
 There are two ways that FDS can be run in parallel; that is, exploit multiple cores on a single computer or multiple processors/cores distributed over multiple computers on a network or compute cluster. The first way is OpenMP (Open Multi-Processing)~\cite{Chapman:OpenMP} which allows a single computer to run a single or multiple mesh FDS simulation on multiple cores. The use of OpenMP does not require the computational domain to be broken up into multiple meshes, and it will still work with cases that have multiple meshes defined. The second way to run FDS in parallel is by way of MPI (Message Passing Interface). Here, the computational domain must be divided into multiple meshes. Typically each mesh is assigned its own {\em process}. These processes can be limited to a single computer, or they can be distributed over a network.
 
@@ -442,47 +442,13 @@ The progress of the simulation is indicated by diagnostic output that is written
 \begin{lstlisting}
 fds_local ... job_name.fds > job_name.err
 \end{lstlisting}
-
 It is recommend that the simulation be run in a folder associated with a drive that is physically attached to the computer. Saving files to a network share or a folder controlled by a cloud service (e.g. OneDrive) can result in simulation failures if a network issue or a file lock during automated backup results in Windows preventing FDS from writing data to a file.
 
 \subsection{Multiple Computers Running MS Windows}
 
-The following procedure is intended for a Windows domain network; that is, a network where user accounts are centrally managed such that any user can log in to any machine using the same credentials.
-\begin{enumerate}
-\item The first time you run a job, you must provide your domain name and password by issuing this command:
+FDS is compiled for Windows using the Intel oneAPI Fortran compiler and MPI library. With Intel MPI 2021.9 and later, local administrator privileges on the participating computers may not be sufficient to enable one to run an FDS simulation using multiple computers. Depending on organizational security policies and the authentication method, assistance from the Windows domain or endpoint-management administrator may be required, particularly when the calculation uses a shared working directory.
 
-      \ct{mpiexec -register}
-
-\item Create a text file, say \ct{hosts.txt}, and in it list, line by line, the names of the computers:
-
-      fred:3 \\
-      wilma:2 \\
-      dino:3
-
-      where the number following the name is the number of MPI processes that you want to invoke on that computer. The sum of all the numbers should be the number of MPI processes for the job, usually equal to the number of meshes.
-
-\item Test your network by running the following test program:
-
-    \ct{mpiexec -machine hosts.txt test_mpi}
-
-    If this command returns a ``Hello World'' message from each of the computers you listed in the \ct{hosts.txt} file, proceed to the next step. If this command fails, check the network connection between the computers by using each computer to ``ping'' the other computers. Also, make sure that the same version of FDS is installed on all computers.
-
-\item Share (with both read and write privilege) a working directory on your machine. Do not put this directory within the ``Program Files'' folder because it is write-protected. Share the working directory with everybody so that all other computers can see it. Note how this directory is defined on the other computers. Sometimes it is \ct{\\\\<my_computer>\\<my_shared_directory>\\} and sometimes it is defined via the numerical IP address, like \ct{\\\\129.6.129.87\\<my_shared_directory>\\}. The definition depends on the way your domain name server (DNS) works. Blank spaces in directory names or filenames should be avoided as they can cause problems unless you are a DOS/Windows expert.
-
-\item Within the command prompt, \ct{cd} to the working directory. At the command prompt, type:
-
-   \ct{mpiexec -wdir <working directory> -machinefile hosts.txt fds job_name.fds}
-
-   where \ct{<working directory>} is the full path name of the directory from which the command was invoked.
-
-   If you want to use more than one OpenMP thread per MPI process, add the argument
-
-   \ct{mpiexec ... -env OMP_NUM_THREADS <threads> fds_openmp job_name.fds}
-
-   If you accidentally set too many OpenMP threads, you can overload your logical processors and reduce the job efficiency.
-
-\item If successful, you should see the usual FDS printout indicating which MPI processes are assigned to which computer. If not successful, check with your network administrator or monitor the FDS help forums for advice.
-\end{enumerate}
+Given these constraints, it is recommended that Windows users take advantage of computers with a large number of cores rather than rely on a network of computers.
 
 
 \subsection{macOS}
@@ -491,18 +457,15 @@ To run a single core FDS job on macOS, cd to the working directory and simply ty
 \begin{lstlisting}
 fds job_name.fds
 \end{lstlisting}
-
 Mac systems tend to be single machines, but may have several cores to utilize.  It may be helpful to use the OpenMP version of the code that is provided in the distribution.  To run FDS on macOS with OpenMP do the following:
 \begin{lstlisting}
 export OMP_NUM_THREADS=4 # may be set in ~/.bash_profile as well
 fds_openmp job_name.fds
 \end{lstlisting}
-
 Even if you have only one machine, you may use the cores for MPI (distributed) parallel computing.  You can map one or more meshes to a given MPI process or rank.  On macOS, without OpenMP (one core per MPI process), run a four process job like this:
 \begin{lstlisting}
 mpiexec -n 4 fds job_name.fds
 \end{lstlisting}
-
 To utilize MPI and OpenMP together (4 MPI ranks with 4 OpenMP threads each, requiring 16 total cores) on macOS do:
 \begin{lstlisting}
 export OMP_NUM_THREADS=4
@@ -520,7 +483,7 @@ A compute cluster that consists of a rack of dedicated compute nodes usually run
 
 If you opt to run the job without using a job scheduler, you can issue the commands directly at the command prompt. It is best to do this only when running short, small jobs, for example when testing a new computer or a new installation. Do not run large, time-consuming jobs this way because your jobs can potentially interfere with other scheduled jobs. Here is an example of how to run a job that uses four meshes where two MPI processes are assigned to node001 and two are assigned to node002:
 \begin{lstlisting}
-mpiexec -n 4 -host node001,node002 /home/username/.../fds job_name.fds
+mpiexec -n 4 -ppn 2 -host node001,node002 /home/username/.../fds job_name.fds
 \end{lstlisting}
 When the job starts, you should see print out to the screen that looks like this:
 \begin{lstlisting}
@@ -540,7 +503,7 @@ Note that the pre-compiled packages for either macOS and Linux contain the progr
 
 MPI is the better choice when using multiple meshes because it more efficiently divides the computational work than OpenMP. However, combining MPI and OpenMP in the same simulation is possible. If you have multiple computers at your disposal, and each computer has multiple cores, you can assign one MPI process to each computer, and use multiple cores on each computer to speed up the processing of a given mesh using OpenMP. Typically, the use of OpenMP speeds the calculation by at most factor of 2, regardless of how many OpenMP threads you assign to each MPI process. It is usually better to divide the computational domain into more meshes and set the number of OpenMP threads to 1. This all depends on your particular OS, hardware, network traffic, and so on. You should choose a good test case and try different meshing and parallel processing strategies to see what is best for you. The following command runs a 4 mesh FDS job using 4 MPI processes split over two nodes with 4 OpenMP threads attached to each process (Linux):
 \begin{lstlisting}
-mpiexec -n 4 -host node001,node002 -genv OMP_NUM_THREADS 4 /home/username/.../fds_openmp job_name.fds
+mpiexec -n 4 -ppn 2 -host node001,node002 -genv OMP_NUM_THREADS 4 /home/username/.../fds_openmp job_name.fds
 \end{lstlisting}
 When the job starts, you should see print out to the screen that looks like this:
 \begin{lstlisting}
@@ -593,13 +556,20 @@ In the strong study demonstrated here, a single mesh of dimension 180 by 160 by 
 
 \subsection{OpenMP Efficiency}
 
-To confirm the speedup provided by OpenMP, a series of test cases\footnote{The input files are available in the \href{https://github.com/firemodels/fds/tree/master/Verification/Timing_Benchmarks}{FDS GitHub repository}.} are run for two mesh sizes ($64^3$ and $128^3$), varying the number of OpenMP threads.  The setup is a simple channel flow carrying two extra species to mimic the scalar transport performed in typical fire problems. The results are shown in Fig.~\ref{fig:openmp_timing_benchmarks}.  Generally, users can expect a factor of 2 speedup using 4~cores (default setting).
+To confirm the speedup provided by OpenMP, a series of test cases\footnote{The input files are available in the \href{https://github.com/firemodels/fds/tree/master/Verification/Timing_Benchmarks}{FDS GitHub repository}.} are run for two mesh sizes ($64^3$ and $128^3$), varying the number of OpenMP threads.  The setup is a simple channel flow carrying two extra species to mimic the scalar transport performed in typical fire problems. The results are shown in Fig.~\ref{fig:openmp_timing_benchmarks} with a breakdown of the speedup for various major subroutines. 
 
 \begin{figure}[ht!]
 \centering
-\includegraphics[width=3.2in]{SCRIPT_FIGURES/openmp_timing_benchmarks}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/openmp_timing_benchmarks}
 \caption[OpenMP timing study]{Benchmark timing comparison for the OpenMP test cases.}
 \label{fig:openmp_timing_benchmarks}
+\end{figure}
+
+\begin{figure}[ht!]
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/openmp_histogram_64}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/openmp_histogram_128}
+\caption[OpenMP timing breakdown]{Speedup of the various subroutines using 8 OpenMP threads vs 1.}
+\label{fig:openmp_histograms}
 \end{figure}
 
 
@@ -624,7 +594,17 @@ Since calculations can extend to hours or days, there is a restart feature in FD
 
 It is also possible to control the stop time and the time restart files are dumped by using control functions as described in Sec.~\ref{info:CTRL}.
 
+\section{Adjusting Simulation Time and Output Intervals}
 
+To stop the simulation at a specific timestep number, create a \ct{CHID.stop} (or \ct{CHID_cat.stop} if \ct{CATF} was used) with an integer value as the first line. FDS will stop execution at that timestep nmumber.
+
+To change the simulation time use \ct{TIME} with \ct{T_END=new end time} in the \ct{.stop} file (see Sec.~\ref{info:TIME}). If the new end time is less than the current end time, no changes to output timings will be made; you will just get fewer lines or frames output. If the new end time is larger, changes to output timings will be made based on the \ct{DUMP} inputs (see Sec.~\ref{info:DT_DUMP}). For outputs using \ct{NFRAMES}, new output timings will be made as if that \ct{T_END} value was originally used. For example, if the end time was doubled, new outputs would occur at twice the time intervals.  For outputs using any of the \ct{DT_file type} inputs on \ct{DUMP}, those timings would be preserved.  Specifying a \ct{T_END} will override any timestep stopping point.
+
+Output intervals can be changed by having a \ct{DUMP} input in the \ct{.stop} file with some combination of the available \ct{NFRAMES} and \ct{DT_file type} inputs for \ct{DUMP}.  
+
+Both \ct{TIME} and \ct{DUMP} can be specified.  
+
+Adjustments can be done more than once; however, this requires deleting the old \ct{.stop} file and waiting at least on timestep before creating the new \ct{CHID.stop} file. Output interval adjustments in this case would be based on the current end time and output specifications rather than those from the original input file.
 
 
 \chapter{User Support}
@@ -878,7 +858,17 @@ Between job stops and restarts, major changes cannot be made in the calculation 
 
 Since the restart capability has been used infrequently by the developers, it should be considered a fragile construct. Examine the output to ensure that no sudden or unexpected events occur during the stop and restart.
 
+\section{Adjusting Simulation Time and Output Intervals}
 
+To stop the simulation at a specific time step, create a \ct{CHID.stop} (or \ct{CHID_cat.stop} if \ct{CATF} was used) with an integer value as the first line. FDS will stop execution at that timestep.
+
+To change the simulation time use \ct{TIME} with \ct{T_END} in the \ct{.stop} file (see Sec.~\ref{info:TIME}). If the \ct{T_END} is less than the current \ct{T_END}, no changes to output timings will be made; you will just get fewer lines or frames output. If the new \ct{T_END} is larger, changes to output timings will be made based on the \ct{DUMP} inputs (see Sec.~\ref{info:DT_DUMP}). For outputs using \ct{NFRAMES}, new output timings will be made as if that \ct{T_END} value was originally used. For example, if the end time was doubled, new outputs would now occur at twice the current time intervals. For outputs using any of the \ct{DT_file type} inputs on \ct{DUMP}, those timings will be preserved. Specifying a \ct{T_END} will override any timestep stopping point.
+
+Output intervals can be changed by having a \ct{DUMP} input in the \ct{.stop} file with some combination of \ct{NFRAMES} and the \ct{DT_file type} inputs for \ct{DUMP}.  
+
+Both \ct{TIME} and \ct{DUMP} can be specified in the \ct{.stop} file.  
+
+Adjustments can be done more than once; however, this requires deleting the old \ct{.stop} file and waiting at least on timestep before creating the new \ct{CHID.stop} file. Output interval adjustments in this case would be based on the current end time and output specifications rather than those from the original input file.
 
 
 \chapter{Setting the Bounds of Time and Space}
@@ -964,14 +954,14 @@ Occasionally, there are applications in which only the steady-state solution (in
 requires that the simulation be run long enough that a steady-state flow field and gas temperature field develops and that steady-state temperature profiles develop in solid surfaces. Developing steady-state temperature
 profiles can take a long time as the surface must be heated up in-depth. This can make the cost of the calculation prohibitive. Given steady-state boundary conditions, the time it takes a surface to
 heat up is proportional to its specific heat. Therefore, under steady conditions, this time can be accelerated by reducing the specific heat. So that the \ct{SPECIFIC_HEAT} inputs on \ct{MATL}
-can remain the same but still provide a means to reduce the heating time of a surface, the \ct{MISC} input of \ct{TIME_SHRINK_FACTOR} can be used. The \ct{SPECIFIC_HEAT} inputs on \ct{MATL} are reduced by this factor.
+can remain the same but still provide a means to reduce the heating time of a surface, the \ct{TIME} input of \ct{TIME_SHRINK_FACTOR} can be used. The \ct{SPECIFIC_HEAT} inputs on \ct{MATL} are reduced by this factor.
 For a \ct{TIME_SHRINK_FACTOR} of 10, the specific heats of the various materials is reduced by a factor of 10. This speeds up the heating
 of solid materials roughly by a factor of 10. An example of an application where this parameter is handy is a validation experiment where a steady heat source
 warms up a compartment to a nearly equilibrium state at which point time-averaged flow quantities are measured.
 
 \ct{TIME_SHRINK_FACTOR} does not reduce the time for the flow and gas temperature fields to develop; however, these often develop much faster than the wall temperature profile.
 
-Note that when \ct{TIME_SHRINK_FACTOR} is used a device with \ct{QUANTITY='TIME'} or a device or control function with a \ct{DELAY} will have those values adjusted by the value of \ct{TIME_SHRINK_FACTOR}.  For example if a 10~s \ct{DELAY} is specified for a \ct{CTRL} input with a \ct{TIME_SHRINK_FACTOR} of 10, then FDS will adjust the \ct{DELAY} to 1~s. However, use of time based device or control functions that change the simulation implies a non-steady scenario where the use of \ct{TIME_SHRINK_FACTOR} may no longer be appropriate.
+Note that when \ct{TIME_SHRINK_FACTOR} is used a device with \ct{QUANTITY='TIME'} and a \ct{SETPOINT} or a device or control function with a \ct{DELAY} will have those values adjusted by the value of \ct{TIME_SHRINK_FACTOR}. For example if a 10~s \ct{DELAY} is specified for a \ct{CTRL} input with a \ct{TIME_SHRINK_FACTOR} of 10, then FDS will adjust the \ct{DELAY} to 1~s. Time-based \ct{RAMP}s will have their independent (\ct{T}) values adjusted unless the \ct{RAMP} has a \ct{DEVC_ID} or \ct{CTRL_ID} specified.  Use of time based devices, control functions, or ramps that change the simulation, however, implies a non-steady scenario where the use of \ct{TIME_SHRINK_FACTOR} may no longer be appropriate.
 
 \section{Computational Meshes}
 \label{info:MESH}
@@ -1267,7 +1257,7 @@ Thin obstructions may generate a mass source, e.g. pyrolyze, without specificati
 
 The \ct{OBST} dimensions specified by \ct{XB} in the input file may not (usually do not) perfectly align with the underlying Cartesian mesh.  FDS then ``snaps'' the geometry to fill (or void) the volume of the nearest cell.  Obstructions that are too small relative to the underlying numerical mesh are rejected. That is, if at least two of the three obstruction dimensions are less than half of the corresponding cell dimensions, the obstruction is ignored.  As mentioned above, if you always want the cell to be filled, then specify \ct{THICKEN=T} on the \ct{OBST} line.
 
-When the \ct{OBST} snaps to the Cartesian mesh, the area of the cell face is changed, and therefore the total area of a \ct{SURF} may slightly change.  If a specified mass flux boundary (including \ct{HRRPUA}) is given, then FDS will automatically adjust this mass flux so that total of the \emph{specified area} times the \emph{specified mass flux} is maintained.
+When the \ct{OBST} snaps to the Cartesian mesh, the area of the cell face is changed, and therefore the total area of a \ct{SURF} may slightly change.  If a specified mass flux boundary (including \ct{HRRPUA}) is given, then FDS will automatically adjust this mass flux so that total of the \emph{specified area} times the \emph{specified mass flux} is maintained. The same holds for heat. A specified \ct{CONVECTIVE_HEAT_FLUX} or \ct{NET_HEAT_FLUX}, like the convective heat flux at a surface with a specified temperature or at a solid, is per unit specified area, and the gas receives the flux times the specified area. Thermal radiation is exchanged over the cell faces; when a specified heat flux includes radiation, FDS computes the surface temperature so that the total still equals the specified flux times the specified area. The output quantity \ct{'CONVECTIVE HEAT FLUX'} is per unit specified area, and \ct{Q_COND} in the \ct{CHID_hrr.csv} file is the heat that the gas receives. Note that a device with \ct{SPATIAL_STATISTIC='SURFACE INTEGRAL'} sums the output times the area of each boundary cell, which for a snapped obstruction is the area of the cell face.
 
 \subsection{Overlapping Obstructions}
 \label{info:OVERLAY}
@@ -1621,12 +1611,43 @@ A geometry may be translated, rotated and scaled. For example, in the following 
 \end{lstlisting}
 the \ct{chair} object is translated and rotated using a reference to the \ct{MOVE} namelist given by \ct{MOVE_ID}, defined and explained in Sec.~\ref{info:MOVE}.
 
+\subsection[Repeating geometries]{Repeating Geometries (Beta)}
+\label{info:geom_mult}
+
+Use \ct{MULT_ID} on a \ct{GEOM} line to create copies of its geometry. The original vertices, face connectivity, and surface assignments are used for every copy. A \ct{MOVE_ID} on the \ct{GEOM} line places the original object before the multiplier is applied. All copies retain the original \ct{GEOM} identifier and surface properties. The binary geometry file written for the original \ct{GEOM} contains its untransformed geometry, so the file can be reused with other placements and multipliers.
+
+For a rectangular array, use the translation increments and index ranges described in Sec.~\ref{info:MULT}. For example, the following lines create three boxes with centers at $x=-3$, $0$, and $3$~m:
+\begin{lstlisting}
+&MULT ID='row', DX=3.0, DX0=-3.0, I_LOWER=0, I_UPPER=2 /
+&GEOM ID='boxes', XB=-0.4,0.4,-0.3,0.3,0.0,1.0,
+      MULT_ID='row' /
+\end{lstlisting}
+The \ct{I}, \ct{J}, and \ct{K} index ranges and skip intervals apply to the corresponding coordinate directions. The \ct{N} index range instead applies the translation increments together along a sequence. When \ct{DXB} is used with \ct{GEOM}, its lower and upper increments must be equal in each coordinate direction; use \ct{MOVE} for scaling.
+
+For repeated rotation, scaling, or combined transformations, specify \ct{MOVE_ID} on the \ct{MULT} line. This \ct{MOVE} defines the transformation from one copy to the next. Only the \ct{N_LOWER}, \ct{N_UPPER}, \ct{N_LOWER_SKIP}, and \ct{N_UPPER_SKIP} index parameters apply in this mode; do not combine it with the \ct{I}, \ct{J}, or \ct{K} ranges or the translation parameters on \ct{MULT}. A \ct{MULT} with \ct{MOVE_ID} can only be referenced by \ct{GEOM}.
+
+If $P$ is the initial placement specified by \ct{GEOM MOVE_ID} and $T$ is the transformation specified by \ct{MULT MOVE_ID}, copy $n$ has coordinates $T^n P\mathbf{x}$, with both transformations expressed in homogeneous coordinates. Index zero includes the initially placed object, positive indices apply the complete transformation repeatedly, and negative indices apply its inverse. Skipped indices omit copies without changing the positions of the remaining copies. Both transformations must be nonsingular. Scaling therefore compounds with the copy index, and rotation also changes the direction of translations from earlier steps.
+
+For example, the following lines create ten boxes around a circle of radius 3~m. The red face of the original box points in the positive $y$ direction. Its initial placement rotates it to face the center at $(0,0)$ and translates its center to $(3,0)$~m. The multiplier then rotates the whole object about the circle center in increments of 36\unit{\degree}, preserving its inward-facing orientation:
+\begin{lstlisting}
+&SURF ID='BOX', COLOR='GRAY' /
+&SURF ID='FRONT', COLOR='RED' /
+&MOVE ID='place_first_box', ROTATION_ANGLE=90.0, DX=3.0 /
+&MOVE ID='rotate_step', X0=0.0, Y0=0.0, Z0=0.0,
+      AXIS=0.0,0.0,1.0, ROTATION_ANGLE=36.0 /
+&MULT ID='ring', MOVE_ID='rotate_step', N_LOWER=0, N_UPPER=9 /
+&GEOM ID='boxes', XB=-0.4,0.4,-0.3,0.3,0.0,1.0,
+      SURF_ID6='BOX','BOX','BOX','FRONT','BOX','BOX',
+      MOVE_ID='place_first_box', MULT_ID='ring' /
+\end{lstlisting}
+The bounds are inclusive: indices 0 through 9 produce ten boxes in total. Including index 10 would place an additional box at the same location as index zero. Choose the spacing and index ranges so that copies do not overlap.
+
 
 \subsection{Binary Geometry Files}
 \label{subsec:readbin}
 
 In cases where geometries have very large numbers of nodes and surface triangles, greater setup time efficiency can be achieved by reading this data from an FDS produced binary file. This binary file can be obtained running the case in setup only mode (\ct{T_END=0.0}).
-Consider the chair geometry defined in the previous section. When a geometry is read by FDS, the \ct{XYZ} and face connectivity data \ct{FACES} is automatically written into a binary file with name \ct{CHID_GEOM_ID.bingeom} on the run directory (here, \ct{GEOM_ID='chair'}). If an \ct{ID} is not provided, the name of the binary file will be  \ct{CHID_N_GEOM.bingeom}, where \ct{N_GEOM} is the number defining the order of appearance of the geometry line on the FDS input file.  To help keep geometry files organized, you may specify a \ct{BINGEOM_DIR} on the \ct{DUMP} line, in which case the binary files will be written to \ct{BINGEOM_DIR/CHID_GEOM_ID.bingeom}.
+Consider the chair geometry defined in Sec.~\ref{info:transform_geom}. When a geometry is read by FDS, the \ct{XYZ} and face connectivity data \ct{FACES} is automatically written into a binary file with name \ct{CHID_GEOM_ID.bingeom} on the run directory (here, \ct{GEOM_ID='chair'}). If an \ct{ID} is not provided, the name of the binary file will be  \ct{CHID_N_GEOM.bingeom}, where \ct{N_GEOM} is the number defining the order of appearance of the geometry line on the FDS input file.  To help keep geometry files organized, you may specify a \ct{BINGEOM_DIR} on the \ct{DUMP} line, in which case the binary files will be written to \ct{BINGEOM_DIR/CHID_GEOM_ID.bingeom}.
 
 Then, supposing the case ID is \ct{CHID='DiningRoom'}, the next time the case is run, the geometry line can be modified to:
 \begin{lstlisting}
@@ -1676,6 +1697,7 @@ One current limitation of the unstructured geometry algorithm is that a Cartesia
 \item Using triangular faces that are much smaller than the Cartesian grid cell is not recommended. Each face will be assigned boundary conditions at unnecessary resolution compared to Cartesian cells.
 \item Particles will interact with the \ct{GEOM}, but will not flow underneath a geometry due to surface tension.  That is, if particles are falling on top of a sphere, once they reach the equator they fall directly to the floor. They will behave as pellets, not droplets.
 \item Be cautious with soot deposition.  While the functionality for deposition exists with geometry, it has not undergone thorough testing.
+\item Be cautious applying HVAC to GEOM.  There are documented issues of spurious behavior.  This feature is experimental and under development.
 \end{itemize}
 
 \subsection{The Big Picture, Run Time, and Accuracy}
@@ -1964,7 +1986,7 @@ A variation of this idea is to replace the parameters, \ct{DX}, \ct{DY}, and \ct
 \end{lstlisting}
 The end result of this input file is to create a pyramid by repeating long, rectangular obstructions at the base of each face in a stair-step pattern. Note in this case the use of \ct{N_LOWER} and \ct{N_UPPER} which automatically cause FDS to repeat the obstructions in sequence rather than as an array.
 
-Note that the \ct{MULT}iplication functionality works for \ct{MESH}, \ct{OBST}, \ct{HOLE}, \ct{VENT}, and \ct{INIT} lines. For a \ct{MESH}, it only applies to the bounds (\ct{XB}) of the mesh, not the number of cells (\ct{IJK}).
+The \ct{MULT} functionality works for \ct{MESH}, \ct{OBST}, \ct{HOLE}, \ct{VENT}, \ct{INIT}, and \ct{GEOM} lines. For a \ct{MESH}, it only applies to the bounds (\ct{XB}) of the mesh, not the number of cells (\ct{IJK}). For \ct{GEOM}, a \ct{MOVE_ID} on \ct{MULT} can specify a transformation to repeat between copies; see Sec.~\ref{info:geom_mult}.
 
 Note also that if a \ct{COLOR} is specified on a line that includes a \ct{MULT_ID}, this color will be applied to all replicates of the object. However, you can set \ct{COLOR='RAINBOW'} which will instruct FDS to randomly choose a color for each replicate object.
 
@@ -2136,16 +2158,16 @@ A simple example is shown Fig~\ref{fig:obst_rotbox}.
     &SURF ID='shape', COLOR='GRAY'/
     &MULT ID='cube array', DX=0.005,DY=0.005,DZ=0.005,
     I_UPPER=41,J_UPPER=41,K_UPPER=41/
-    &OBST XB=-0.105,-0.100,-0.105,-0.100,-0.105,-0.100
-    MULT_ID='cube array'
-    SURF_ID='shape'
-    SHAPE='BOX'
-    LENGTH=0.075
-    WIDTH=0.025
-    HEIGHT=0.05
-    XYZ=0,0,0.01
-    ORIENTATION=0.5,0,1
-    THETA = 45. /
+    &OBST XB          =-0.105,-0.100,-0.105,-0.100,-0.105,-0.100
+          MULT_ID     ='cube array'
+          SURF_ID     ='shape'
+          SHAPE       ='BOX'
+          LENGTH      =0.075
+          WIDTH       =0.025
+          HEIGHT      =0.05
+          XYZ         =0,0,0.01
+          ORIENTATION =0.5,0,1
+          THETA       = 45. /
 \end{lstlisting}
 \begin{figure}[ht]
     \centering
@@ -2289,21 +2311,21 @@ where $h$ is the unadjusted heat transfer coefficient, $\dot{m}''$ is the mass f
 \subsubsection{Specifying the Heat Flux at a Solid Surface}
 \label{info:net_and_convective_heat_flux}
 
-Instead of altering the convective heat transfer coefficient, a fixed heat flux may be specified directly.  Two methods are available to do this.  The first is to specify a \ct{NET_HEAT_FLUX} in units of \unit{kW/m^2}.  When this is specified FDS will compute the surface temperature required to ensure that the combined radiative and convective heat flux from the surface is equal to the \ct{NET_HEAT_FLUX}. The second method is to specify the \ct{CONVECTIVE_HEAT_FLUX}, in units of \unit{kW/m^2}. The radiative flux is then determined based on the \ct{EMISSIVITY} on the \ct{SURF} line and the wall temperature needed to get the desired \ct{CONVECTIVE_HEAT_FLUX}. Setting the \ct{EMISSIVITY} to zero will result in there being only a convective heat flux from a surface.  If \ct{NET_HEAT_FLUX} or \ct{CONVECTIVE_HEAT_FLUX} is positive, the wall heats up the surrounding gases. If \ct{NET_HEAT_FLUX} or \ct{CONVECTIVE_HEAT_FLUX} is negative, the wall cools the surrounding gases. You cannot specify \ct{TMP_FRONT} with \ct{NET_HEAT_FLUX} since \ct{NET_HEAT_FLUX} combines radiative and convective flux, and FDS must compute the wall temperature to get the desired flux. Specifying \ct{TMP_FRONT} and \ct{CONVECTIVE_HEAT_FLUX} will result in FDS using the gas temperature adjacent to a wall cell to set the convection heat transfer coefficient to achieve the desired \ct{CONVECTIVE_HEAT_FLUX} for that wall cell. If a droplet lands surface with a specified heat flux, no heat transfer will be predicted between the droplet and the surface. This is because the high heat transfer rates associated with droplets can lead to nonsensical wall temperatures when trying to enforce the specific flux which are then likely to result in runtime errors or numerical instabilities.
+Instead of altering the convective heat transfer coefficient, a fixed heat flux may be specified directly.  Two methods are available to do this.  The first is to specify a \ct{NET_HEAT_FLUX} in units of \unit{kW/m^2}.  When this is specified FDS will compute the surface temperature required to ensure that the combined radiative and convective heat flux from the surface is equal to the \ct{NET_HEAT_FLUX}. The second method is to specify the \ct{CONVECTIVE_HEAT_FLUX}, in units of \unit{kW/m^2}. The radiative flux is then determined based on the \ct{EMISSIVITY} on the \ct{SURF} line and the surface temperature needed to get the desired \ct{CONVECTIVE_HEAT_FLUX}. Setting the \ct{EMISSIVITY} to zero will result in there being only a convective heat flux from a surface.  If \ct{NET_HEAT_FLUX} or \ct{CONVECTIVE_HEAT_FLUX} is positive, the solid surface heats up the surrounding gases. If \ct{NET_HEAT_FLUX} or \ct{CONVECTIVE_HEAT_FLUX} is negative, the solid surface cools the surrounding gases. You cannot specify \ct{TMP_FRONT} with \ct{NET_HEAT_FLUX} since \ct{NET_HEAT_FLUX} combines radiative and convective flux, and FDS must compute the surface temperature to get the desired flux. Specifying \ct{TMP_FRONT} and \ct{CONVECTIVE_HEAT_FLUX} will result in FDS using the gas temperature adjacent to the surface to set the convection heat transfer coefficient to achieve the desired \ct{CONVECTIVE_HEAT_FLUX} for that surface. If a droplet lands on a solid surface with a specified heat flux, no heat transfer will be predicted between the droplet and the surface. This is because the high heat transfer rates associated with droplets can lead to nonsensical surface temperatures when trying to enforce the specific flux which are then likely to result in runtime errors or numerical instabilities. The \ct{SURF} parameters \ct{NET_HEAT_FLUX} and \ct{CONVECTIVE_HEAT_FLUX} will not work with a \ct{MATL_ID}. 
 
-The \ct{SURF} parameters \ct{NET_HEAT_FLUX} and \ct{CONVECTIVE_HEAT_FLUX} will not work with a \ct{MATL_ID}.  When 1D heat conduction into the solid is considered, you can specify an \ct{EXTERNAL_FLUX} as discussed in Sec.~\ref{info:simulating_the_cone_calorimeter}, which \emph{supplements} the net surface heat flux.  But in certain situations (usually for verification tests), you may want to directly control the incident radiative heat flux to the surface.  To do this, you can use \ct{EXTERNAL_FLUX} and add \ct{SKIP_INRAD=T} on the \ct{SURF} line.  The incoming radiation to the surface is then \emph{replaced} by the specified \ct{EXTERNAL_FLUX}.
+In certain cases you may wish to control the exposure to the solid surface. When 1D heat conduction into the solid is considered, you can specify an \ct{EXTERNAL_FLUX} and optional \ct{RAMP_EF} as discussed in Sec.~\ref{info:simulating_the_cone_calorimeter}, which \emph{supplements} the gas-phase incident radiative flux. Adding \ct{SKIP_INRAD=T} results in the \ct{EXTERNAL_FLUX} \emph{replacing} the gas-phase incident radiant flux. You may also set the front side gas temperature using \ct{TMP_GAS_FRONT} and optional ramp \ct{RAMP_TMP_GAS_FRONT}. This is useful for diagnostic cases where you want to control the exposing gas temperature. When \ct{TMP_GAS_FRONT} is specified without \ct{EXTERNAL_FLUX}, it sets both the convective exposing gas temperature and an equivalent blackbody incident radiative flux at that temperature. When \ct{TMP_GAS_FRONT} is combined with \ct{EXTERNAL_FLUX}, \ct{TMP_GAS_FRONT} controls the convective exposing gas temperature while the radiative boundary applies \ct{EXTERNAL_FLUX} in addition to (or, with \ct{SKIP_INRAD=T}, in place of) the gas-phase incident radiative flux.
 
 \subsection{Adiabatic Surfaces}
 \label{info:adiabatic}
 
-A common boundary condition for diagnostic simulations is to force all surfaces to be perfectly insulated, that is, there is no net heat transfer (radiative and convective) from the gas to the solid. For these cases, specify \ct{ADIABATIC=T} on the \ct{SURF} line.  FDS will compute a wall temperature so that the sum of the convective and radiative heat flux is zero.  Specifying a surface to be \ct{ADIABATIC} is equivalent to \ct{NET_HEAT_FLUX=0} and \ct{EMISSIVITY=1}. In such cases, it is also common to initialize the gas and surface temperatures for the purpose of measuring the heat absorbed or generated by objects within the domain, for example:
+A common boundary condition for diagnostic simulations is to force all surfaces to be perfectly insulated, that is, there is no net heat transfer (radiative and convective) from the gas to the solid. For these cases, specify \ct{ADIABATIC=T} on the \ct{SURF} line.  FDS will compute a surface temperature so that the sum of the convective and radiative heat flux is zero.  Specifying a surface to be \ct{ADIABATIC} is equivalent to \ct{NET_HEAT_FLUX=0} and \ct{EMISSIVITY=1}. In such cases, it is also common to initialize the gas and surface temperatures for the purpose of measuring the heat absorbed or generated by objects within the domain, for example:
 \begin{lstlisting}
     &INIT XB=..., TEMPERATURE=2000. /
     &SURF ID='...', ADIABATIC=T, TMP_FRONT_INITIAL=2000. /
 \end{lstlisting}
 Note that \ct{TMP_FRONT_INITIAL} sets the initial temperature of the surface and has few other uses except for this particular application. If the surface is not \ct{ADIABATIC} and it has material properties, use \ct{TMP_INNER} to set the surface and interior temperature.
 
-Also note that no solid surface is truly adiabatic; thus, the specification of an adiabatic boundary condition should be used for diagnostic purposes only. Actual fire simulations can develop numerical instabilities if \ct{ADIABATIC} surfaces are used because the wall temperature and radiation fields are not updated simultaneously. If a droplet lands on an \ct{ADIABATIC} surface, no heat transfer will be predicted between the droplet and the surface. This is because the high heat transfer rates associated with droplets can lead to nonsensical wall temperatures when trying to enforce the adiabatic condition which are then likely to result in runtime errors or numerical instabilities.
+Also note that no solid surface is truly adiabatic; thus, the specification of an adiabatic boundary condition should be used for diagnostic purposes only. Actual fire simulations can develop numerical instabilities if \ct{ADIABATIC} surfaces are used because the surface temperature and radiation fields are not updated simultaneously. If a droplet lands on an \ct{ADIABATIC} surface, no heat transfer will be predicted between the droplet and the surface. This is because the high heat transfer rates associated with droplets can lead to nonsensical surface temperatures when trying to enforce the adiabatic condition which are then likely to result in runtime errors or numerical instabilities.
 
 \section{One-Dimensional Heat Conduction in Solids}
 \label{info:MATL}
@@ -2316,16 +2338,16 @@ The \ct{MATL} namelist group is used to define the properties of the materials t
 
 Material layers and components are specified on the \ct{SURF} line via the array called \ct{MATL_ID(IL,IC)}. The argument \ct{IL} is an integer indicating the layer index, starting at 1, the layer at the exterior boundary. The argument \ct{IC} is an integer indicating the component index. For example, \ct{MATL_ID(2,3)='BRICK'} indicates that the third material component of the second layer is \ct{BRICK}. The \ct{THICKNESS} inputs apply to each layer in order. In practice, the materials are often listed as in the following example:
 \begin{lstlisting}
-    &MATL ID             = 'INSULATOR'
-    CONDUCTIVITY   = 0.041
-    SPECIFIC_HEAT  = 2.09
-    DENSITY        = 229. /
+    &MATL ID            = 'INSULATOR'
+          CONDUCTIVITY  = 0.041
+          SPECIFIC_HEAT = 2.09
+          DENSITY       = 229. /
 
     &SURF ID        = 'BRICK WALL'
-    MATL_ID   = 'BRICK','INSULATOR'
-    COLOR     = 'RED'
-    BACKING   = 'EXPOSED'
-    THICKNESS = 0.20,0.10 /
+          MATL_ID   = 'BRICK','INSULATOR'
+          COLOR     = 'RED'
+          BACKING   = 'EXPOSED'
+          THICKNESS = 0.20,0.10 /
 \end{lstlisting}
 Without arguments, the parameter \ct{MATL_ID} is assumed to be a list of the materials in multiple layers, with each layer consisting of only a single material component.
 
@@ -2334,17 +2356,17 @@ When a set of \ct{SURF} parameters is applied to the face of an \ct{OBST}, the f
 Mixtures of solid materials within the same layer can be defined using the \ct{MATL_MASS_FRACTION} keyword. This parameter has the same two indices as the \ct{MATL_ID} keyword. For example, if the brick layer contains some additional water, the input could look like this:
 \begin{lstlisting}
     &MATL ID            = 'WATER'
-    CONDUCTIVITY  = 0.60
-    SPECIFIC_HEAT = 4.19
-    DENSITY       = 1000. /
+          CONDUCTIVITY  = 0.60
+          SPECIFIC_HEAT = 4.19
+          DENSITY       = 1000. /
 
     &SURF ID                        = 'BRICK WALL'
-    MATL_ID(1,1:2)            = 'BRICK','WATER'
-    MATL_MASS_FRACTION(1,1:2) = 0.95,0.05
-    MATL_ID(2,1)              = 'INSULATOR'
-    COLOR                     = 'RED'
-    BACKING                   = 'EXPOSED'
-    THICKNESS                 = 0.20,0.10 /  <--- for layers 1 and 2
+          MATL_ID(1,1:2)            = 'BRICK','WATER'
+          MATL_MASS_FRACTION(1,1:2) = 0.95,0.05
+          MATL_ID(2,1)              = 'INSULATOR'
+          COLOR                     = 'RED'
+          BACKING                   = 'EXPOSED'
+          THICKNESS                 = 0.20,0.10 /  <--- for layers 1 and 2
 \end{lstlisting}
 In this example, the first layer of material, Layer~1, is composed of a mixture of brick and water. This is given by the \ct{MATL_ID} array which specifies Component~1 of Layer~1 to be brick, and Component~2 of Layer~1 to be water. The mass fraction of each is specified via \ct{MATL_MASS_FRACTION}. In this case, brick is 95~\%, by mass, of Layer 1, and water is 5~\%.
 
@@ -2358,13 +2380,13 @@ where $Y_i$ are the material mass fractions and $\rho_i$ are the material bulk d
 
 \label{info:thermal_properties}
 
-For any solid material, specify its thermal \ct{CONDUCTIVITY} (\unit{W/(m.K)}), \ct{DENSITY} (\unit{kg/m^3}), \ct{SPECIFIC_HEAT} (\unit{kJ/(kg.K)}), and \ct{EMISSIVITY}\footnote{The values of \ct{EMISSIVITY} that are specified on the various \ct{MATL} lines that define that material components of the solid are used to compute an effective emissivity for the front and back surfaces. However, if you specify an \ct{EMISSIVITY} or \ct{EMISSIVITY_BACK} on the \ct{SURF} line, these values will then take precedence.} (0.9 by default). Both \ct{CONDUCTIVITY} and \ct{SPECIFIC_HEAT} can be functions of temperature using \ct{CONDUCTIVITY_RAMP} and \ct{SPECIFIC_HEAT_RAMP} respectively. \ct{DENSITY} and \ct{EMISSIVITY} cannot. Temperature-dependence is specified using the \ct{RAMP} convention. As an example, consider Marinite, a wall material suitable for high temperature applications:
+For any solid material, specify its thermal \ct{CONDUCTIVITY} (\unit{W/(m.K)}), \ct{DENSITY} (\unit{kg/m^3}), \ct{SPECIFIC_HEAT} (\unit{kJ/(kg.K)}), and \ct{EMISSIVITY}\footnote{The values of \ct{EMISSIVITY} that are specified on the various \ct{MATL} lines that define that material components of the solid are used to compute an effective emissivity for the front and back surfaces. However, if you specify an \ct{EMISSIVITY} or \ct{EMISSIVITY_BACK} on the \ct{SURF} line, these values will then take precedence.} (0.9 by default). Both \ct{CONDUCTIVITY} and \ct{SPECIFIC_HEAT} can be functions of temperature using \ct{CONDUCTIVITY_RAMP} and \ct{SPECIFIC_HEAT_RAMP} respectively. \ct{DENSITY} and \ct{EMISSIVITY} cannot. Temperature-dependence is specified using the \ct{RAMP} convention. As an example, consider Marinite, a material suitable for high temperature applications:
 \begin{lstlisting}
     &MATL ID                 = 'MARINITE'
-    EMISSIVITY         = 0.8
-    DENSITY            = 737.
-    SPECIFIC_HEAT_RAMP = 'c_ramp'
-    CONDUCTIVITY_RAMP  = 'k_ramp' /
+          EMISSIVITY         = 0.8
+          DENSITY            = 737.
+          SPECIFIC_HEAT_RAMP = 'c_ramp'
+          CONDUCTIVITY_RAMP  = 'k_ramp' /
     &RAMP ID='k_ramp', T= 24., F=0.13 /
     &RAMP ID='k_ramp', T=149., F=0.12 /
     &RAMP ID='k_ramp', T=538., F=0.12 /
@@ -2383,7 +2405,7 @@ The solid material can be given an \ct{ABSORPTION_COEFFICIENT} (1/m) that allows
 \subsection{Back Side Boundary Conditions}
 \label{info:BACKING}
 
-There are several options for defining the back surface boundary condition of a thermally-thick obstruction. The default, \ct{BACKING='EXPOSED'} on the \ct{SURF} line, assumes that the back side is exposed to the thermal environment behind the solid. FDS calculates the heat transfer through the solid into the space behind the wall and vice versa. This heat conduction calculation in the solid is based on the \ct{THICKNESS} of the material layers specified on the \ct{SURF} line, not the dimension of the \ct{OBST} or other solid to which the \ct{SURF} is applied. For example, when modeling a steel plate that is 5~mm thick, if the \ct{OBST} is approximated as a zero-cell thick sheet because 5~mm is less than half the grid dimension of 5~cm, then FDS will still compute the heat transfer through a 5~mm thick plate of steel. If a \ct{SURF} with \ct{BACKING='EXPOSED'} is applied to the surface of a solid whose dimension in the normal direction is at least one gas phase grid cell length greater than \ct{THICKNESS}, FDS will then ignore \ct{BACKING='EXPOSED'} and apply \ct{BACKING='VOID'} instead. This latter boundary condition is described below.
+There are several options for defining the back surface boundary condition of a thermally-thick obstruction. The default, \ct{BACKING='EXPOSED'} on the \ct{SURF} line, assumes that the back side is exposed to the thermal environment behind the solid. FDS calculates the heat transfer through the solid into the space behind the solid and vice versa. This heat conduction calculation in the solid is based on the \ct{THICKNESS} of the material layers specified on the \ct{SURF} line, not the dimension of the \ct{OBST} or other solid to which the \ct{SURF} is applied. For example, when modeling a steel plate that is 5~mm thick, if the \ct{OBST} is approximated as a zero-cell thick sheet because 5~mm is less than half the grid dimension of 5~cm, then FDS will still compute the heat transfer through a 5~mm thick plate of steel. If a \ct{SURF} with \ct{BACKING='EXPOSED'} is applied to the surface of a solid whose dimension in the normal direction is at least one gas phase grid cell length greater than \ct{THICKNESS}, FDS will then ignore \ct{BACKING='EXPOSED'} and apply \ct{BACKING='VOID'} instead. This latter boundary condition is described below.
 
 If a \ct{VENT} is applied to a thermally-thick obstruction with 3-D heat conduction, the \ct{SURF_ID} associated with this \ct{VENT} must describe a thermally-thick, 3-D solid as well; that is, the \ct{SURF} line must have a \ct{MATL_ID} and \ct{HT3D=T}.
 
@@ -2391,7 +2413,7 @@ An alternative back side boundary condition, \ct{BACKING='INSULATED'}, assumes t
 
 The initial back side temperature can be set with \ct{TMP_BACK}.
 
-If the wall is assumed to always back up to the ambient, then the attribute \ct{BACKING='VOID'} should be set. You can also set the back side exposing gas temperature to be something other than ambient using \ct{TMP_GAS_BACK}. A \ct{RAMP} for \ct{TMP_GAS_BACK} can be specified with \ct{RAMP_TMP_GAS_BACK}. The backside heat transfer coefficient is computed using a natural convection correlation (see the FDS Tech Guide \cite{FDS_Math_Guide}). Similarly, you can set the front side gas temperature using \ct{TMP_GAS_FRONT} and ramp \ct{RAMP_TMP_GAS_FRONT}. This is useful mainly for diagnostic cases where you want to control the exposing temperature.
+If the solid surface is assumed to always back up to the ambient, then the attribute \ct{BACKING='VOID'} should be set. You can also set the back side exposing gas temperature to be something other than ambient using \ct{TMP_GAS_BACK}. A \ct{RAMP} for \ct{TMP_GAS_BACK} can be specified with \ct{RAMP_TMP_GAS_BACK}. The backside heat transfer coefficient is computed using a natural convection correlation (see the FDS Tech Guide \cite{FDS_Math_Guide}). 
 
 The back side emissivity of the surface can be controlled by specifying \ct{EMISSIVITY_BACK} on the \ct{SURF} line. If not specified, the back side emissivity will be calculated during the simulations as a mass-weighted sum of the \ct{MATL} emissivities.
 
@@ -2405,29 +2427,29 @@ By default, the initial temperature of the solid material is set to ambient (\ct
 
 If an \ct{OBST} does not border the edge of the computational domain, FDS calculates the heat transfer through the specified solid \ct{THICKNESS} using the gas phase temperature and heat flux on the front and back sides for boundary conditions. A redundant calculation is performed on the opposite side of the obstruction. The first layer listed is applied to the exposed front face and the last layer to the opposite face. Take, for example, a \ct{SURF} line that is applied to a solid \ct{OBST}. On the $-x$ side of the \ct{OBST}, layer~1 is \ct{MATERIAL A}, layer~2 is \ct{MATERIAL B}, and layer~3 is \ct{MATERIAL A}.  On the $+x$ side the \ct{SURF} is applied in the same manner.
 \begin{lstlisting}
-    &SURF ID           = 'SYMMETRIC'
-    BACKING            = 'EXPOSED'
-    MATL_ID(1:3,1)     = 'MATERIAL A','MATERIAL B','MATERIAL A'
-    THICKNESS(1:3)     = 0.1,0.2,0.1 /
+    &SURF ID             = 'SYMMETRIC'
+          BACKING        = 'EXPOSED'
+          MATL_ID(1:3,1) = 'MATERIAL A','MATERIAL B','MATERIAL A'
+          THICKNESS(1:3) = 0.1,0.2,0.1 /
 \end{lstlisting}
 Now consider the \ct{SURF} definition below. On the $-x$ side of the \ct{OBST}, layer~1 is \ct{MATERIAL A}, layer~2 is \ct{MATERIAL B}, and layer~3 is \ct{MATERIAL C}.  On the $+x$ side, the \ct{SURF} is applied in the same manner, layer~1 is \ct{MATERIAL A}, layer~2 is \ct{MATERIAL B}, and layer~3 is \ct{MATERIAL C}.  This means that both sides of the \ct{OBST} will compute heat transfer assuming \ct{MATERIAL A} is the first layer but this is not possible.
 \begin{lstlisting}
-    &SURF ID           = 'NON-SYMMETRIC'
-    BACKING            = 'EXPOSED'
-    MATL_ID(1:3,1)     = 'MATERIAL A','MATERIAL B','MATERIAL C'
-    THICKNESS(1:3)     = 0.1,0.2,0.1 /
+    &SURF ID             = 'NON-SYMMETRIC'
+          BACKING        = 'EXPOSED'
+          MATL_ID(1:3,1) = 'MATERIAL A','MATERIAL B','MATERIAL C'
+          THICKNESS(1:3) = 0.1,0.2,0.1 /
 \end{lstlisting}
 Care is needed when specifying multiple layers. If the layering is symmetric, the same \ct{SURF} line can be applied to both sides. However, if the layering is not symmetric, two separate \ct{SURF} lines must be created and applied one to each side. For example, a hollow box column that is made of steel and covered on the outside by a layer of insulation material and a layer of plastic on top of the insulation material, would have to be described with two \ct{SURF} lines like the following:
 \begin{lstlisting}
-    &SURF ID           = 'COLUMN EXTERIOR'
-    BACKING            = 'EXPOSED'
-    MATL_ID(1:3,1)     = 'PLASTIC','INSULATION','STEEL'
-    THICKNESS(1:3)     = 0.002,0.036,0.0063 /
+    &SURF ID             = 'COLUMN EXTERIOR'
+          BACKING        = 'EXPOSED'
+          MATL_ID(1:3,1) = 'PLASTIC','INSULATION','STEEL'
+          THICKNESS(1:3) = 0.002,0.036,0.0063 /
 
-    &SURF ID           = 'COLUMN INTERIOR'
-    BACKING            = 'EXPOSED'
-    MATL_ID(1:3,1)     = 'STEEL','INSULATION','PLASTIC'
-    THICKNESS(1:3)     = 0.0063,0.036,0.002 /
+    &SURF ID             = 'COLUMN INTERIOR'
+          BACKING        = 'EXPOSED'
+          MATL_ID(1:3,1) = 'STEEL','INSULATION','PLASTIC'
+          THICKNESS(1:3) = 0.0063,0.036,0.002 /
 \end{lstlisting}
 If, in addition, the insulation material and plastic are combustible, and their burning properties are specified on the appropriate \ct{MATL} lines, then indicating which side of the column would generate the fuel vapor is needed. In this case, the steel is impermeable. Adding the the parameter \ct{LAYER_DIVIDE=2.0} to the \ct{SURF} line labeled \ct{'COLUMN EXTERIOR'} would result in fuel vapors formed by the heating of the two first layers (\ct{'PLASTIC'} and \ct{'INSULATION'}) being driven out of that surface. Similarly, for the \ct{SURF} line labeled \ct{'COLUMN INTERIOR'}, specifying \ct{LAYER_DIVIDE=0.0} would indicate that no fuel vapors are to driven into the interior of the column. In fact, values from 0.0 to 1.0 would work equally because the material \ct{'STEEL'} would not generate any fuel vapors. By default, \ct{LAYER_DIVIDE} is 0.5 times the number of layers for surfaces with \ct{EXPOSED} backing, and equal to the number of layers for other surfaces. See Section~\ref{info:LAYER_DIVIDE} for more information.
 
@@ -2776,18 +2798,18 @@ If the obstruction or vent with the pyrolysis model represents an object that ha
 
 Real objects, like furnishings, office equipment, and so on, are often difficult to describe via the \ct{SURF} and \ct{MATL} parameters. Sometimes the only information about a given object is its bulk thermal properties, its ``ignition'' temperature, and its subsequent burning rate as a function of time from ignition. For this situation, add lines similar to the following:
 \begin{lstlisting}
-    &MATL ID             = 'stuff'
-    CONDUCTIVITY         = 0.1
-    SPECIFIC_HEAT        = 1.0
-    DENSITY              = 900.0 /
+    &MATL ID            = 'stuff'
+          CONDUCTIVITY  = 0.1
+          SPECIFIC_HEAT = 1.0
+          DENSITY       = 900.0 /
 
-    &SURF ID             = 'my surface'
-    COLOR                = 'GREEN'
-    MATL_ID              = 'stuff'
-    HRRPUA               = 1000.
-    IGNITION_TEMPERATURE = 500.
-    RAMP_Q               = 'fire_ramp'
-    THICKNESS            = 0.01 /
+    &SURF ID                   = 'my surface'
+          COLOR                = 'GREEN'
+          MATL_ID              = 'stuff'
+          HRRPUA               = 1000.
+          IGNITION_TEMPERATURE = 500.
+          RAMP_Q               = 'fire_ramp'
+          THICKNESS            = 0.01 /
 
     &RAMP ID='fire_ramp', T=  0.0, F=0.0 /
     &RAMP ID='fire_ramp', T= 10.0, F=1.0 /
@@ -2799,13 +2821,13 @@ Each wall cell or particle for an object with surface properties defined by \ct{
 After the surface has ignited, the heat transfer into the solid is still calculated, but there is no coupling between the burning rate and the surface temperature. As a result, the surface temperature may increase too much. To account for the energy loss due to the vaporization of the solid fuel, \ct{HEAT_OF_VAPORIZATION} can be specified for the surface. For example, when using the lines below, the total heat flux at the material surface is reduced by a factor 1000~kJ/kg times the instantaneous burning rate.
 \begin{lstlisting}
     &SURF ID                   = 'my surface'
-    COLOR                = 'GREEN'
-    MATL_ID              = 'stuff'
-    HRRPUA               = 1000.
-    IGNITION_TEMPERATURE = 500.
-    HEAT_OF_VAPORIZATION = 1000.
-    RAMP_Q               = 'fire_ramp'
-    THICKNESS            = 0.01 /
+          COLOR                = 'GREEN'
+          MATL_ID              = 'stuff'
+          HRRPUA               = 1000.
+          IGNITION_TEMPERATURE = 500.
+          HEAT_OF_VAPORIZATION = 1000.
+          RAMP_Q               = 'fire_ramp'
+          THICKNESS            = 0.01 /
 \end{lstlisting}
 Finally, if you desire that the burning stop if the surface temperature drops below a specified value, set \ct{EXTINCTION_TEMPERATURE} on the \ct{SURF} line. This value should be less than or equal to the \ct{IGNITION_TEMPERATURE}.
 
@@ -2891,21 +2913,21 @@ In the example below, a reaction for the pyrolysis of wood is defined. In the re
 \begin{lstlisting}
     &SPEC ID = 'PYROLYZATE', MW=53.6 /
 
-    &MATL ID               = 'WOOD'
-    EMISSIVITY             = 0.9
-    CONDUCTIVITY           = 0.2
-    SPECIFIC_HEAT          = 1.3
-    DENSITY                = 570.
-    N_REACTIONS            = 1
-    A(1)                   = 1.89E10
-    E(1)                   = 1.51E5
-    N_S(1)                 = 1.0
-    MATL_ID(1,1)           = 'CHAR'
-    NU_MATL(1,1)           = 0.18
-    SPEC_ID(1,1)           = 'PYROLYZATE'
-    NU_SPEC(1,1)           = 0.82
-    HEAT_OF_REACTION(1)    = 430.
-    HEAT_OF_COMBUSTION(4,1)= 14500. /
+    &MATL ID                      = 'WOOD'
+          EMISSIVITY              = 0.9
+          CONDUCTIVITY            = 0.2
+          SPECIFIC_HEAT           = 1.3
+          DENSITY                 = 570.
+          N_REACTIONS             = 1
+          A(1)                    = 1.89E10
+          E(1)                    = 1.51E5
+          N_S(1)                  = 1.0
+          MATL_ID(1,1)            = 'CHAR'
+          NU_MATL(1,1)            = 0.18
+          SPEC_ID(1,1)            = 'PYROLYZATE'
+          NU_SPEC(1,1)            = 0.82
+          HEAT_OF_REACTION(1)     = 430.
+          HEAT_OF_COMBUSTION(4,1) = 14500. /
 \end{lstlisting}
 Note that the indices associated with the parameters are not needed {\em in this case}, but they are shown to emphasize that, in general, there can be multiple reactions with corresponding kinetic parameters and products.
 
@@ -2997,16 +3019,16 @@ There are many cases where it is only possible to estimate the \ct{REFERENCE_TEM
 \ee
 When in doubt about the values of these various parameters, just specify the \ct{REFERENCE_TEMPERATURE}. Note that FDS will automatically calculate $A$ and $E$ using the above formulae. Do not specify $A$ and $E$ if you specify the \ct{REFERENCE_TEMPERATURE}, and do not specify \ct{PYROLYSIS_RANGE} if you specify \ct{REFERENCE_RATE}. For the material decomposition shown in Fig.~\ref{pyrolysis}, the \ct{MATL} would have the form:
 \begin{lstlisting}
-    &MATL ID                 = 'My Fuel'
-    ...
-    N_REACTIONS              = 1
-    SPEC_ID(1,1)             = '...'
-    NU_SPEC(1,1)             = 1.
-    REFERENCE_TEMPERATURE(1) = 300.
-    REFERENCE_RATE(1)        = 0.002
-    HEATING_RATE(1)          = 5.
-    HEAT_OF_COMBUSTION(1)    = ...
-    HEAT_OF_REACTION(1)      = ... /
+    &MATL ID                       = 'My Fuel'
+          ...
+          N_REACTIONS              = 1
+          SPEC_ID(1,1)             = '...'
+          NU_SPEC(1,1)             = 1.
+          REFERENCE_TEMPERATURE(1) = 300.
+          REFERENCE_RATE(1)        = 0.002
+          HEATING_RATE(1)          = 5.
+          HEAT_OF_COMBUSTION(1)    = ...
+          HEAT_OF_REACTION(1)      = ... /
 \end{lstlisting}
 Note that the indices have been added to the reaction parameters to emphasize the fact that these parameters are stored in arrays of length equal to \ct{N_REACTIONS}. If there is only one reaction, the \ct{(1)} may be omitted, but using it anyways ensures consistency.
 
@@ -3015,15 +3037,15 @@ Note that the indices have been added to the reaction parameters to emphasize th
 
 The example input file called \ct{Fires/couch.fds} demonstrates a simple way to model upholstered furniture. Modeling a couch requires a simplification of its structure and materials.  At the very least, we want the upholstery to be modeled as a layer of fabric covering polyurethane foam. The thermal properties of each are needed, along with estimates of the ``reference'' temperatures as described above. The foam might be described as follows:
 \begin{lstlisting}
-    &MATL ID              = 'FOAM'
-    SPECIFIC_HEAT         = 1.0
-    CONDUCTIVITY          = 0.1
-    DENSITY               = 40.0
-    NU_SPEC               = 1.
-    SPEC_ID               = 'POLYURETHANE'
-    REFERENCE_TEMPERATURE = 280.
-    HEAT_OF_REACTION      = 800.
-    HEAT_OF_COMBUSTION    = 22700. /
+    &MATL ID                    = 'FOAM'
+          SPECIFIC_HEAT         = 1.0
+          CONDUCTIVITY          = 0.1
+          DENSITY               = 40.0
+          NU_SPEC               = 1.
+          SPEC_ID               = 'POLYURETHANE'
+          REFERENCE_TEMPERATURE = 280.
+          HEAT_OF_REACTION      = 800.
+          HEAT_OF_COMBUSTION    = 22700. /
 \end{lstlisting}
 Note that these properties are completely made up.  Both the fabric and the foam decompose into fuel gases via a single-step reaction. The fuel gases from each have different composition and heats of combustion. FDS automatically adjusts the mass loss rate of each so that the ``effective'' fuel gas is that which is specified on the \ct{REAC} line.  Figure~\ref{couch_fig} shows the fire after 1~min, 2~min, 3~min, and 10~min. Only the flame zone of the fire is shown; the smoke is hidden so that you can see the fire progressing along the couch. Also shown in the Fig.~\ref{couch_fig} is the heat release rate of the burning couch. The ``Expected HRR'' is a rough estimate of the peak HRR of a piece of furniture of this size.
 
@@ -3095,11 +3117,11 @@ The solid phase reaction represented by Fig.~\ref{pyrolysis} is fairly simple---
 
 The plot in Fig.~\ref{pyrolysis_2} contains two sets of curves. The solid curves represent the solution of the set of equations computed using a numerical ODE solver, and the underlying dashed curves are a ``fit'' of the solution using FDS. The \ct{MATL} line for the solid material contains the following three parameters that define its decomposition:
 \begin{lstlisting}
-    &MATL ID              = '...'
-    ...
-    REFERENCE_TEMPERATURE = 300.
-    PYROLYSIS_RANGE       = 100.
-    HEATING_RATE          = 5.   /
+    &MATL ID                    = '...'
+          ...
+          REFERENCE_TEMPERATURE = 300.
+          PYROLYSIS_RANGE       = 100.
+          HEATING_RATE          = 5.   /
 \end{lstlisting}
 The \ct{REFERENCE_TEMPERATURE} is the temperature in \unit{\degreeCelsius} where the mass loss rate is at its peak. The \ct{HEATING_RATE} is the linear temperature rise (K/min) used in the TGA experiment, which is represented here by the numerical solution. The \ct{PYROLYSIS_RANGE} is the approximate ``width'' of the second red hump in Fig.~\ref{pyrolysis_2}, fit by inspection. That is, the value of 100~\unit{\degreeCelsius} was chosen by trial and error. This is typically how one would choose kinetic parameters in FDS to match a given TGA curve.
 
@@ -3121,24 +3143,24 @@ The evaporation rate of a liquid fuel can be modeled is analogous to the convect
 The properties of a liquid fuel are given on the \ct{MATL} line:
 \begin{lstlisting}
     &REAC FUEL       = 'ETHANOL'
-    CO_YIELD           = 0.001
-    SOOT_YIELD         = 0.008 /
+          CO_YIELD   = 0.001
+          SOOT_YIELD = 0.008 /
 
-    &MATL ID               = 'ETHANOL LIQUID'
-    EMISSIVITY             = 1.
-    NU_SPEC                = 1.
-    SPEC_ID                = 'ETHANOL'
-    HEAT_OF_REACTION       = 837
-    CONDUCTIVITY           = 0.17
-    SPECIFIC_HEAT          = 2.44
-    DENSITY                = 794
-    ABSORPTION_COEFFICIENT = 1140
-    BOILING_TEMPERATURE    = 78.5 /
+    &MATL ID                     = 'ETHANOL LIQUID'
+          EMISSIVITY             = 1.
+          NU_SPEC                = 1.
+          SPEC_ID                = 'ETHANOL'
+          HEAT_OF_REACTION       = 837
+          CONDUCTIVITY           = 0.17
+          SPECIFIC_HEAT          = 2.44
+          DENSITY                = 794
+          ABSORPTION_COEFFICIENT = 1140
+          BOILING_TEMPERATURE    = 78.5 /
 
-    &SURF ID  = 'ETHANOL POOL'
-    COLOR     = 'YELLOW'
-    MATL_ID   = 'ETHANOL LIQUID'
-    THICKNESS = 0.1 /
+    &SURF ID        = 'ETHANOL POOL'
+          COLOR     = 'YELLOW'
+          MATL_ID   = 'ETHANOL LIQUID'
+          THICKNESS = 0.1 /
 \end{lstlisting}
 The inclusion of \ct{BOILING_TEMPERATURE} on the \ct{MATL} line tells FDS to use its liquid pyrolysis model. It also automatically sets \ct{N_REACTIONS=1}, that is, the only ``reaction'' is the phase change from liquid to gaseous fuel. Thus, \ct{HEAT_OF_REACTION} in this case is the latent heat of vaporization at the boiling temperature. The thermal conductivity, density and specific heat are used to compute the loss of heat into the liquid via conduction using the same one-dimensional heat transfer equation that is used for solids. Obviously, the convection of the liquid is important, but is not considered in the model. The \ct{ABSORPTION_COEFFICIENT} denotes the absorption in depth of thermal radiation into the liquid. Liquids do not just absorb radiation at the surface, but rather over a thin layer near the surface. Its effect on the burning rate can be significant.
 
@@ -3167,11 +3189,11 @@ Most liquid fuels of interest in fire protection engineering are not pure liquid
 \begin{lstlisting}
     &SPEC ID='WATER VAPOR' /
     &REAC FUEL='N-HEXANE' /
-    &SURF ID  ='POOL'
-    COLOR     ='YELLOW'
-    MATL_ID(1,1:6) = 'HEXANE','HEPTANE','OCTANE','DECANE','BENZENE','WATER'
-    MATL_MASS_FRACTION(1,1:6) = 0.521,0.054,0.063,0.023,0.200,0.139
-    THICKNESS = 0.002 /
+    &SURF ID                        ='POOL'
+          COLOR                     ='YELLOW'
+          MATL_ID(1,1:6)            = 'HEXANE','HEPTANE','OCTANE','DECANE','BENZENE','WATER'
+          MATL_MASS_FRACTION(1,1:6) = 0.521,0.054,0.063,0.023,0.200,0.139
+          THICKNESS                 = 0.002 /
 \end{lstlisting}
 Water is to evaporate and form \ct{'WATER VAPOR'}, but the other components are all to form \ct{'N-HEXANE'}. On each \ct{MATL} line for each liquid component, either \ct{'WATER VAPOR'} or \ct{'N-HEXANE'} is declared as the \ct{SPEC_ID}, along with the \ct{BOILING_TEMPERATURE}, \ct{MW}, \ct{SPECIFIC_HEAT}, and \ct{HEAT_OF_REACTION} (i.e. the heat of vaporization). Additionally, a \ct{HEAT_OF_COMBUSTION} may be specified on the \ct{MATL} line to indicate that the liquid component has a different heat of combustion than n-hexane and FDS should adjust its evaporation rate accordingly.
 
@@ -3233,16 +3255,15 @@ The burnout time of a liquid fuel is calculated automatically based on the liqui
 \label{box_burn_away_2D}
 \label{box_burn_away_2D_residue}
 
-If a combustible solid is to disappear from the simulation once it is consumed, set \ct{BURN_AWAY=T} on the \ct{SURF} line that is applied to the \ct{OBST}. The solid object disappears from the calculation cell by cell as the mass contained within each solid cell is consumed either by the pyrolysis reactions or by the prescribed HRR. The following issues should be kept in mind when using \ct{BURN_AWAY}:
+If a combustible solid is to disappear from the simulation once it is consumed, set \ct{BURN_AWAY=T} on the \ct{SURF} line that is applied to the \ct{OBST} and set a \ct{BULK_DENSITY} for the \ct{OBST}. The solid object disappears from the calculation cell by cell as the mass contained within each solid cell is consumed either by the pyrolysis reactions or by the prescribed HRR. The following issues should be kept in mind when using \ct{BURN_AWAY}:
 \begin{itemize}
     \item Use \ct{BURN_AWAY} cautiously. If an object has the potential of burning away, a significant amount of extra memory has to be set aside to store additional information for newly exposed surfaces.
     \item The heat conduction into an \ct{OBST} that can \ct{BURN_AWAY} is limited to 1-D. On the \ct{SURF} line, specify the \ct{THICKNESS} to be approximately that of a single cell, and also set \ct{BACKING='VOID'}. It is assumed that the solid is relatively well-insulated and that the in-depth temperature profile drops off relatively quickly at the surface. When a cell is removed, the newly exposed surface is initially at ambient temperature but heats up quickly at the surface.
     \item If the volume of the obstruction changes because it has to conform to the uniform mesh, FDS does {\em not} adjust the burning rate to account for this as it does with various quantities associated with areas, like \ct{HRRPUA}.
-    \item A parameter called \ct{BULK_DENSITY} (\unit{kg/m^3}) can be specified on the \ct{OBST} line to designate the {\em combustible} mass of the solid object. The calculation uses the user-specified object dimensions, not those of the mesh-adjusted object. This parameter over-rides all other parameters with which a combustible mass would be calculated. Note that without a \ct{BULK_DENSITY} specified, the total amount of mass burned will depend upon the grid resolution. The use of the \ct{BULK_DENSITY} parameter ensures a specific fuel mass per unit volume that is independent of the grid resolution. Note that in the event that the solid phase reaction involves the production of solid residue (like char or ash), the \ct{BULK_DENSITY} refers to the mass of the solid that is converted to gas upon reaction. You can visualize the decrease in the bulk density of a burning solid using the output quantity \ct{'BULK DENSITY'} with a slice (\ct{SLCF}) or device (\ct{DEVC}).
-    \item If \ct{BURN_AWAY} is prescribed on a \ct{SURF} line, that single \ct{SURF_ID} should be applied to the entire \ct{OBST}, not to specific faces, because it is unclear how to remove solid obstructions that have different \ct{SURF_ID}s on different faces. An exception to this rule is where a \ct{BULK_DENSITY} is applied to the \ct{OBST}, in which case the \ct{OBST} will disappear when the mass of fuel designated by \ct{BULK_DENSITY} is consumed rather than that of any particular face.
+    \item The parameter \ct{BULK_DENSITY} (\unit{kg/m^3}) must be specified on the \ct{OBST} line to designate the {\em combustible} mass of the solid object. The calculation uses the user-specified object dimensions (i.e., the {\ct XB}), not those of the mesh-adjusted object. This parameter over-rides all other parameters with which a combustible mass would be calculated. The use of the \ct{BULK_DENSITY} parameter ensures a specific fuel mass per unit volume that is independent of the grid resolution. Note that in the event that the solid phase reaction involves the production of solid residue (like char or ash), the \ct{BULK_DENSITY} refers to the mass of the solid that is converted to gas upon reaction. You can visualize the decrease in the bulk density of a burning solid using the output quantity \ct{'BULK DENSITY'} with a slice (\ct{SLCF}) or device (\ct{DEVC}).
     \item By default, newly exposed surfaces take on the same \ct{SURF_ID} that has been applied to the original obstruction. However, you can specify an optional \ct{SURF_ID_INTERIOR} on the \ct{OBST} line to define surface properties of newly exposed surfaces. For example, an upholstered cushion might have a surface layer of fabric whereas a newly exposed grid cell within the cushion will not.
-    \item To compensate for the inaccurate obstruction area, an additional parameter \ct{AREA_MULTIPLIER} can be added on the \ct{SURF} line. It will multiply all mass and energy fluxes with a user-specified factor. Check that the \ct{BURN_AWAY} works as expected if these two features are combined.
-    \item The mass of the object is based on the densities of all material components (\ct{MATL}), but it is only consumed by mass fluxes of the {\em known} species. If the sum of the gaseous yields is less than one, it will take longer to consume the mass.
+    \item To compensate for an inaccurate obstruction area, an additional parameter \ct{AREA_MULTIPLIER} can be added on the \ct{SURF} line. It will multiply all mass and energy fluxes with a user-specified factor before they are applied to adjacent gas phase cells. Check that the \ct{BURN_AWAY} works as expected if these two features are combined.
+    \item The mass of the object is only consumed by mass fluxes of the {\em known} species or particles. If the sum of the gaseous and particle yields is less than one, it will take longer to consume the mass.
 \end{itemize}
 
 \subsubsection{Examples}
@@ -3367,18 +3388,18 @@ Compare your results to measurements made in a bench-scale device, like the cone
 &TIME T_END=600., WALL_INCREMENT=1, DT=0.05 /
 &MISC SOLID_PHASE_ONLY=T /
 &SPEC ID='METHANE' /
-&MATL ID='BLACKPMMA'
-      ABSORPTION_COEFFICIENT=2700.
-      N_REACTIONS=1
-      A(1) = 8.5E12
-      E(1) = 188000
-      EMISSIVITY=0.85
-      DENSITY=1100.
-      SPEC_ID='METHANE'
-      NU_SPEC=1.
-      HEAT_OF_REACTION=870.
-      CONDUCTIVITY = 0.20
-      SPECIFIC_HEAT = 2.2
+&MATL ID                     ='BLACKPMMA'
+      ABSORPTION_COEFFICIENT =2700.
+      N_REACTIONS            =1
+      A(1)                   = 8.5E12
+      E(1)                   = 188000
+      EMISSIVITY             =0.85
+      DENSITY                =1100.
+      SPEC_ID                ='METHANE'
+      NU_SPEC                =1.
+      HEAT_OF_REACTION       =870.
+      CONDUCTIVITY           = 0.20
+      SPECIFIC_HEAT          = 2.2
 &SURF ID='PMMA SLAB'
       COLOR='BLACK'
       BACKING='INSULATED'
@@ -3400,14 +3421,14 @@ Compare your results to measurements made in a bench-scale device, like the cone
 
 There are a number of techniques to measure the thermo-physical properties of a solid material. Most of these involve heating a very small sample, a few mg, at a relatively slow, linear rate. In this way, thermal conduction is minimized, and the sample can be considered thermally-thin. FDS has a special feature that mimics thermogravimetric analysis (TGA), differential scanning calorimetry (DSC), and micro-combustion calorimetry (MCC) measurements. To use it, set up your input file as you normally would. Then, add the flag \ct{TGA_ANALYSIS=T} to the \ct{SURF} line you want to analyze. Only one \ct{SURF} line can be analyzed at a time. Doing multiple \ct{SURF} lines will require multiple runs. The linear heating rate (K/min) and final sample temperature (\unit{\degreeCelsius}) are respectively specified using \ct{TGA_HEATING_RATE} and \ct{TGA_FINAL_TEMPERATURE}. The default values are 5~K/min and 800~\unit{\degreeCelsius}. The initial temperature is \ct{TMPA}. Note that this feature is only appropriate for a \ct{SURF} line that describes a thermally-thick sample consisting of a single layer with multiple reacting components. For example, the following \ct{SURF} line describes a material that consists of three components:
 \begin{lstlisting}
-    &SURF ID = 'Cable Insulation'
-    TGA_ANALYSIS = T
-    TGA_HEATING_RATE = 60.
-    THICKNESS = 0.005
-    MATL_ID(1,1) = 'Component A',
-    MATL_ID(1,2) = 'Component B',
-    MATL_ID(1,3) = 'Component C',
-    MATL_MASS_FRACTION(1,1:3) = 0.26,0.33,0.41 /
+    &SURF ID                        = 'Cable Insulation'
+          TGA_ANALYSIS              = T
+          TGA_HEATING_RATE          = 60.
+          THICKNESS                 = 0.005
+          MATL_ID(1,1)              = 'Component A',
+          MATL_ID(1,2)              = 'Component B',
+          MATL_ID(1,3)              = 'Component C',
+          MATL_MASS_FRACTION(1,1:3) = 0.26,0.33,0.41 /
 \end{lstlisting}
 The two \ct{TGA} entries will force FDS to perform a numerical version of the TGA, DSC and MCC measurements. The \ct{THICKNESS} and other boundary conditions on the \ct{SURF} line will be ignored. After running the analysis, which only takes a second or two, FDS will then shut down without running the actual simulation. To run the simulation, either remove the \ct{TGA} entries or set \ct{TGA_ANALYSIS} to \ct{F}.
 
@@ -3625,18 +3646,37 @@ In brief, a set of synthetic ``eddies'' is maintained in a box that extends one 
 DFSEM is invoked on a \ct{VENT} by setting \ct{N_EDDY}~$>0$ together with a length scale and a stress specification:\footnote{The Synthetic Eddy Method may not be used for HVAC vents, which are strict mass flux boundaries.}
 \begin{itemize}
 \item \ct{N_EDDY} is the number of synthetic eddies. Larger values improve statistical uniformity of the inlet fluctuations at greater cost.
-\item \ct{L_EDDY} is the characteristic eddy length scale (m). This is the length scale in the major principal-stress direction; the two minor scales are set from \ct{EDDY_GAMMA2} as described below.
-\item \ct{EDDY_GAMMA2} is an integer from 1 to 8 (default 1) controlling anisotropy of the eddy length scales. With $\gamma^2=\hbox{\tt EDDY\_GAMMA2}$, the minor length scales are $\sigma_2=\sigma_3=\hbox{\tt L\_EDDY}/\gamma$. The default $\gamma^2=1$ gives isotropic length scales. Larger values produce more elongated eddies aligned with the major principal-stress direction.
+\item \ct{L_EDDY} is the characteristic eddy length scale (m). It is the major semi-axis of the ellipsoidal region over which an eddy contributes velocity, aligned with the major principal-stress direction; the two minor semi-axes are set from \ct{EDDY_GAMMA2} as described below.
+\item \ct{EDDY_GAMMA2} controls the eddy shape and is the square of the ratio of the major to minor eddy lengths. The default is 1, corresponding to spherical eddies. If spherical eddies cannot realize the prescribed Reynolds stress tensor, FDS automatically calculates the smallest compatible real value greater than 1. This automatic adjustment also applies when 1 is specified explicitly. Larger values give elongated eddies aligned with the major principal-stress direction. With $\gamma^2=\hbox{\tt EDDY\_GAMMA2}$, the lengths are $\sigma_1=\hbox{\tt L\_EDDY}$ and $\sigma_2=\sigma_3=\hbox{\tt L\_EDDY}/\gamma$. Specify a real value greater than 1 to prescribe an elongated shape explicitly; the value must satisfy the stress-compatibility condition below. FDS reports the selected value and the three principal eddy lengths for each turbulent vent section in the \ct{CHID.out} file.
 \item \ct{TURBULENCE_INTENSITY} is the dimensionless intensity $I=u^\prime/U=v^\prime/U=w^\prime/U$, where $U$ is the \emph{local} mean speed at the eddy center. This produces isotropic fluctuations which are scaled by any velocity profiles on the \ct{VENT} face.
-\item \ct{REYNOLDS_STRESS(3,3)} is the dimensional Reynolds stress tensor (\unit{m^2/s^2}). Use this instead of \ct{TURBULENCE_INTENSITY} when the fluctuations are anisotropic. The tensor is symmetric; only the lower triangular part needs to be specified. The absolute stresses will be reproduced over the whole \ct{VENT}, regardless of velocity profiles.
+\item \ct{REYNOLDS_STRESS(3,3)} is the dimensional covariance tensor $R_{ij}=\langle u'_i u'_j\rangle$ (\unit{m^2/s^2}) in global Cartesian coordinates. Use this instead of \ct{TURBULENCE_INTENSITY} when the fluctuations are anisotropic. Specify the lower triangular part; FDS copies it to the upper triangle, ignoring any upper triangular entries. Off-diagonal components may be positive, negative, or zero. The tensor must be positive semidefinite. The prescribed stresses are uniform over the \ct{VENT}, regardless of velocity profiles.
 \end{itemize}
 
+All eddies on a given vent have the same semi-axis lengths and orientation. This single-size synthetic eddy population is a model assumption; the resolved downstream flow can contain many spatial scales. The principal axes are the eigenvectors of the prescribed Reynolds stress tensor and remain fixed in global coordinates as the eddy centers are advected. The centers and the signs of the eddy-intensity components are randomized; the ellipsoid orientation is not randomized. The ellipsoid describes the support of the velocity kernel, whose circulation depends on the random intensity components. Its major axis therefore need not be the direction of circulation. These synthetic eddies impose velocity fluctuations on the inlet plane and are recycled within the eddy box; the downstream flow evolves through the LES equations.
+
+A distribution of synthetic eddy sizes would be a logical extension for representing a range of inlet length scales. Such an extension would require a specified size distribution and consistent eddy-intensity weighting and normalization so that the combined contributions reproduce the prescribed Reynolds stresses. The current implementation does not sample an eddy-size distribution.
+
 Either \ct{TURBULENCE_INTENSITY} or \ct{REYNOLDS_STRESS} must be provided (not both). Only \ct{XB} or \ct{DB} may be used to locate a DFSEM vent; \ct{MB}, \ct{PBX}, \ct{PBY}, and \ct{PBZ} are not permitted, so that the eddy-box extents are unambiguous on multi-mesh cases.
+
+The stress tensor and eddy length scales must also satisfy the DFSEM realizability condition~\cite{Poletto:2013}. If $\lambda_i$ are the eigenvalues of the stress tensor, ordered from largest to smallest, and $\sigma_i$ are the corresponding eddy length scales, then
+\begin{equation}
+\sum_{j=1}^{3}\frac{\lambda_j}{\sigma_j^2}-2\frac{\lambda_i}{\sigma_i^2}\geq 0 \qquad i=1,2,3
+\label{eq:dfsem_realizability}
+\end{equation}
+This condition ensures that each eddy-intensity variance is nonnegative. For spherical eddies, it reduces to $\lambda_1\leq\lambda_2+\lambda_3$. Automatic selection chooses the least elongated compatible shape:
+\begin{equation}
+\gamma^2=\max\left(1,\frac{\lambda_1}{\lambda_2+\lambda_3}\right)
+\label{eq:dfsem_auto_shape}
+\end{equation}
+The ratio is continuous and has no prescribed upper limit. Isotropic stresses, including those specified with \ct{TURBULENCE_INTENSITY}, select spherical eddies. For an explicit value greater than 1, compatibility requires both $\gamma^2(\lambda_2+\lambda_3)\geq\lambda_1$ and $\gamma^2(\lambda_2-\lambda_3)\leq\lambda_1$, allowing for floating-point roundoff. Thus, increasing \ct{EDDY_GAMMA2} does not always improve compatibility. FDS stops with an input error if the stress tensor is not positive semidefinite, has nonzero variance in only one principal direction (no finite ellipsoid can realize it), or is incompatible with an explicitly prescribed shape. An incompatible shape diagnostic suggests omitting the parameter for automatic selection.
+
+The stresses alone do not uniquely determine spatial length scales; choosing the minimum compatible elongation is a modeling convention. All eddy intensities are normalized using the analytical integral of the velocity kernel to reproduce the prescribed stresses. Finite sampling, grid resolution, vent edges, and the correction enforcing the prescribed volume flow can affect the measured inlet statistics.
 
 Figure~\ref{fig:sem_profiles} shows examples for flat, parabolic, atmospheric, and ramp mean profiles with 10~\% turbulence intensity (see the \ct{sem_*} cases in the Turbulence verification subdirectory). The atmospheric case is:
 \begin{lstlisting}
     &SURF ID='inlet', VEL=-1, PROFILE='ATMOSPHERIC', Z0=0.5, PLE=0.3 /
-    &VENT DB='XMIN', SURF_ID='inlet', N_EDDY=100, L_EDDY=0.2, TURBULENCE_INTENSITY=.1 /
+    &VENT DB='XMIN', SURF_ID='inlet', N_EDDY=100, L_EDDY=0.2,
+          TURBULENCE_INTENSITY=.1 /
 \end{lstlisting}
 
 \begin{figure}[ht]
@@ -3652,12 +3692,12 @@ Figure~\ref{fig:sem_profiles} shows examples for flat, parabolic, atmospheric, a
 
 An anisotropic example using dimensional Reynolds stresses and elongated eddies is:
 \begin{lstlisting}
-    &VENT XB=... , SURF_ID='WIND', N_EDDY=500, L_EDDY=6, EDDY_GAMMA2=4,
-         REYNOLDS_STRESS(1,1)=2.16,  REYNOLDS_STRESS(1,2)=0.,   REYNOLDS_STRESS(1,3)=-0.47,
-         REYNOLDS_STRESS(2,1)=0.,    REYNOLDS_STRESS(2,2)=1.53, REYNOLDS_STRESS(2,3)=0.,
-         REYNOLDS_STRESS(3,1)=-0.47, REYNOLDS_STRESS(3,2)=0.,   REYNOLDS_STRESS(3,3)=4.259 /
+    &VENT XB=... , SURF_ID='WIND', N_EDDY=500, L_EDDY=6,
+          REYNOLDS_STRESS(1,1)   =  2.16,
+          REYNOLDS_STRESS(2,1:2) =  0.,   1.53,
+          REYNOLDS_STRESS(3,1:3) = -0.47, 0.,    4.259 /
 \end{lstlisting}
-For this stress tensor the principal values are approximately $\lambda=(4.36,\,2.06,\,1.53)$~\unit{m^2/s^2}. The value of \ct{EDDY_GAMMA2} gives an eddy length scale ratio of 2:1:1 between the major and minor principal components.
+For this stress tensor the principal values are approximately $\lambda=(4.36,\,2.06,\,1.53)$~\unit{m^2/s^2}. FDS automatically selects \ct{EDDY_GAMMA2}$\approx 1.21447$, giving principal eddy lengths of approximately 6~m, 5.44~m, and 5.44~m. Specifying \ct{EDDY_GAMMA2=4} instead gives lengths of 6~m, 3~m, and 3~m and is also compatible with this tensor.
 
 \subsubsection*{Synthetic Turbulence at OPEN Boundaries}
 \label{info:sem_open}
@@ -3717,9 +3757,9 @@ A number of examples of simple HVAC systems are given in the HVAC folder of the 
 
 As described in the Technical Reference Manual, the HVAC pressure solution is not directly coupled to the FDS pressure solution. Rather there is implicit coupling using the wall boundary condition for HVAC vents. At times this can result in stability problems. There are two methods of attempting to resolve this.
 
-The first method is the keyword \ct{HVAC_PRES_RELAX} ($\Theta$) on the \ct{MISC} line with a default value of 1.0. At each time step FDS evaluates the average pressure in the FDS gas cells adjacent to nodes connecting the FDS domain to the HVAC network, $P_{FDS}$. The node pressure at time step n+1,$P_{node}^{n+1}$ , is taken as:
+The first method is the keyword \ct{HVAC_PRES_RELAX} ($\Theta$) on the \ct{MISC} line with a default value of 1.0. At each time step FDS evaluates the average pressure in the FDS gas cells adjacent to nodes connecting the FDS domain to the HVAC network, $P_{\mathrm{FDS}}$. The node pressure at time step $n+1$, $P_{\mathrm{node}}^{n+1}$, is taken as:
 \be
-P_{node}^{n+1}=P_{node}^n \; (1-\Theta) \; + \; P_{FDS}^{n+1} \; \Theta
+P_{\mathrm{node}}^{n+1}=P_{\mathrm{node}}^n \; (1-\Theta) \; + \; P_{\mathrm{FDS}}^{n+1} \; \Theta
 \ee
 Setting this parameter closer to 0 reduces the sensitivity of the HVAC solution to short, transient pressure changes in the FDS domain; however, doing so will also result in the HVAC solution lagging for longer duration pressure changes.
 
@@ -3745,7 +3785,7 @@ where:
     \item \ct{AIRCOIL_ID} is the \ct{ID} of an aircoil located in the duct.  The operation of the aircoil can be controlled by either a device or a control function.
     \item \ct{AREA} is the cross sectional area of the duct in \unit{m^2}.
     \item \ct{DAMPER} is a logical parameter indicating the presence of a damper in the duct. The state of the damper is controlled by either a device or a control function (see Sec.~\ref{info:HVACdamper}).
-    \item \ct{DIAMETER} is the diameter of the duct in m.
+    \item \ct{DIAMETER} is the hydraulic diameter of the duct in \unit{m} (same as the actual diameter for \ct{ROUND} duct).
     \item \ct{DEVC_ID}  is the \ct{ID} of a \ct{DEVC} for a damper, fan, or aircoil in the duct. An alternative is \ct{CTRL_ID}.
     \item \ct{FAN_ID} is the \ct{ID} of a fan located in the duct. Instead of specifying a \ct{FAN_ID}, you could specify the \ct{VOLUME_FLOW} rate (\unit{m^3/s}) through the duct. The operation of the fan can be controlled by either a device or a control function.
     \item \ct{LENGTH} is the \ct{LENGTH} of the duct in m.  If this is not specified, it will be computed automatically as the difference between the \ct{XYZ} of the duct's endpoints or as the distance along the path between endpoints if \ct{WAYPOINTS} are defined.
@@ -3754,18 +3794,17 @@ where:
     \item \ct{N_CELLS} Enables HVAC mass transport. It defines the number of cells used in a discretized duct.
     \item \ct{NETWORK_ID} Used for Smokeview visualization. All ducts and nodes with a common \ct{NETWORK_ID} can be selected or deselected as a group in Smokeview.  If no value is given, the duct will be placed in the Unassigned network.
     \item \ct{NODE_ID} gives the \ct{ID}s of the nodes on either end of the duct segment.  Positive velocity in a duct is defined as flow from the first node to second node.
-    \item \ct{PERIMETER} in m is used along with \ct{AREA} to specify a duct with non-circular cross-section.  The \ct{DIAMETER} will be computed as the hydraulic diameter.
+    \item \ct{PERIMETER} is the perimeter of the duct in \unit{m}.
     \item \ct{RAMP_LOSS} If specified this \ct{RAMP} is a multiplier for the \ct{LOSS}.
     \item \ct{REVERSE}  is a logical parameter that when \ct{T} indicates that the specified \ct{FAN_ID} blows from the second node to the first. \ct{REVERSE} has no effect on \ct{VOLUME_FLOW} or \ct{MASS_FLOW} as a duct input. If \ct{VOLUME_FLOW} or \ct{MASS_FLOW} is specified for a duct and the reverse flow direction is needed, change the sign of the input to negative.
     \item \ct{ROUGHNESS} is the absolute roughness in m of the duct that is used to compute the friction factor for the duct. If \ct{ROUGHNESS} is not set, the HVAC solver will not compute the friction factor and the wall friction will be zero - if this is the case you may want to account for wall friction losses in \ct{LOSS}. "Perfectly smooth" ducts and pipes still have wall losses and therefore setting \ct{ROUGHNESS} to zero will tell the HVAC solver to compute the minimum friction factor (which is non-zero) - this is not the same as leaving \ct{ROUGHNESS} unset.
     \item \ct{ROUND} flag indicating a round duct. The default value is \ct{T}.
-    \item \ct{SQUARE} flag indicating a square or rectangular duct.
     \item \ct{VOLUME_FLOW} is a fixed flow rate in \unit{m^3/s} through the duct.  Only specify one of \ct{MASS_FLOW} or \ct{VOLUME_FLOW}. If you specify \ct{VOLUME_FLOW}, its value in time either using the characteristic time, \ct{TAU_VF},  to define a tanh (\ct{TAU_VF}>0) or t$^2$ ramp (\ct{TAU_VF}<0); or \ct{RAMP_ID} to specify the flow over time.  \ct{VOLUME_FLOW} cannot be controlled by a device or control function. This can, however, be cone using a constant volume flow \ct{FAN}.
     \item \ct{WAYPOINTS} is an array of coordinates in m that define the path a duct takes. Currently this only used for Smokeview visualization of the HVAC network. Up to 30 \ct{WAYPOINTS} can be defined. For example: \ct{WAYPOINTS(1,1:3)=1,1,1, WAYPOINTS(2,1:3)=2,2,2} as part of a duct input would mean the duct starts at the first node, then goes to the point (1,1,1), then to (2,2,2), and finally to the second node.
 \end{itemize}
 Note that only one of \ct{AIRCOIL_ID}, \ct{DAMPER}, or \ct{FAN_ID} should be specified for a duct.  Also note that if one of these is specified, but no device or control function is provided, then the item will be assumed to be on or open as appropriate.
 
-Setting \ct{SQUARE=T} will force \ct{ROUND=F}. If \ct{ROUND=T}, then only one of \ct{AREA}, \ct{DIAMETER}, or \ct{PERIMETER} should be set. If \ct{SQUARE=T} and only one duct dimension is given, then the duct is assumed to have a square cross-section. Otherwise two of the three are required.
+If \ct{ROUND=T}, then only one of \ct{AREA}, \ct{DIAMETER}, or \ct{PERIMETER} should be set. If \ct{ROUND=F} and only one duct dimension is given, then the duct is assumed to have a square cross-section. Otherwise two of the three are required and the hydraulic diameter formula is used to get the third ($D=\frac{4\,A}/P$ where $D$ is the diameter,$A$ is the area, and $P$ is the perimeter).
 
 To reduce the computational cost of the HVAC solver, a duct should be considered as any length of duct that connects two items that must be defined as nodes (i.e., a connection to the FDS domain, a filter, or a location where more than two ducts join).  That is, a duct should be considered as any portion of the HVAC system where flow can only be in one direction at given point in time (flow can reverse direction over time).  For example the top of Figure~\ref{fig:HVAC_Simplify} shows a segment of an HVAC system where flow from a tee goes through an expansion fitting, two elbows, an expansion fitting, and a straight length of duct before it terminates as a connection to the FDS domain.
 
@@ -4028,15 +4067,15 @@ In the case of a normal HVAC node, using the simple example from Section~\ref{in
 \begin{lstlisting}
     &SURF ID='NODE SURF',NODE_ID='MY NODE'/
     &GEOM ID='My Solid'
-    SURF_ID='NODE SURF','INERT'
-    VERTS= -1.0, -1.0,  0.0,
-    1.0, -1.0,  0.0,
-    0.0,  1.0,  0.0,
-    0.0,  0.0,  1.0,
-    FACES= 1,3,2, 2,
-    1,4,3, 1,
-    3,4,2, 1,
-    2,4,1, 0 /
+          SURF_ID='NODE SURF','INERT'
+          VERTS= -1.0, -1.0,  0.0,
+                  1.0, -1.0,  0.0,
+                  0.0,  1.0,  0.0,
+                  0.0,  0.0,  1.0,
+          FACES= 1,3,2, 2,
+                 1,4,3, 1,
+                 3,4,2, 1,
+                 2,4,1, 0 /
     &HVAC ID='MY NODE',TYPE_ID='NODE',GEOM=T,..../
 \end{lstlisting}
 
@@ -4046,17 +4085,17 @@ To apply localized leakage to \ct{GEOM}, the process is similar. \ct{NODE_ID} on
 \begin{lstlisting}
     &SURF ID='LEAK SURF',NODE_ID='LEAK OUT'/
     &GEOM ID='My Solid'
-    SURF_ID='LEAK SURF','INERT'
-    VERTS= -1.0, -1.0,  0.0,
-    1.0, -1.0,  0.0,
-    0.0,  1.0,  0.0,
-    0.0,  0.0,  1.0,
-    FACES= 1,3,2, 2,
-    1,4,3, 1,
-    3,4,2, 1,
-    2,4,1, 0 /
+          SURF_ID='LEAK SURF','INERT'
+          VERTS= -1.0, -1.0,  0.0,
+                  1.0, -1.0,  0.0,
+                  0.0,  1.0,  0.0,
+                  0.0,  0.0,  1.0,
+          FACES= 1,3,2, 2,
+                 1,4,3, 1,
+                 3,4,2, 1,
+                 2,4,1, 0 /
     &HVAC ID='MY LEAK',TYPE_ID='LEAK',VENT_ID='LEAK IN',
-    VENT2_ID='LEAK OUT',GEOM2=T,AREA=0.01/
+          VENT2_ID='LEAK OUT',GEOM2=T,AREA=0.01/
 \end{lstlisting}
 Here the use of \ct{GEOM2=T} indicates that \ct{VENT2_ID} is a \ct{NODE_ID} on \ct{SURF}.
 
@@ -4310,37 +4349,6 @@ where the ratio of specific heats, $\gamma=1.4$, volume flow rate, $\dot{V}=1$~\
 
 
 
-\subsubsection{Boundary Layer (Circular Vent)}
-\label{info:VEL_BULK}
-
-\ct{PROFILE='BOUNDARY LAYER'} may be used for circular vents created using \ct{RADIUS}. By adding \ct{VEL_BULK} on the \ct{SURF} line together with \ct{VEL}, FDS will produce a plug flow core profile, with max velocity given by \ct{VEL}, and a quadratic profile in the boundary layer.  The form of the profile is illustrated in Fig.~\ref{fig:bl_profile} for a circular vent.  The functional form of the velocity profile (here taken a vertical profile) is
-\begin{equation}
-    w(r) = \left\{ \begin{array}{ll} w_{\unit{max}} & \quad \mbox{if} \quad r \le R-\delta \\ w_{\unit{max}}\left(1 - \left(\frac{r-(R-\delta)}{\delta}\right)^2\right) & \quad \mbox{if} \quad R-\delta < r \le R \end{array} \right.
-\end{equation}
-The bulk velocity is the volumetric flow rate divided by the circular flow area.  \ct{VEL_BULK} is negative pointing into the domain.  The boundary layer thickness is $\delta$.  This feature is handy for dealing with the case where the maximum velocity is higher than the bulk velocity.  Here is an example input file line:
-\begin{lstlisting}
-    &SURF ID='JET', VEL=-69, VEL_BULK=-53, PROFILE='BOUNDARY LAYER', ... /
-\end{lstlisting}
-
-\begin{figure}[ht]
-    \begin{center}
-        \includegraphics[width=3.2in]{FIGURES/bl_profile}
-        \caption[Boundary layer profile]{Boundary layer profile.}
-        \label{fig:bl_profile}
-    \end{center}
-\end{figure}
-
-
-
-
-
-
-
-
-
-
-
-
 \chapter{User-Specified Functions}
 \label{info:RAMP}
 
@@ -4432,10 +4440,10 @@ Thermal properties like conductivity and specific heat can vary significantly wi
 the \ct{RAMP} function like this:
 \begin{lstlisting}
     &MATL ID                 = 'STEEL'
-    FYI                = 'A242 Steel'
-    SPECIFIC_HEAT_RAMP = 'c_steel'
-    CONDUCTIVITY_RAMP  = 'k_steel'
-    DENSITY            = 7850. /
+          FYI                = 'A242 Steel'
+          SPECIFIC_HEAT_RAMP = 'c_steel'
+          CONDUCTIVITY_RAMP  = 'k_steel'
+          DENSITY            = 7850. /
 
     &RAMP ID='c_steel', T= 20., F=0.45   /
     &RAMP ID='c_steel', T=377., F=0.60   /
@@ -4903,19 +4911,19 @@ A few sample \ct{REAC} lines are given here.
 \end{lstlisting}
 In this case, there is no need for a \ct{SPEC} because the \ct{FUEL} is listed in Appendix~\ref{info:predefined_species}. It is assumed that the soot and CO yields are zero.  FDS will compute the yields of product species and the heat of combustion based upon predefined values.
 \begin{lstlisting}
-    &REAC FUEL         = 'PROPANE'
-    SOOT_YIELD         = 0.01
-    CO_YIELD           = 0.02
-    HEAT_OF_COMBUSTION = 46460. /
+    &REAC FUEL               = 'PROPANE'
+          SOOT_YIELD         = 0.01
+          CO_YIELD           = 0.02
+          HEAT_OF_COMBUSTION = 46460. /
 \end{lstlisting}
 In this case, the fuel species is again predefined.  However, here the heat of combustion is specified explicitly rather than calculated. Additionally, minor species yields have been specified with the soot yield specified as 0.01 and the CO yield specified as 0.02.
 See Sec.~\ref{info:heat_of_combustion} for more details on the heat of combustion.
 \begin{lstlisting}
-    &SPEC ID = 'MY FUEL'
-    FORMULA  = 'C3H8O3N4'/
+    &SPEC ID      = 'MY FUEL'
+          FORMULA = 'C3H8O3N4'/
 
-    &REAC FUEL         = 'MY FUEL'
-    HEAT_OF_COMBUSTION = 46124. /
+    &REAC FUEL               = 'MY FUEL'
+          HEAT_OF_COMBUSTION = 46124. /
 \end{lstlisting}
 In this case, the fuel is not predefined.  Therefore, either the \ct{FORMULA} or the atom counts (\ct{C},\ct{H},\ct{O}, and \ct{N}) must be defined on \ct{SPEC}, see Sec.~\ref{info:FORMULA}. \footnote{Prior to FDS 6.8.0 the typical approach to define an unknown fuel was to use the inputs \ct{C},\ct{H},\ct{O}, and \ct{N} on \ct{REAC}. Now the preferred approach is to use \ct{SPEC} to encourage you to think about what other species properties should be defined.} In this case, the heat of combustion is known and specified; however, if it weren't FDS would compute it using \ct{EPUMO2} and the fuel chemistry. Note that simple chemistry can also be used for cases where the fuel is a lumped species so long as the defining primitive species contain only C, H, N, and O atoms. An example can be found in Section \ref{info:Complex_Fuel}.
 
@@ -5369,17 +5377,17 @@ Examination of Eq.~(\ref{eq:pu_combust}) and Eq.~(\ref{eq:wood_combust}) shows t
 \end{lstlisting}
 Once we have constructed the lumped species, we can define the \ct{REAC} lines.
 \begin{lstlisting}
-    &REAC ID = 'plastic',
-    FUEL = 'POLYURETHANE',
-    HEAT_OF_COMBUSTION=26200,
-    SPEC_ID_NU = 'POLYURETHANE','AIR','PRODUCTS_1'
-    NU=-1,-27.32741,1 /
+    &REAC ID                 = 'plastic',
+          FUEL               = 'POLYURETHANE',
+          HEAT_OF_COMBUSTION =26200,
+          SPEC_ID_NU         = 'POLYURETHANE','AIR','PRODUCTS_1'
+          NU                 =-1,-27.32741,1 /
 
-    &REAC ID = 'wood'
-    FUEL = 'WOOD',
-    HEAT_OF_COMBUSTION=16400,
-    SPEC_ID_NU = 'WOOD','AIR','PRODUCTS_2'
-    NU=-1,-1.02121,1 /
+    &REAC ID                 = 'wood'
+          FUEL               = 'WOOD',
+          HEAT_OF_COMBUSTION =16400,
+          SPEC_ID_NU         = 'WOOD','AIR','PRODUCTS_2'
+          NU                 =-1,-1.02121,1 /
 \end{lstlisting}
 In both of these reactions, the \ct{ENTHALPY_OF_FORMATION} of the chosen fuels is unknown to FDS, so the \ct{HEAT_OF_COMBUSTION} is specified for each reaction. Typically, the heat release per unit area (\ct{HRRPUA}) parameter is used to specify the fire size on the \ct{SURF} line along with \ct{SPEC_ID} if there are multiple \ct{REAC} inputs and \ct{MASS_FRACTION} if the \ct{HRRPUA} is a mixture of fuels. Multiple fuels can also be used by specifying the mass flux of each fuel. In this example, we want both fuels to flow out of the same burner and ramp up to a 1200~kW fire after 60~s. First, we create a 1~\unit{m^2} burner by defining a \ct{VENT} line:
 \begin{lstlisting}
@@ -5430,8 +5438,8 @@ When specifying a reaction scheme using all primitive variables ({\em i.e., no l
 \end{itemize}
 For example, if the reaction defines the complete combustion of methane using primitive species, then the following would be equivalent:
 \begin{lstlisting}
-    &REAC FUEL='METHANE',
-    EQUATION ='METHANE+2*OXYGEN=CARBON DIOXIDE+2*WATER VAPOR' /
+    &REAC FUEL     ='METHANE',
+          EQUATION ='METHANE+2*OXYGEN=CARBON DIOXIDE+2*WATER VAPOR' /
     &REAC FUEL='METHANE', EQUATION ='CH4+2*O2=CO2+2*H2O' /
     &REAC FUEL='METHANE', EQUATION ='METHANE+2*O2=CO2+2*H2O' /
 \end{lstlisting}
@@ -5476,14 +5484,14 @@ If we use Arrhenius parameters found from experiments or the literature (for thi
 \end{equation}
 and the resulting \ct{REAC} line is:
 \begin{lstlisting}
-    &REAC ID = 'R1'
-    FUEL = 'PROPANE'
-    A = 8.6e11
-    E = 125520
-    SPEC_ID_NU = 'PROPANE','OXYGEN','CARBON DIOXIDE','WATER VAPOR'
-    NU = -1,-5,3,4
-    SPEC_ID_N_S = 'PROPANE','OXYGEN'
-    N_S = 0.1,1.65 /
+    &REAC ID          = 'R1'
+          FUEL        = 'PROPANE'
+          A           = 8.6e11
+          E           = 125520
+          SPEC_ID_NU  = 'PROPANE','OXYGEN','CARBON DIOXIDE','WATER VAPOR'
+          NU          = -1,-5,3,4
+          SPEC_ID_N_S = 'PROPANE','OXYGEN'
+          N_S         = 0.1,1.65 /
 \end{lstlisting}
 The array \ct{SPEC_ID_NU} contains the list of tracked species participating in the reaction as a product or reactant.  Note that a primitive species with \ct{LUMPED_COMPONENT_ONLY=T} cannot be used in a reaction since it is not tracked separately.  The array \ct{SPEC_ID_N_S} contains the list of species with the exponents, \ct{N_S}, in Eq.~(\ref{eq:finite_rate}).  This array must contain only primitive species, i.e., no species mixtures. The array of stoichiometric coefficients, \ct{NU}, can be taken directly from Eq.~(\ref{eq:propane_1step}). If any of \ct{SPEC_ID_NU} is a lumped species and a reactant (this would include product species when \ct{REVERSE=T}), then \ct{SPEC_ID_N_S} and \ct{N_S} must be defined to identify which specific species inside the lumped species are reactants.
 
@@ -5496,29 +5504,29 @@ If we extend Eq.~(\ref{eq:propane_1step}) to include reactions from Westbrook an
 \end{align}
 In this case we will combine fast chemistry with finite-rate chemistry to create a mixed reaction mechanism. As before, we use primitive species rather than mixtures. A \ct{REAC} line is needed for each reaction including the reverse reaction. The propane oxidation reaction is a fast chemistry while the reversible carbon monoxide reaction is finite-rate. The Arrhenius parameters are modified from Andersen et al.~\cite{AndersenJ:1}:
 \begin{lstlisting}
-    &REAC ID = 'R1'
-    FUEL = 'PROPANE'
-    SPEC_ID_NU = 'PROPANE','OXYGEN','CARBON MONOXIDE','WATER VAPOR'
-    NU = -1,-3.5,3,4 /
+    &REAC ID         = 'R1'
+          FUEL       = 'PROPANE'
+          SPEC_ID_NU = 'PROPANE','OXYGEN','CARBON MONOXIDE','WATER VAPOR'
+          NU         = -1,-3.5,3,4 /
 
-    &REAC ID = 'R2'
-    FUEL = 'CARBON MONOXIDE'
-    A = 1.5e9
-    E = 41840
-    SPEC_ID_NU = 'CARBON MONOXIDE','OXYGEN','CARBON DIOXIDE'
-    NU = -1,-0.5,1
-    SPEC_ID_N_S = 'OXYGEN','CARBON MONOXIDE','WATER VAPOR'
-    N_S = 0.25,1,0.5 /
+    &REAC ID          = 'R2'
+          FUEL        = 'CARBON MONOXIDE'
+          A           = 1.5e9
+          E           = 41840
+          SPEC_ID_NU  = 'CARBON MONOXIDE','OXYGEN','CARBON DIOXIDE'
+          NU          = -1,-0.5,1
+          SPEC_ID_N_S = 'OXYGEN','CARBON MONOXIDE','WATER VAPOR'
+          N_S         = 0.25,1,0.5 /
 
-    &REAC ID = 'R3'
-    FUEL = 'CARBON DIOXIDE'
-    A = 6.16e13
-    E = 328026
-    SPEC_ID_NU = 'CARBON DIOXIDE','OXYGEN','CARBON MONOXIDE'
-    NU = -1,0.5,1
-    SPEC_ID_N_S = 'OXYGEN','CARBON DIOXIDE','WATER VAPOR'
-    N_S = -0.25,1,0.5
-    N_T = -0.97 /
+    &REAC ID          = 'R3'
+          FUEL        = 'CARBON DIOXIDE'
+          A           = 6.16e13
+          E           = 328026
+          SPEC_ID_NU  = 'CARBON DIOXIDE','OXYGEN','CARBON MONOXIDE'
+          NU          = -1,0.5,1
+          SPEC_ID_N_S = 'OXYGEN','CARBON DIOXIDE','WATER VAPOR'
+          N_S         = -0.25,1,0.5
+          N_T         = -0.97 /
 \end{lstlisting}
 For the reaction R2, the reaction rate depends on the water vapor concentration, as indicated by its assignment of a value of \ct{N_S}. However, it does not explicitly participate in the reaction because it is not assigned a stoichiometric coefficient, \ct{NU}.  Reactions of this sort are often written in textbooks as
 \begin{equation}\label{eq:inert_1step}
@@ -5578,17 +5586,17 @@ In some cases, only the forward rate parameters will be known for a reversible r
     \mathrm{H_2 + 0.5 \, O_2} &\leftrightharpoons  \mathrm{H_2O}
 \end{align}
 \begin{lstlisting}
-    &REAC ID = 'R1'
-    REVERSE = T
-    FUEL = 'HYDROGEN'
-    A = 0.85e16
-    E = 167360.
-    RADIATIVE_FRACTION=0.0
-    SPEC_ID_NU='HYDROGEN','OXYGEN','WATER VAPOR'
-    SPEC_ID_N_S='HYDROGEN','OXYGEN'
-    NU= -1,-0.5,1
-    N_S = 0.25,1.5
-    N_T = -1 /
+    &REAC ID                 = 'R1'
+          REVERSE            = T
+          FUEL               = 'HYDROGEN'
+          A                  = 0.85e16
+          E                  = 167360.
+          RADIATIVE_FRACTION =0.0
+          SPEC_ID_NU         ='HYDROGEN','OXYGEN','WATER VAPOR'
+          SPEC_ID_N_S        ='HYDROGEN','OXYGEN'
+          NU                 = -1,-0.5,1
+          N_S                = 0.25,1.5
+          N_T                = -1 /
 \end{lstlisting}
 
 \subsection{Third Body Reactions}
@@ -5802,7 +5810,7 @@ Condensation can occur in both gas cells and on wall cells. The heat transfer to
 \chapter{Radiation}
 
 \section{Basic Radiation Parameters: The \texorpdfstring{{\tt RADI}}{RADI} Namelist Group}
-ildland\label{info:RADI}
+\label{info:RADI}
 \label{info:CHI_R}
 
 \ct{RADI} is the namelist group that contains parameters related to the radiation solver. There can be only one \ct{RADI} line in the input file.
@@ -6435,9 +6443,9 @@ The \ct{INIT} line designates the plane of the screen using the sextuplet \ct{XB
 where $l$ is the screen thickness (equal to the wire diameter), $\mu$ is the viscosity of the gas, $u$ is the velocity normal to the screen, $\rho$ is the density of the gas, and $Y$ and $K$ are empirical constants given by \cite{Bartzanas:1}
 \begin{eqnarray}
     K &=& 3.44 \times 10^{-9} \;f^{1.6} \; \; \unit{m^2} \\
-    Y &=& 0.043 \; f^{2.13}
+    Y &=& 0.043 \; f^{-2.13}
 \end{eqnarray}
-This correlation was developed using window screens with \ct{FREE_AREA_FRACTION} ranging from ~0.3 to ~0.6.
+This correlation was developed using window screens with \ct{FREE_AREA_FRACTION} ranging from ~0.04 to ~0.9.
 
 The \ct{MISC} input parameter \ct{PARTICLE_CFL_MAX} controls the time step on the pressure drop across a screen (or other porous media). If a screen or other porous media introduces numerical instabilities, reducing the value of \ct{PARTICLE_CFL_MAX} below 1 may resolve them.
 
@@ -6583,6 +6591,8 @@ Additionally, for \ct{'CONE'} and \ct{'CYLINDER'} shapes it is possible to speci
 \subsubsection{Specifying a Fixed Number of Particles per Grid Cell}
 
 There are special applications where you might want to specify \ct{N_PARTICLES_PER_CELL} to indicate the number of particles within each grid cell of a specified region. When using \ct{N_PARTICLES_PER_CELL}, the particles will be randomly placed within each cell.  If you set \ct{CELL_CENTERED=T}, the particles will be placed at the center of each cell.
+
+For \ct{SHAPE='BLOCK'} with \ct{CELL_CENTERED=F} and \ct{MASS_PER_VOLUME} specified, the particles are placed only in the part of each grid cell inside the \ct{INIT} region, and both the number of particles and the mass assigned to the cell are proportional to the volume of that overlap. The number of particles is \ct{N_PARTICLES_PER_CELL} times the fraction of the cell inside the region, rounded to the nearest integer with a minimum of one. For a cut cell, the overlap is estimated by multiplying the overlap of the \ct{INIT} region and the grid cell by the gas fraction of the cut cell.
 
 \subsubsection{Specifying a Weight Factor for Particles}
 
@@ -6874,7 +6884,7 @@ The Obukhov length, $L$, can be chosen from Table~\ref{OL}. Suggested values of 
 
 \begin{warning}
     \centering
-    WARNING: It is not recommended to use MO theory in highly resolved LES where the grid resolution near the surface is smaller than the sand grain roughness \cite{Basu:2017}.  In this situation, FDS will fall back on using a \ct{NO_SLIP} boundary to compute the wall stress.
+    WARNING: It is not recommended to use MO theory in highly resolved LES where the wall-normal distance from the surface to the velocity sampling point is smaller than the sand grain roughness \cite{Basu:2017}.  In this situation, FDS will fall back on using a \ct{NO_SLIP} boundary to compute the wall stress.
 \end{warning}
 
 The scaling potential temperature, $\theta_*$, can be obtained from the relation:
@@ -7241,12 +7251,12 @@ The char reaction, Eq.~(\ref{char_reaction}), is usually modified in FDS when th
 \ee
 Assuming that $\nu_{\rm O_2, char}=1.65$, $Y_{{\rm O_2},\infty}=0.23$, and $\nu_{\rm ash}=0.02$, the reaction is specified by the following parameters on the \ct{MATL} line that defines the char:
 \begin{lstlisting}
-    &MATL ID                 = 'char'
-    ...
-    MATL_ID            = 'ash'
-    NU_MATL            = 0.02
-    SPEC_ID            = 'PRODUCTS','AIR'
-    NU_SPEC            = 8.15,-7.17 /
+    &MATL ID      = 'char'
+          ...
+          MATL_ID = 'ash'
+          NU_MATL = 0.02
+          SPEC_ID = 'PRODUCTS','AIR'
+          NU_SPEC = 8.15,-7.17 /
 \end{lstlisting}
 This means that the decomposition of 1~g of char consumes 7.17~g of Air and produces 8.15~g of Products and 0.02~g of Ash. The Products in this case are the products of the single step gas phase reaction, not just CO$_2$. The discrepancy is minor, and the alternative to using this approximation is to explicitly track all gas species and apply Eq.~(\ref{char_reaction}) directly.
 
@@ -7354,46 +7364,46 @@ Gaseous products created during the thermal degradation process are water vapor 
 
 The sample input lines below demonstrate how the vegetation model can be applied to particles that represent pine needles that are 1~mm in diameter and 5~cm long. Note that the special surface oxidation model is invoked by setting \ct{SURFACE_OXIDATION_MODEL} to \ct{T} on the \ct{MATL} line. All parameters described above must be explicitly specified in the input file---there are no hard-wired default values.
 \begin{lstlisting}
-    &MATL ID = 'MOISTURE'
-    DENSITY = 1000.
-    CONDUCTIVITY = 0.6
-    SPECIFIC_HEAT = 4.190
-    A = 600000.
-    E = 48200.
-    N_T = -0.5
-    NU_SPEC = 1.
-    SPEC_ID = 'WATER VAPOR'
-    HEAT_OF_REACTION = 2259. /
+    &MATL ID               = 'MOISTURE'
+          DENSITY          = 1000.
+          CONDUCTIVITY     = 0.6
+          SPECIFIC_HEAT    = 4.190
+          A                = 600000.
+          E                = 48200.
+          N_T              = -0.5
+          NU_SPEC          = 1.
+          SPEC_ID          = 'WATER VAPOR'
+          HEAT_OF_REACTION = 2259. /
 
-    &MATL ID = 'DRY VEGETATION'
-    DENSITY = 400.
-    CONDUCTIVITY = 0.1
-    SPECIFIC_HEAT_RAMP = '...'
-    A = 1040.
-    E = 61041.
-    NU_MATL = 0.25
-    MATL_ID = 'CHAR'
-    NU_SPEC = 0.74
-    SPEC_ID = 'Fuel Gas'
-    HEAT_OF_REACTION = 418. /
+    &MATL ID                 = 'DRY VEGETATION'
+          DENSITY            = 400.
+          CONDUCTIVITY       = 0.1
+          SPECIFIC_HEAT_RAMP = '...'
+          A                  = 1040.
+          E                  = 61041.
+          NU_MATL            = 0.25
+          MATL_ID            = 'CHAR'
+          NU_SPEC            = 0.74
+          SPEC_ID            = 'Fuel Gas'
+          HEAT_OF_REACTION   = 418. /
 
-    &MATL ID = 'CHAR'
-    DENSITY  = 300.
-    CONDUCTIVITY = 0.05
-    SPECIFIC_HEAT_RAMP = '...'
-    SURFACE_OXIDATION_MODEL = T
-    A = 465.
-    E = 68000.
-    MATL_ID = 'ASH'
-    NU_MATL = 0.10
-    SPEC_ID = 'PRODUCTS','AIR'
-    NU_SPEC = 8.07,-7.17
-    HEAT_OF_REACTION= -25000. /
+    &MATL ID                      = 'CHAR'
+          DENSITY                 = 300.
+          CONDUCTIVITY            = 0.05
+          SPECIFIC_HEAT_RAMP      = '...'
+          SURFACE_OXIDATION_MODEL = T
+          A                       = 465.
+          E                       = 68000.
+          MATL_ID                 = 'ASH'
+          NU_MATL                 = 0.10
+          SPEC_ID                 = 'PRODUCTS','AIR'
+          NU_SPEC                 = 8.07,-7.17
+          HEAT_OF_REACTION        = -25000. /
 
-    &MATL ID = 'ASH'
-    DENSITY = 67.
-    CONDUCTIVITY = 0.1
-    SPECIFIC_HEAT_RAMP = '...' /
+    &MATL ID                 = 'ASH'
+          DENSITY            = 67.
+          CONDUCTIVITY       = 0.1
+          SPECIFIC_HEAT_RAMP = '...' /
 \end{lstlisting}
 
 \subsection{Examples}
@@ -7455,12 +7465,12 @@ The \ct{PART} line references a \ct{PROP} line that tells Smokeview to visualize
 \end{lstlisting}
 The geometry and composition of the needle is described on the \ct{SURF} line that is referenced by the \ct{PART} line:
 \begin{lstlisting}
-    &SURF ID = 'wet vegetation'
-    MATL_ID  = 'dry pine'
-    MOISTURE_CONTENT = 0.25
-    SURFACE_VOLUME_RATIO = 8000.
-    LENGTH = 0.1
-    GEOMETRY = 'CYLINDRICAL' /
+    &SURF ID                   = 'wet vegetation'
+          MATL_ID              = 'dry pine'
+          MOISTURE_CONTENT     = 0.25
+          SURFACE_VOLUME_RATIO = 8000.
+          LENGTH               = 0.1
+          GEOMETRY             = 'CYLINDRICAL' /
 \end{lstlisting}
 The needle is composed of two materials---\ct{'dry pine'} and \ct{'MOISTURE'}. Following the convention used in forestry, the moisture content is expressed via the \ct{MOISTURE_CONTENT}, which is the mass of moisture divided by the mass of {\em dry} vegetation. Do not confuse this with the mass fraction of moisture, $Y_{\rm m}$, which is related to the moisture fraction, $M$, via
 \be
@@ -7468,21 +7478,21 @@ Y_{\rm m} = \frac{M}{1+M}
 \ee
 The length of each needle is specified directly, but its diameter is specified via the surface area to volume ratio, $\sigma=2/r$ for a cylinder. For a sphere, $\sigma=3/r$, where $r$ is the radius of the cylinder or sphere. The \ct{GEOMETRY} can be \ct{'CARTESIAN'}, i.e. a plate, \ct{'CYLINDRICAL'}, or \ct{'SPHERICAL'}. For a plate, $\sigma=1/\delta$ where $\delta$ is the half-thickness of the plate. The \ct{MATL_ID} specifies the thermo-physical properties of the pine needle.
 \begin{lstlisting}
-    &MATL ID = 'dry pine'
-    DENSITY = 500.
-    CONDUCTIVITY = 0.1
-    SPECIFIC_HEAT = 1.0
-    REFERENCE_TEMPERATURE = 300.
-    NU_MATL = 0.2
-    NU_SPEC = 0.8
-    SPEC_ID = 'CELLULOSE'
-    HEAT_OF_REACTION = 1000
-    MATL_ID  = 'CHAR' /
+    &MATL ID                    = 'dry pine'
+          DENSITY               = 500.
+          CONDUCTIVITY          = 0.1
+          SPECIFIC_HEAT         = 1.0
+          REFERENCE_TEMPERATURE = 300.
+          NU_MATL               = 0.2
+          NU_SPEC               = 0.8
+          SPEC_ID               = 'CELLULOSE'
+          HEAT_OF_REACTION      = 1000
+          MATL_ID               = 'CHAR' /
 
-    &MATL ID = 'CHAR'
-    DENSITY = 200.
-    CONDUCTIVITY = 1.0
-    SPECIFIC_HEAT = 1.6 /
+    &MATL ID            = 'CHAR'
+          DENSITY       = 200.
+          CONDUCTIVITY  = 1.0
+          SPECIFIC_HEAT = 1.6 /
 \end{lstlisting}
 Note that if you specify a \ct{MOISTURE_CONTENT} on the \ct{SURF} line, FDS will automatically add a \ct{MATL} line for \ct{'MOISTURE'} as it is written in the example in Sec.~\ref{info:wui_heat_transfer}. FDS will also alter the \ct{DENSITY} of the dry vegetation, in this case \ct{'dry pine'}, so that the size and wood content of the particle do not change when moisture is added. The modified density of the ``dry'' vegetation, $\tilde{\rho}_{\rm d}$, is given by:
 \be
@@ -7604,13 +7614,13 @@ In many simulations of wildland fire, the ground vegetation layer is too thin to
 
 To invoke this {\em Boundary Fuel Model}, create a \ct{SURF} line similar to the following:
 \begin{lstlisting}
-    &SURF ID = 'Ground Vegetation'
-    MATL_ID(1,1) = 'Dry Vegetation'
-    MATL_ID(2,1) = 'Soil'
-    MOISTURE_CONTENT(1) = 0.218
-    SURFACE_VOLUME_RATIO(1) = 3092.
-    MASS_PER_VOLUME(1) = 5.
-    THICKNESS(1:2) = 0.076,0.1 /
+    &SURF ID                      = 'Ground Vegetation'
+          MATL_ID(1,1)            = 'Dry Vegetation'
+          MATL_ID(2,1)            = 'Soil'
+          MOISTURE_CONTENT(1)     = 0.218
+          SURFACE_VOLUME_RATIO(1) = 3092.
+          MASS_PER_VOLUME(1)      = 5.
+          THICKNESS(1:2)          = 0.076,0.1 /
 \end{lstlisting}
 The presence of the parameter \ct{MASS_PER_VOLUME} automatically triggers the Boundary Fuel Model. Note that its argument of 1 refers to the first layer; the second layer being \ct{Soil}. If you specify \ct{MOISTURE_CONTENT}, FDS will automatically add a \ct{MATL} line for \ct{'MOISTURE'}.
 
@@ -7676,16 +7686,20 @@ In this next example, ground vegetation with the same properties as the previous
 \subsection{Vegetation Radiation Absorption}
 \label{ground_vegetation_radi}
 
-In this next example, ground vegetation lines the floors of two unit cubes with hot ceilings and cold floors. The walls are \ct{MIRROR} boundaries so that the ceiling and floor can be taken as infinitely wide parallel plates. The height of the vegetation is $\delta=0.05$~m, and the grid size in the simulation is 5~cm.  Particles model the vegetation in one cube; the Boundary Fuel Model is applied in the other. The surface area to volume ratio of the vegetation, $\sigma_{\rm v}=3092$~\unit{\per\meter}, the packing ratio, $\beta=0.02$, and the shape factor, $C_{\rm s}$=0.25. The ceiling temperature, $T_{\rm c}=993$~K; the floor temperature, $T_{\rm f}=293$~K. The emissivity of both surfaces is 1. The radiation absorption coefficient is $\kappa \equiv C_{\rm s} \sigma_{\rm v} \beta=15.46$~\unit{\per\meter}. Using the third-order exponential integral function, $E_3$, the expected heat flux to the floor is~\cite{Siegel:1}:
+In this next example, ground vegetation lines the floors of two unit cubes with hot ceilings and cold floors. The walls are \ct{MIRROR} boundaries so that the ceiling and floor can be taken as infinitely wide parallel plates. The height of the vegetation is $\delta=0.05$~m, and the grid size in the simulation is 2.5~cm. Particles model the vegetation in one cube; the Boundary Fuel Model is applied in the other. The surface area to volume ratio of the vegetation is $\sigma_{\rm v}=3092$~\unit{\per\meter}, the packing ratio is $\beta=0.02$, and the shape factor is $C_{\rm s}=0.25$. The ceiling temperature is $T_{\rm c}=973.15$~K (700~\unit{\degreeCelsius}), and the floor temperature is $T_{\rm f}=293.15$~K. The vegetation is initially at $T_{\rm v}=293.15$~K, and its large specific heat limits its temperature change during the 1~s simulation. The emissivities of the ceiling, floor, and vegetation are 1. The radiation absorption coefficient is $\kappa \equiv C_{\rm s} \sigma_{\rm v} \beta=15.46$~\unit{\per\meter}.
+
+Taking the vegetation to be isothermal at its initial temperature, the expected incident radiative heat flux at the floor is~\cite{Siegel:1}:
 \be
-\dq'' = 2 \, \sigma T_{\rm c}^4 \, E_3(\kappa\delta) - \sigma T_{\rm f}^4 \left(1-2 \, E_3(\kappa\delta) \right) = 15.52 \; \unit{kW/m^2}
+\dq_{\rm inc}'' = 2 \, \sigma T_{\rm c}^4 \, E_3(\kappa\delta) + \sigma T_{\rm v}^4 \left(1-2 \, E_3(\kappa\delta) \right) \approx 15.54 \; \unit{kW/m^2}
 \ee
-The results are shown in Fig.~\ref{ground_vegetation_radi_fig}. The Lagrangian particles that represent the vegetation only occupy two layers of grid cells; thus, the radiation absorption calculation has some error. In the case of the Boundary Fuel Model the error originates from the use of the "two-flux" model for internal radiation in the fuel (see the FDS Technical Reference Guide~\cite{FDS_Math_Guide}).
+where $E_3$ is the third-order exponential integral function. The first term represents ceiling radiation transmitted through the vegetation, and the second represents radiation emitted by the vegetation toward the floor. The \ct{INCIDENT HEAT FLUX} devices report this incoming radiative flux, without subtracting emission from the floor or adding convection.
+
+The results are shown in Fig.~\ref{ground_vegetation_radi_fig}. The Lagrangian particles that represent the vegetation occupy two layers of grid cells. The Boundary Fuel Model uses a two-flux approximation for radiation within the vegetation (see the FDS Technical Reference Guide~\cite{FDS_Math_Guide}).
 
 \begin{figure}[ht]
     \centering
     \includegraphics[width=3.2in]{SCRIPT_FIGURES/ground_vegetation_radi_HF}
-    \caption[Results of the \ct{ground_vegetation_radi} test case]{Heat flux penetrating a patch of ground vegetation.}
+    \caption[Results of the \ct{ground_vegetation_radi} test case]{Incident radiative heat flux at the floor beneath a patch of ground vegetation.}
     \label{ground_vegetation_radi_fig}
 \end{figure}
 
@@ -7712,7 +7726,7 @@ The resulting vegetation temperatures are shown in Fig.~\ref{ground_vegetation_c
 \section{Level Set Model for Wildland Fire Spread}
 \label{info:level_set}
 
-For simulations of wildland fires spanning large areas that cannot be gridded finely enough to predict fire spread using a physics-based model, there is an empirical model built into FDS based on level sets~\cite{Bova:IJWF2015}. The methodology reproduces in an Eulerian framework the approach used in the Lagrangian-based fire front-tracking model FARSITE~\cite{Finney:FARSITE}. This approach makes use of the Rothermel-Albini~\cite{Rothermel:1972,Albini:1976} surface fire spread rate formulae and the assumption that a surface fire spreading from a point under certain wind, slope and vegetation conditions does so with an ellipse-shaped\footnote{There are other formulations of the level set method besides an elliptical fire front. The parameter \ct{LEVEL_SET_ELLIPSE=T} on the \ct{MISC} line is a placeholder until other methods are implemented.} fire front with, for a given wind speed, a fixed length-to-breadth ratio~\cite{Richards:1990}.
+For simulations of wildland fires spanning large areas that cannot be gridded finely enough to predict fire spread using a physics-based model, there is an empirical model built into FDS based on level sets~\cite{Bova:IJWF2015}. The methodology reproduces in an Eulerian framework the approach used in the Lagrangian-based fire front-tracking model FARSITE~\cite{Finney:FARSITE}. This approach makes use of the Rothermel-Albini~\cite{Rothermel:1972,Albini:1976} surface fire spread rate formulae and the assumption that a surface fire spreading from a point under certain wind, slope and vegetation conditions does so with an ellipse-shaped\footnote{An alternative formulation that does not assume an elliptical fire front is described in Sec.~\ref{info:level_set_projection}.} fire front with, for a given wind speed, a fixed length-to-breadth ratio~\cite{Richards:1990}.
 
 To invoke the level set feature, you {\em must} set \ct{LEVEL_SET_MODE} on the \ct{MISC} line to be either 1, 2, 3 or 4:
 \begin{itemize}
@@ -7730,11 +7744,15 @@ Regardless of the mode, the front propagation is initiated by specifying a small
 \end{lstlisting}
 These lines indicate that a patch of terrain specified using \ct{XB} on the \ct{VENT} line ignites at the start of the simulation. If the terrain is constructed using the immersed boundary framework (i.e. a \ct{GEOM} line), add the logical parameter \ct{GEOM=T} to the \ct{VENT} line to indicate that the terrain geometry is an immersed boundary and does not conform exactly with the numerical grid. In such a case, the coordinates given by \ct{XB} designate a horizontal patch at the lowest level of the computational domain, and this plane is then projected upward until it cuts through the terrain surface.
 
-There are two options for specifying surface properties for the terrain:
+It is assumed that the head fire spread rate can be written as:
+\be
+R = R_0 \, (1+\phi_{\rm W}+\phi_{\rm S}) \label{eq:ls_head_ros}
+\ee
+where $R_0$ is a baseline no-wind, no-slope spread rate, and $\phi_{\rm W}$ and $\phi_{\rm S}$ are wind and slope factors, which increase the spread rate with wind speed and terrain slope. These quantities depend on the fuel properties specified on the \ct{SURF} line. There are two options for specifying the fuel, which determine the values in Eq.~(\ref{eq:ls_head_ros}):
 
 \paragraph{Surface Option 1}
 
-The parameters for the 13 original Rothermel-Albini fuel models are listed in Table~\ref{tbl:Rothermel}. To use fuel model 5, for example, add the following lines:
+It is possible to directly apply one of the 13 original Rothermel-Albini fuel models (the properties of these fuels are listed in Table~\ref{tbl:Rothermel}). To use fuel model 5, for example, add the following lines:
 \begin{lstlisting}
     &SURF ID='Wet Brush', VEG_LSET_FUEL_INDEX=5, VEG_LSET_M1=0.06 /
 \end{lstlisting}
@@ -7742,22 +7760,20 @@ This set of inputs invokes fuel model 5, but it also provides you with a way to 
 
 The 13 fuel models can be modified by specifying a different fuel layer height (\ct{VEG_LSET_HT}), fuel load (\ct{VEG_LSET_SURF_LOAD}), and/or fuel packing ratio (\ct{VEG_LSET_BETA}). The modified properties will replace those in Table~\ref{tbl:Rothermel} in the calculation of spread rate following Rothermel-Albini~\cite{Rothermel:1972,Albini:1976}. Note that setting \ct{VEG_LSET_SURF_LOAD} gives the total fuel load and the amount in different size or dead/live categories will be adjusted to maintain the distribution in the original fuel model.
 
-The $x$ and $y$ components of the predicted spread velocity can be ouptut using the quantities of \ct{U_LS} and \ct{V_LS}.
-
 \paragraph{Surface Option 2}
 
 In this second option, you create your own custom fuel type as follows:
 \begin{lstlisting}
-    &SURF ID = 'My Fuel'
-    VEG_LSET_ROS_00 = 0.007
-    VEG_LSET_SIGMA = 3344.
-    VEG_LSET_BETA = 0.0041
-    VEG_LSET_HT = 0.91
-    VEG_LSET_SURF_LOAD = 0.5
-    VEG_LSET_CHAR_FRACTION = 0.25
-    VEG_LSET_FIREBASE_TIME = 20 /
+    &SURF ID                     = 'My Fuel'
+          VEG_LSET_ROS_00        = 0.007
+          VEG_LSET_SIGMA         = 3344.
+          VEG_LSET_BETA          = 0.0041
+          VEG_LSET_HT            = 0.91
+          VEG_LSET_SURF_LOAD     = 0.5
+          VEG_LSET_CHAR_FRACTION = 0.25
+          VEG_LSET_FIREBASE_TIME = 20 /
 \end{lstlisting}
-\ct{VEG_LSET_ROS_00} is the no-wind, no-slope rate of spread for the given fuel model. \ct{VEG_LSET_SIGMA} (\unit{\per\meter}) and \ct{VEG_LSET_BETA} are the average surface-to-volume ratio ($\sigma$) and packing ratio ($\beta$) of the underlying vegetation. \ct{VEG_LSET_HT} (m) is the height of the vegetation. When the fire front arrives at a given surface cell, fuel vapors are generated at a rate given by
+\ct{VEG_LSET_ROS_00} is the no-wind, no-slope rate of spread, $R_0$, for the given fuel model. \ct{VEG_LSET_SIGMA} (\unit{\per\meter}) and \ct{VEG_LSET_BETA} are the average surface-to-volume ratio ($\sigma$) and packing ratio ($\beta$) of the underlying vegetation. \ct{VEG_LSET_HT} (m) is the height of the vegetation. When the fire front arrives at a given surface cell, fuel vapors are generated at a rate given by
 \be
 \dot{m}_{\rm f}'' = (1-\nu_{\rm char}) \frac{m_{\rm f}''}{\delta t} \; {\rm kg}/({\rm m}^2 \cdot {\rm s})  \quad ; \quad \delta t = \frac{75600}{\sigma} \; \unit{s} \label{eq:ls_mlr}
 \ee
@@ -7797,11 +7813,7 @@ It is possible to set a custom fuel for which the spread rate does not vary with
 
 \subsection{Custom Wind Speed Function}
 \label{info:custom_wind}
-The default Rothermel-Albini formulation~\cite{Rothermel:1972,Albini:1976} represents the influence of wind on the head fire spread rate as
-\be
-R = R_{\rm 0} \, (1+\phi_{\rm W})
-\ee
-where the no-wind, no-slope spread rate, $R_{\rm 0}$, is increased by a factor $\phi_W$, which is a function of the wind speed. In the default model the wind speed is taken as the value at mid-flame height, $U_{\rm mf}$.
+In the default Rothermel-Albini formulation~\cite{Rothermel:1972,Albini:1976}, the wind factor, $\phi_{\rm W}$, in Eq.~(\ref{eq:ls_head_ros}) is a function of the wind speed at mid-flame height, $U_{\rm mf}$.
 
 This introduces two complications. The first is determining the functional form of $\phi_W$. The default formulation is an empirical function which depends on fuel bed properties. However, this has not been rigorously validated for all possible fuel configurations - the original fit was determined with just three fuel bed types~\cite{Rothermel:1972}. In addition, the relationship assumes a reference wind which is unaffected by the fire, which can be contradictory to the approach of \ct{LEVEL_SET_MODE=4}. Therefore, it may be preferable to specify a custom function $\phi_W$ to better match observational data for a given fuel type. This can be done by specifying a \ct{RAMP} using \ct{VEG_LSET_WIND_RAMP}:
 \begin{lstlisting}
@@ -7810,11 +7822,25 @@ This introduces two complications. The first is determining the functional form 
     &RAMP ID='WR', Z =  0, F=0 /
     &RAMP ID='WR', Z = 10, F=4 /
 \end{lstlisting}
-Here, the variable \ct{Z} represents the reference wind speed in m/s and \ct{F} is the value of $\phi_W$. In this example the spread rate increases linearly with wind speed between 0~m/s and 10~m/s, but any functional form can be represented in a piecwise manner using the \ct{RAMP}.
+Here, the variable \ct{Z} represents the reference wind speed in m/s and \ct{F} is the value of $\phi_W$. In this example the spread rate increases linearly with wind speed between 0~m/s and 10~m/s, but any functional form can be represented in a piecewise manner using the \ct{RAMP}.
 
-The second complication is determining the appropriate mid-flame wind speed. In the default formulation the wind is taken from a reference height of 6.1~m (based on a standard weather station measurement height of 20~ft). This is then re-scaled to an assumed mid-flame height (one fuel-bed height above the fuel) using an assumed logarithmic profile of the wind. This is the so-called wind adjustment factor~\cite{Andrews:2012,Bova:IJWF2015}. However, these assumptions may begin to break down, for example, when the wind profile is not logarithmic. Therefore, it is possible to specify a reference wind height via \ct{VEG_LSET_WIND_HEIGHT} on the \ct{SURF} line. The wind sampled at this height will be directly used in the $\phi_{\rm W}$ function, without any adjustment, whether using the default model or a custom \ct{RAMP}. Note that it is possible to include an adjustment factor when using \ct{VEG_LSET_WIND_HEIGHT} by implicitly including this factor when specifying a \ct{VEG_LSET_WIND_RAMP}.
+The second complication is determining the appropriate mid-flame wind speed. In the default formulation the wind is taken from a reference height of 6.1~m (based on a standard weather station measurement height of 20~ft). This is then re-scaled to an assumed mid-flame height (one fuel-bed height above the fuel) using an assumed logarithmic profile of the wind. This is the so-called wind adjustment factor~\cite{Andrews:2012,Bova:IJWF2015}. However, these assumptions may begin to break down, for example, when the wind profile is not logarithmic. Therefore, it is possible to specify a reference wind height via \ct{VEG_LSET_WIND_HEIGHT} on the \ct{SURF} line. The wind sampled at this height will be directly used in the $\phi_{\rm W}$ function, without any adjustment, whether using the default model or a custom \ct{RAMP}. Note that it is possible to include an adjustment factor when using \ct{VEG_LSET_WIND_HEIGHT} by implicitly including this factor when specifying a \ct{VEG_LSET_WIND_RAMP}. The $x$ and $y$ components of the wind used in the spread rate calculation, either the adjusted midflame wind or the wind sampled at \ct{VEG_LSET_WIND_HEIGHT}, can be output using the quantities \ct{U_LS} and \ct{V_LS}.
 
 
+
+\subsection{Two-dimensional Spread Rate Formulation}
+\label{info:level_set_projection}
+
+The approaches described above give a one-dimensional spread rate for the case of wind and slope aligned in the direction of head fire spread. Additional assumptions must be applied to extrapolate this to a two-dimensional fire contour with varying wind and slope along the fireline. By default, the local spread rate of the level set front is computed with the elliptical model of Richards~\cite{Richards:1990}, as in FARSITE~\cite{Finney:FARSITE}. At each point, wind and slope are combined into a single virtual wind vector that sets the direction of maximum spread and the length-to-breadth ratio of an ellipse, and the normal spread vector at each point on the front follows from the ellipse geometry.
+
+An alternative method, which bypasses the virtual wind and ellipse geometry, is to project the wind and the terrain slope onto fire front normal at each point along the front. The local slope and wind factors are separately evaluated with these components, and the normal spread vector comes directly from Eq.~(\ref{eq:ls_head_ros}) using these projected factors. Only wind and slope components that enhance the spread contribute, so flanking and backing fires on flat or down-slope terrain spread at the no-wind, no-slope rate. This approach can be found in other coupled fire-atmosphere models and is included to facilitate cross-model comparison.
+
+The formulation is selected with \ct{LEVEL_SET_PROJECTION_MODE} on the \ct{MISC} line:
+\begin{itemize}
+    \item \ct{LEVEL_SET_PROJECTION_MODE='ELLIPSE'} (default) Elliptical model.
+    \item \ct{LEVEL_SET_PROJECTION_MODE='VECTOR'} Wind and slope vectors projected onto the fire front normal.
+\end{itemize}
+In both cases, the spread rates are computed along the terrain surface and projected onto the horizontal plane to advance the level set function. The fireline normal is computed from the gradient of the level set function on the grid, so with \ct{'VECTOR'} the spread rate depends more strongly on the orientation of the fire front relative to the grid than with \ct{'ELLIPSE'}. Details of both formulations are given in the FDS Technical Reference Guide and tests can be found in the Verification Guide.
 
 \subsection{Level Set Vegetation Drag}
 When a surface is defined using level set fuel parameters, a drag force is applied in the gas phase grid cell adjacent to the boundary following the same approach described for the Boundary Fuel Model in Section~\ref{info:boundary_fuel_model}. In this case, the fuel surface-area to volume ratio (\ct{VEG_LSET_SIGMA}), packing ratio (\ct{VEG_LSET_BETA}), and depth (\ct{VEG_LSET_HT}) are either obtained from the default fuel models or specified by the user for a custom fuel. The shape factor (\ct{SHAPE_FACTOR}) and drag coefficient (\ct{DRAG_COEFFICIENT}) can also be modified from their default values of 0.25 and 2.8, respectively. A comparison of the consistency of the level set drag with the particle and boundary models is included in Figure~\ref{ground_vegetation_drag_fig}.
@@ -7826,11 +7852,11 @@ When a surface is defined using level set fuel parameters, a drag force is appli
 Bova et al.~\cite{Bova:IJWF2015} compare the level set calculation that has been implemented in FDS with the identical algorithm in the U.S. Forest Service FARSITE model. The three contour plots in Fig.~\ref{Bova_fig} match those in Figs.~1(a), 1(b), and 4(a) in the paper. The FDS input files, \ct{WUI/Bova_1a.fds}, \ct{WUI/Bova_1b.fds}, and \ct{WUI/Bova_4a.fds} all have the same \ct{SURF} line that defines the vegetation. Note that in these examples, there is no actual fire nor does the level set calculation depend on the local wind field (\ct{LEVEL_SET_MODE=1} on the \ct{MISC} line). The purpose of the exercise is simply to test the level set algorithm.
 \begin{lstlisting}
     &MISC ..., LEVEL_SET_MODE = 1 /
-    &SURF ID = 'Custom Grass'
-    VEG_LSET_ROS_00 = 0.04
-    VEG_LSET_SIGMA = 11400.
-    VEG_LSET_BETA = 0.0012
-    VEG_LSET_HT = 0.51 /
+    &SURF ID              = 'Custom Grass'
+          VEG_LSET_ROS_00 = 0.04
+          VEG_LSET_SIGMA  = 11400.
+          VEG_LSET_BETA   = 0.0012
+          VEG_LSET_HT     = 0.51 /
 \end{lstlisting}
 
 \begin{figure}[p]
@@ -8063,14 +8089,14 @@ A sprinkler, known as \ct{'Spr-1'}, is located at a point in space given by \ct{
 
 In real sprinkler systems, the pipe pressure is affected by the number of actuated sprinklers. Typically, the pressure is higher than the design value when the first sprinkler activates, and decreases as more and more sprinklers are activated. The pipe pressure has an effect on flow rate, droplet velocity and droplet size distribution. In FDS, the varying pipe pressure can be specified on a \ct{PROP} line using \ct{PRESSURE_RAMP}. On each \ct{RAMP} line, the number of open sprinklers or nozzles is associated with certain pipe pressure (bar). For example:
 \begin{lstlisting}
-    &PROP ID='My nozzle'
-    OFFSET=0.1
-    PART_ID='water drops'
-    FLOW_RATE=0.9
-    OPERATING_PRESSURE = 10.0
-    PARTICLE_VELOCITY=15.0
-    SPRAY_ANGLE=0.0,80.0
-    PRESSURE_RAMP = 'PR1' /
+    &PROP ID                 ='My nozzle'
+          OFFSET             =0.1
+          PART_ID            ='water drops'
+          FLOW_RATE          =0.9
+          OPERATING_PRESSURE = 10.0
+          PARTICLE_VELOCITY  =15.0
+          SPRAY_ANGLE        =0.0,80.0
+          PRESSURE_RAMP      = 'PR1' /
 
     &RAMP ID = 'PR1' T = 1, F = 16. /
     &RAMP ID = 'PR1' T = 2, F = 10. /
@@ -8236,11 +8262,11 @@ where $i$ is a mesh cell along the path of the beam, $\rho_{{\rm s},i}$ is the s
 \begin{lstlisting}
     &DEVC XB=x1,x2,y1,y2,z1,z2, QUANTITY='PATH OBSCURATION', ID='beam1', SETPOINT=33.0 /
 \end{lstlisting}
-A similar \ct{QUANTITY} is \ct{'TRANSMISSION'} which is given by the following expression:
+A similar \ct{QUANTITY} is \ct{'TRANSMISSIVITY'} which is given by the following expression:
 \be
-\hbox{Transmission}  = \exp \left( -K_{\rm m} \frac{L_0}{L} \sum_{i=1}^N {\rho_{{\rm s},i}\; \Delta x_i} \right)  \times 100  \; \; \unit{\percent/m}
+ \tau = \exp \left( -K_{\rm m} \frac{L_0}{L} \sum_{i=1}^N {\rho_{{\rm s},i}\; \Delta x_i} \right)  \times 100  \; \; \unit{\percent/m}
 \ee
-Note that the transmission is given in units of \%/m rather than \% like obscuration. $L$ is the total path length of the beam, and $L_0$ is the reference dimension of 1~m.
+Note that \ct{'TRANSMISSIVITY'} is given in units of \%/m rather than \% like \ct{'PATH OBSCURATION'}. $L$ is the total path length of the beam, and $L_0$ is the reference dimension of 1~m.
 
 
 
@@ -8668,6 +8694,7 @@ The PID controller can be used to adjust a mean momentum source term to achieve 
     &CTRL ID='MY PID', FUNCTION_TYPE='PID', TARGET_VALUE=10, INPUT_ID='Ub', PROPORTIONAL_GAIN=0.1, CONTROL_FORCE(1)=T/
     &DEVC ID='FORCE X', XYZ=..., QUANTITY='CONTROL VALUE', CTRL_ID='MY PID'/
 \end{lstlisting}
+At the predictor and corrector stages of every time step, the output of the PID function is subtracted from the force, which starts from \ct{FORCE_VECTOR(1)} (0 by default). The \ct{'CONTROL VALUE'} of the PID function is therefore the change of the force at each stage, not the force itself. The force is the same in every mesh, whatever the assignment of meshes to MPI processes, and it is saved in the restart files.
 
 
 \subsection{Control Function: \texorpdfstring{{\tt PERCENTILE}}{PERCENTILE} }
@@ -9343,15 +9370,15 @@ Tracked species are written out as a comma-separated list with each cell as a ro
 
 You may read in the 3-D fields using a \ct{CSVF} line.  Only one \ct{CSVF} line is allowed.  For example:
 \begin{lstlisting}
-    &CSVF UVWFILE ='my_velocity_field.csv',
-    TMPFILE ='my_temperature_field.csv'
-    SPECFILE='my_species_field.csv' /
+    &CSVF UVWFILE  ='my_velocity_field.csv',
+          TMPFILE  ='my_temperature_field.csv'
+          SPECFILE ='my_species_field.csv' /
 \end{lstlisting}
 If multiple meshes are involved, enter the name of the first \ct{.csv} file only.  The file must end in ``\ct{1.csv}''.  FDS will increment the mesh number to the total number of meshes.  For example, if you had 16 meshes you can use
 \begin{lstlisting}
-    &CSVF UVWFILE ='CHID_uvw_t1_m1.csv',
-    TMPFILE ='CHID_tmp_t1_m1.csv',
-    SPECFILE='CHID_spec_t1_m1.csv' /
+    &CSVF UVWFILE  ='CHID_uvw_t1_m1.csv',
+          TMPFILE  ='CHID_tmp_t1_m1.csv',
+          SPECFILE ='CHID_spec_t1_m1.csv' /
 \end{lstlisting}
 and FDS will read, for example, \ct{CHID_uvw_t1_m1.csv} through \ct{CHID_uvw_t1_m16.csv} in the order of the \ct{MESH} lines (note that a \ct{MULT} line for the meshes may also be used).
 
@@ -9362,9 +9389,9 @@ It may be useful to allow the solid phase to respond to an established flow fiel
 \begin{lstlisting}
     &TIME DT=1.0, T_END=120.0, LIMITING_DT_RATIO=1e-6 /
     &MISC UNFREEZE_TIME=90, /
-    &CSVF UVWFILE ='CHID_uvw_t1_m1.csv',
-    TMPFILE ='CHID_tmp_t1_m1.csv',
-    SPECFILE='CHID_spec_t1_m1.csv' /
+    &CSVF UVWFILE  ='CHID_uvw_t1_m1.csv',
+          TMPFILE  ='CHID_tmp_t1_m1.csv',
+          SPECFILE ='CHID_spec_t1_m1.csv' /
 \end{lstlisting}
 The example will read in an initial flow field using the \ct{CSVF} files, then allow the solids to heat for 90 seconds at a time step of 1 seconds (90 time steps total). The flow field will then be unfrozen for the remaining 30 seconds of simulation time.
 
@@ -9893,8 +9920,9 @@ For a scalar quantity defined at the center of gas or solid phase cells, $\phi_{
 \ee
 Note also that you must specify a volume to sum over via the coordinate parameters, \ct{XB}, which can extend into multiple meshes.
 
-If you want to know where the specified \ct{QUANTITY} achieves its minimum or maximum value over the specified volume \ct{XB}, set \ct{SPATIAL_STATISTIC} to \ct{'MINLOC X'} or \ct{'MAXLOC X'} for the $x$ coordinate. Substitute \ct{Y} or \ct{Z} if you desire the $y$ or $z$ coordinate, in m.
+If you want to know where the specified \ct{QUANTITY} achieves its minimum or maximum value over the specified volume \ct{XB}, set \ct{SPATIAL_STATISTIC} to \ct{'MINLOC X'} or \ct{'MAXLOC X'} for the $x$ coordinate. Substitute \ct{Y} or \ct{Z} if you desire the $y$ or $z$ coordinate, in m. If a \ct{QUANTITY_RANGE} is given and no value exists inside the range, then the central point in the \ct{XB} (limited to the domain extents) is given.
 
+If you want to know the minimum or maximum location where the specified \ct{QUANTITY} exists within a specified \ct{QUANTITY_RANGE}, set \ct{SPATIAL_STATISTIC} to \ct{'MIN X'} or \ct{'MAX X'} for the $x$ coordinate. Substitute \ct{Y} or \ct{Z} if you desire the $y$ or $z$ coordinate, in m. If no value exists within the \ct{QUANTITY_RANGE}, then the output will return the minimum (for \ct{MAX X}) or maximum value (\ct{MIN X}) from the \ct{XB} (limited to the domain extents).
 
 \subsubsection{Average Value}
 
@@ -10489,6 +10517,21 @@ Three parameters control smoke production and visibility. The first is the \ct{S
 The gas phase output quantity \ct{'EXTINCTION COEFFICIENT'} is $K$. A similar quantity is the \ct{'OPTICAL DENSITY'}, $D=K/2.3$, the result of using $\log_{10}$ in the definition \be D \equiv - \frac{1}{L} \, \log_{10} \left( \frac{I}{I_0} \right) = K \, \log_{10} {\rm e}   \ee The visibility $S$ is output via the \ct{QUANTITY} called \ct{'VISIBILITY'}. Note that, by default, the visibility is associated with the smoke that is implicitly defined by the simple chemistry model. However, this quantity can also be associated with an explicitly defined species via the inclusion of a \ct{SPEC_ID}. In other words, you can specify the output quantity \ct{'VISIBILITY'} along with a \ct{SPEC_ID}. This does not require that you do a simple chemistry calculation; only that you have specified the given species via a separate \ct{SPEC} line. You can specify a unique \ct{MASS_EXTINCTION_COEFFICIENT} on the \ct{SPEC} line as well.
 
 Note that FDS cannot report a visibility of infinity, but rather reports a \ct{MAXIMUM_VISIBILITY} that you can control via the \ct{MISC} line. The default is 30~m.
+
+The quantities \ct{'VISIBILITY'}, \ct{'EXTINCTION COEFFICIENT'}, and \ct{'OPTICAL DENSITY'} can be reported in different ways. To obtain a contour plot of \ct{'VISIBILITY'}, for example, add the following line to the input file
+\begin{lstlisting}
+&SLCF ..., QUANTITY='VISIBILITY' /
+\end{lstlisting}
+To report the visibility as a function of time at a given point
+\begin{lstlisting}
+&DEVC ID='...', XYZ=..., QUANTITY='VISIBILITY' /
+\end{lstlisting}
+To report the visibility as a function of time over a specific linear path
+\begin{lstlisting}
+&DEVC ID='...', XB=..., QUANTITY='VISIBILITY' /
+\end{lstlisting}
+where \ct{XB=(x1,x2,y1,y2,z1,z2)} designate the end points of the path.
+
 
 
 \subsection{Flame Height and Flame Tilt}
@@ -11266,7 +11309,7 @@ If you desire to output the pressure on a point in the wall or viscous stress al
 &DEVC ID='WS', XYZ=..., IOR=..., QUANTITY='VISCOUS STRESS WALL ',
       SURF_ID='MySurf' /
 \end{lstlisting}
-The corresponding distributed forces at said point, projected in a specified direction, can be obtained adding the vector triplet \ct{FORCE_DIRECTION}. You can also integrate these distributed forces to obtain total pressure and viscous forces on a surface. As an example, if you want to compute total forces on faces with \ct{SURF_ID='MySurf'}, within a volume \ct{XB} in the $x$ direction, add:
+Like the gas phase output \ct{PRESSURE}, \ct{WALL PRESSURE} is a gauge pressure: the pressure relative to the ambient pressure at the same height, including the rise of the background pressure. It is extrapolated to the surface from the adjacent gas cells with the hydrostatic normal pressure gradient. The corresponding distributed forces at said point, projected in a specified direction, can be obtained adding the vector triplet \ct{FORCE_DIRECTION}. You can also integrate these distributed forces to obtain total pressure and viscous forces on a surface. As an example, if you want to compute total forces on faces with \ct{SURF_ID='MySurf'}, within a volume \ct{XB} in the $x$ direction, add:
 \begin{lstlisting}
 &DEVC ID='PFx', XB=..., QUANTITY='WALL PRESSURE', SURF_ID='MySurf',
       SPATIAL_STATISTIC='SURFACE INTEGRAL', FORCE_DIRECTION=1.,0.,0. /
@@ -11531,7 +11574,7 @@ The \ct{ID} is just a label in the output file. When an output quantity is relat
 \ct{MOLECULAR VISCOSITY}                       & Molecular viscosity, $\mu(\mathbf{Z},T)$          & \unit{kg/(m.s)}   & D,I,P,S      \\ \hline
 \ct{OPTICAL DENSITY}                           & Section~\ref{info:visibility}                     & 1/m               & D,I,P,S      \\ \hline
 \ct{ORIENTED VELOCITY}$^5$                     & $(u,v,w)\cdot(n_x,n_y,n_z)$                       & m/s               & D            \\ \hline
-\ct{PRESSURE}                                  & Perturbation pressure, $\tilde{p}$                & Pa                & D,I,P,S      \\ \hline
+\ct{PRESSURE}                                  & Gauge pressure, $\overline{p}+\tilde{p}-p_0(z)$   & Pa                & D,I,P,S      \\ \hline
 \ct{PRESSURE ITERATIONS}                       & Section~\ref{pressure_solver}                     &                   & D            \\ \hline
 \ct{PRESSURE ZONE}                             & Section~\ref{info:ZONE}                           &                   & D,S          \\ \hline
 \ct{Q CRITERION}                               & $\frac{1}{2} [\mathrm{trace}(\nabla \mathbf{u})^2 - \mathrm{trace}( (\nabla \mathbf{u})^2)]$ & \unit{\per\second^2} & D,I,P,S \\ \hline
@@ -11560,7 +11603,7 @@ The \ct{ID} is just a label in the output file. When an output quantity is relat
 \ct{TOTAL MASS FLUX X}$^1$                     & Section~\ref{info:mass_flow}                      & \unit{kg/(m^2.s)} & D,I,P,S      \\ \hline
 \ct{TOTAL MASS FLUX Y}$^1$                     & Section~\ref{info:mass_flow}                      & \unit{kg/(m^2.s)} & D,I,P,S      \\ \hline
 \ct{TOTAL MASS FLUX Z}$^1$                     & Section~\ref{info:mass_flow}                      & \unit{kg/(m^2.s)} & D,I,P,S      \\ \hline
-\ct{U_LS, V_LS}                                & Velocity for level set spread~\ref{info:level_set}& m/s               & D,I,P,S      \\ \hline
+\ct{U_LS, V_LS}                                & Wind for level set spread~\ref{info:custom_wind}& m/s               & D,I,P,S      \\ \hline
 \ct{U-VELOCITY}                                & Gas velocity component, $u$                       & m/s               & D,I,P,S      \\ \hline
 \ct{V-VELOCITY}                                & Gas velocity component, $v$                       & m/s               & D,I,P,S      \\ \hline
 \ct{W-VELOCITY}                                & Gas velocity component, $w$                       & m/s               & D,I,P,S      \\ \hline
@@ -11727,7 +11770,7 @@ Table~\ref{tab:deviceoutputquantities} below lists output quantities associated 
 \ct{TIME}                                      & Simulation time                               & s              & D            \\ \hline
 \ct{TIME STEP}                                 & Section~\ref{info:TIMING}                     & s              & D            \\ \hline
 \ct{TOTAL NUMBER OF PARTICLES}                 & Section~\ref{info:TIMING}                     &                & D            \\ \hline
-\ct{TRANSMISSION}                              & Section~\ref{info:beam_detector}              & \%/m           & D            \\ \hline
+\ct{TRANSMISSIVITY}                            & Section~\ref{info:beam_detector}              & \%/m           & D            \\ \hline
 \ct{UPPER TEMPERATURE}                         & Section~\ref{info:layerheight}                & \unit{\degreeCelsius} & D            \\ \hline
 \ct{WALL CLOCK TIME}                           & Section~\ref{info:TIMING}                     & s              & D            \\ \hline
 \ct{WALL CLOCK TIME ITERATIONS}                & Section~\ref{info:TIMING}                     & s              & D            \\ \hline
@@ -11896,6 +11939,7 @@ properties be specified as well. Simply prescribing as many properties as possib
 % ignorenamelistkw: /PART/DEBUG, /PART/EMBER_SNAG_FACTOR
 % ignorenamelistkw: /PRES/WRITE_PARCSRPCG_MATRIX
 % ignorenamelistkw: /PROP/IGNITION_ZONE
+% ignorenamelistkw: /RADI/RANDOM_ROTATION
 % ignorenamelistkw: /REAC/C, /REAC/H, /REAC/O, /REAC/N, /REAC/FORMULA
 % ignorenamelistkw: /SLCF/DEBUG, /SLCF/RLE_MIN, /SLCF/RLE_MAX, /SLCF/SLICETYPE
 % ignorenamelistkw: /SURF/MOISTURE_FRACTION
@@ -12343,6 +12387,7 @@ Keyword                     & Type                      & Description           
 \ct{IJK}                    & Integer Triplet           & Section~\ref{info:geomobst}       &           &  2,2,2                \\ \hline
 \ct{IS_TERRAIN}             & Logical                   & Section~\ref{info:terrain_geom}   &           &  \ct{F}               \\ \hline
 \ct{MOVE_ID}                & Character                 & Section~\ref{info:transform_geom} &           &                       \\ \hline
+\ct{MULT_ID}                & Character                 & Section~\ref{info:geom_mult}      &           &                       \\ \hline
 \ct{N_LAT}                  & Integer                   & Section~\ref{info:geomsphere}     &           &   0                   \\ \hline
 \ct{N_LEVELS}               & Integer                   & Section~\ref{info:geomsphere}     &           &   0                   \\ \hline
 \ct{N_LONG}                 & Integer                   & Section~\ref{info:geomsphere}     &           &   0                   \\ \hline
@@ -12505,7 +12550,6 @@ Keyword                      & Type          & Description                      
 \ct{ROUND}                   & Logical       & Section~\ref{info:HVACduct}                                              &                  & \ct{T}        \\ \hline
 \ct{ROUGHNESS}               & Real          & Section~\ref{info:HVACduct}                                              &  m               & 0              \\ \hline
 \ct{SPEC_ID}                 & Char.~Array   & Section ~\ref{info:HVACfilter}                                           &                  &                \\ \hline
-\ct{SQUARE}                  & Logical       & Section~\ref{info:HVACduct}                                              &                  & \ct{T}        \\ \hline
 \ct{TAU_AC}                  & Real          & Section ~\ref{info:HVACaircoil}                                          & s                & 1              \\ \hline
 \ct{TAU_FAN}                 & Real          & Section ~\ref{info:HVACfan}                                              & s                & 1              \\ \hline
 \ct{TAU_VF}                  & Real          & Section~\ref{info:HVACduct}                                              & s                & 1              \\ \hline
@@ -12773,8 +12817,8 @@ Keyword                                         & Type         & Description    
 \ct{IBLANK_SMV}                                 & Logical      & Section~\ref{info:SLCF}                 &              & \ct{T}           \\ \hline
 \ct{I_MAX_TEMP}                                 & Integer      & Section~\ref{info:CLIP:temp}            & K            & 5000              \\ \hline
 \ct{LES_FILTER_TYPE}                            & Character    & Section~\ref{info:LES}                  &              & \ct{'MEAN'}      \\ \hline
-\ct{LEVEL_SET_ELLIPSE}                          & Logical      & Section~\ref{info:level_set}            &              & \ct{T}           \\ \hline
 \ct{LEVEL_SET_MODE}                             & Integer      & Section~\ref{info:level_set}            &              & 0                 \\ \hline
+\ct{LEVEL_SET_PROJECTION_MODE}                  & Character    & Section~\ref{info:level_set_projection} &              & \ct{'ELLIPSE'}   \\ \hline
 \ct{MAXIMUM_VISIBILITY}                         & Real         & Section~\ref{info:visibility}           &  m           &  30               \\ \hline
 \ct{MAX_LEAK_PATHS}                             & Integer      & Section~\ref{info:Leaks}                &              &  200              \\ \hline
 \ct{MAX_RAMPS}                                  & Integer      & Section~\ref{info:RAMP}                 &              &  100              \\ \hline
@@ -12910,6 +12954,7 @@ Keyword             & Type        & Description             & Units & Default   
 \ct{K_LOWER_SKIP}   & Integer     & Section~\ref{info:multmeshrefine} &       &        \\ \hline
 \ct{K_UPPER}        & Integer     & Section~\ref{info:MULT}           &       & 0      \\ \hline
 \ct{K_UPPER_SKIP}   & Integer     & Section~\ref{info:multmeshrefine} &       &        \\ \hline
+\ct{MOVE_ID}        & Character   & Section~\ref{info:geom_mult}      &       &        \\ \hline
 \ct{N_LOWER}        & Integer     & Section~\ref{info:MULT}           &       & 0      \\ \hline
 \ct{N_LOWER_SKIP}   & Integer     & Section~\ref{info:multmeshrefine} &       &        \\ \hline
 \ct{N_UPPER}        & Integer     & Section~\ref{info:MULT}           &       & 0      \\ \hline
@@ -13655,7 +13700,7 @@ Keyword                                               & Type            & Descri
 \ct{RAMP_T_I}                                         & Character       & Section~\ref{info:TMP_INNER}              &                     &                         \\ \hline
 \ct{RAMP_TMP_BACK}                                    & Character       & Section~\ref{info:dirichlet}              &                     &                         \\ \hline
 \ct{RAMP_TMP_GAS_BACK}                                & Character       & Section~\ref{info:BACKING}                &                     &                         \\ \hline
-\ct{RAMP_TMP_GAS_FRONT}                               & Character       & Section~\ref{info:BACKING}                &                     &                         \\ \hline
+\ct{RAMP_TMP_GAS_FRONT}                               & Character       & Section~\ref{info:net_and_convective_heat_flux} &                     &                         \\ \hline
 \ct{RAMP_V}                                           & Character       & Section~\ref{info:RAMP_Time}              &                     &                         \\ \hline
 \ct{RAMP_V_X}                                         & Character       & Section~\ref{info:RAMP_Vel_Prof}          &                     &                         \\ \hline
 \ct{RAMP_V_Y}                                         & Character       & Section~\ref{info:RAMP_Vel_Prof}          &                     &                         \\ \hline
@@ -13692,7 +13737,7 @@ Keyword                                               & Type            & Descri
 \ct{TMP_BACK}                                         & Real            & Section~\ref{info:BACKING}                & \unit{\degreeCelsius} &                         \\ \hline
 \ct{TMP_FRONT}                                        & Real            & Section~\ref{info:specified_temperature}  & \unit{\degreeCelsius} & \ct{TMPA}                 \\ \hline
 \ct{TMP_FRONT_INITIAL}                                & Real            & Section~\ref{info:adiabatic}              & \unit{\degreeCelsius} &                         \\ \hline
-\ct{TMP_GAS_FRONT}                                    & Real            & Section~\ref{info:BACKING}                & \unit{\degreeCelsius} &                         \\ \hline
+\ct{TMP_GAS_FRONT}                                    & Real            & Section~\ref{info:net_and_convective_heat_flux} & \unit{\degreeCelsius} &                         \\ \hline
 \ct{TMP_GAS_BACK}                                     & Real            & Section~\ref{info:BACKING}                & \unit{\degreeCelsius} &                         \\ \hline
 \ct{TMP_INNER}                                        & Real            & Section~\ref{info:TMP_INNER}              & \unit{\degreeCelsius} & \ct{TMPA}                 \\ \hline
 \ct{TRANSPARENCY}                                     & Real            & Section~\ref{info:TRANSPARENCY}           &                     & 1                       \\ \hline
@@ -13716,7 +13761,6 @@ Keyword                                               & Type            & Descri
 \ct{VEG_LSET_WIND_HEIGHT}                             & Real            & Section~\ref{info:custom_wind}            & m                   & 6.1                      \\ \hline
 \ct{VEG_LSET_WIND_RAMP}                               & Character       & Section~\ref{info:custom_wind}            &                     &                         \\ \hline
 \ct{VEL}                                              & Real            & Section~\ref{info:Velocity_BC}            & m/s                 &                         \\ \hline
-\ct{VEL_BULK}                                         & Real            & Section~\ref{info:profiles}               & m/s                 &                         \\ \hline
 \ct{VEL_GRAD}                                         & Real            & Section~\ref{info:vel_grad}               & 1/s                 &                         \\ \hline
 \ct{VEL_PART}                                         & Real            & Section~\ref{info:particle_flux}          & m/s                 &                         \\ \hline
 \ct{VEL_T(2)}                                         & Real Array      & Section~\ref{info:louvers}                & m/s                 &                         \\ \hline
@@ -13843,7 +13887,7 @@ Keyword                   & Type              & Description                     
 \ct{DB}                   & Character         & Section~\ref{info:VENT_Basics}                            &               &                     \\ \hline
 \ct{DEVC_ID}              & Character         & Section~\ref{info:activate_deactivate}                    &               &                     \\ \hline
 \ct{DYNAMIC_PRESSURE}     & Real              & Section~\ref{info:pressure_boundary}                      & Pa            & 0                   \\ \hline
-\ct{EDDY_GAMMA2}          & Integer           & Section~\ref{info:synthetic_turbulence}                   &               & 1                   \\ \hline
+\ct{EDDY_GAMMA2}          & Real              & Section~\ref{info:synthetic_turbulence}                   &               & 1                   \\ \hline
 \ct{GEOM}                 & Logical           & Section~\ref{info:level_set}                              &               &  \ct{F}            \\ \hline
 \ct{ID}                   & Character         & Section~\ref{info:VENT_Basics}                            &               &                     \\ \hline
 \ct{IOR}                  & Integer           & Section~\ref{info:VENT_Trouble}                           &               &                     \\ \hline
@@ -14140,7 +14184,7 @@ Keyword             & Type     & Description                      & Units       
 312  \> \ct{SURF ... GEOMETRY not recognized.} \> Section~\ref{info:GEOMETRY}  \\
 313  \> \ct{SURF ... HEAT_TRANSFER_MODEL not recognized.} \> Section~\ref{info:convection}  \\
 314  \> \ct{SURF ... must have a REAC line when using HRRPUA or MLRPUA.} \> Section~\ref{info:gas_burner}  \\
-315  \> \ct{SURF ... should have only one LEAK_PATH and LEAK_PATH_ID.} \> Section~\ref{info:Leaks}  \\
+315  \> \ct{SURF ... should have only one of LEAK_PATH or LEAK_PATH_ID.} \> Section~\ref{info:Leaks}  \\
 316  \> \ct{SURF ... N_LAYER_CELLS_MAX must be > 0.} \> Section~\ref{info:solid_phase_stability}  \\
 317  \> \ct{SURF ... Specify either ROUGHNESS or Z_0, not both.} \> Section~\ref{info:WALL_MODEL}  \\
 318  \> \ct{SURF ... MASS_FLUX_TOTAL is only for outflow.} \> Section~\ref{info:MASS_FLUX_TOTAL}  \\
@@ -14161,7 +14205,7 @@ Keyword             & Type     & Description                      & Units       
 333  \> \ct{SURF ... MATL_ID ... not found.} \> Section~\ref{info:MATL}  \\
 334  \> \ct{SURF ... has too many materials.} \> Section~\ref{info:solid_pyrolysis}  \\
 335  \> \ct{SURF ... cannot have a reacting MATL and IGNITION_TEMPERATURE.} \> Section~\ref{info:specified_burning}  \\
-336  \> \ct{SURF ... cannot use both ADIABATIC and NET and CONVECTIVE ...} \> Section~\ref{info:adiabatic}  \\
+336  \> \ct{SURF ... cannot use both ADIABATIC and NET or CONVECTIVE ...} \> Section~\ref{info:adiabatic}  \\
 337  \> \ct{SURF ... cannot use both NET and CONVECTIVE_HEAT_FLUX.} \> Section~\ref{info:net_and_convective_heat_flux}  \\
 338  \> \ct{SURF ... cannot use TMP_FRONT and NET_HEAT_FLUX.} \> Section~\ref{info:net_and_convective_heat_flux}  \\
 339  \> \ct{SURF ... RAMP_T_I cannot be used with HT3D.} \> Section~\ref{info:TMP_INNER}  \\
@@ -14170,9 +14214,8 @@ Keyword             & Type     & Description                      & Units       
 342  \> \ct{SURF ... RAMP_T_I cannot be used with TMP_FRONT.} \> Section~\ref{info:TMP_INNER}  \\
 243  \> \ct{SURF ... RAMP_T_I cannot be used with TMP_BACK.} \> Section~\ref{info:TMP_INNER}  \\
 344  \> \ct{SURF ... RAMP_T_I cannot be used with TMP_INNER.} \> Section~\ref{info:TMP_INNER}  \\
-345  \> \ct{SURF ... VEL_BULK must be less than or equal to VEL.} \> Section~\ref{info:VEL_BULK}  \\
-346  \> \ct{SURF ... ZONE ID for LEAK_PATH_ID(1) not found.} \> Section~\ref{info:Leaks}  \\
-347  \> \ct{SURF ... ZONE ID for LEAK_PATH_ID(2) not found.} \> Section~\ref{info:Leaks}  \\
+346  \> \ct{SURF ... ZONE ID for LEAK_PATH_ID not found.} \> Section~\ref{info:Leaks}  \\
+347  \> \ct{SURF ... both LEAK_PATH must be >= 0.} \> Section~\ref{info:Leaks}  \\
 348  \> \ct{SURF ... Cannot set the same ZONE for each leakage path.} \> Section~\ref{info:Leaks}  \\
 349  \> \ct{SURF ... LEAK_PATH greater than number of ZONEs.} \> Section~\ref{info:Leaks}  \\
 350  \> \ct{SURF ... needs a THICKNESS.} \> Section~\ref{info:GEOMETRY}  \\
@@ -14392,6 +14435,9 @@ Keyword             & Type     & Description                      & Units       
 732 \> \ct{GEOM ID=, Opposite normals on triangles sharing edge with ...} \> Section~\ref{triangulated_surfaces_quality} \\
 733 \> \ct{GEOM ID=, Open geometry at edge with nodes ...} \> Section~\ref{triangulated_surfaces_quality} \\
 734 \> \ct{Mismatched mesh boundary location between meshes ...} \> Section~\ref{info:GEOM_Basics} \\
+735 \> \ct{GEOM ... MULT_ID ... not found.} \> Section~\ref{info:geom_mult} \\
+736 \> \ct{GEOM ... requires equal lower and upper DXB increments ...} \> Section~\ref{info:geom_mult} \\
+737 \> \ct{GEOM ... cannot use a singular MOVE with MULT.} \> Section~\ref{info:geom_mult} \\
 \>                                                                                \>                          \\
 801 \> \ct{VENT ... cannot use MULT_ID because it involves HVAC.} \> Section~\ref{info:HVAC} \\
 802 \> \ct{VENT ... needs an explicit ID because it involves HVAC.} \> Section~\ref{info:HVAC} \\
@@ -14453,12 +14499,11 @@ Keyword             & Type     & Description                      & Units       
 890 \> \ct{DEVC ... STATISTICS is not recognized.} \> Section~\ref{info:statistics} \\
 891 \> \ct{DEVC ... HVAC outputs specified with no HVAC inputs.} \> Section~\ref{info:HVAC} \\
 892 \> \ct{DEVC ... or PROP ... must have a QUANTITY.} \> Section~\ref{info:HVAC} \\
-893 \> \ct{DEVC ... QUANTITY ... requires XB coordinates.} \> Section~\ref{info:statistics} \\
 894 \> \ct{DEVC ... uses invalid solid phase SPATIAL_STATISTIC.} \> Section~\ref{info:statistics} \\
 895 \> \ct{DEVC ... uses invalid gas phase SPATIAL_STATISTIC.} \> Section~\ref{info:statistics} \\
 896 \> \ct{DEVC ... requires XB for SPATIAL_STATISTIC.} \> Section~\ref{info:statistics} \\
 897 \> \ct{DEVC ... NODE 1 = NODE 2.} \> Section~\ref{info:hvacoutputquantities} \\
-898 \> \ct{DEVC ... should not use XYZ or XB for an HVAC output QUANTITY.} \> Section~\ref{info:hvacoutputquantities} \\
+898 \> \ct{DEVC ... do not use XYZ or XB for an HVAC or CONTROL output QUANTITY.} \> Section~\ref{info:hvacoutputquantities} \\
 899 \> \ct{DEVC ... ID should not contain a comma.} \> Section~\ref{info:DEVC} \\
 \>                                                                                \>                          \\
 901 \> \ct{CTRL ... must have a FUNCTION_TYPE.} \> Section~\ref{info:basic_control} \\
@@ -14553,6 +14598,9 @@ Keyword             & Type     & Description                      & Units       
 \> \ct{EXTERNAL_HEARTBEAT_FILENAME is set, both must be set.} \\
 \\
 1054 \> \ct{On MULT, must set DX if I_UPPER-I_LOWER>0, etc.} \> Section~\ref{info:MULT} \\
+1056 \> \ct{MULT ... MOVE_ID ... not found.} \> Section~\ref{info:geom_mult} \\
+1057 \> \ct{MULT ... invalid index ranges or parameters with MOVE_ID.} \> Section~\ref{info:geom_mult} \\
+1058 \> \ct{MULT ... with MOVE_ID ... is only supported on GEOM.} \> Section~\ref{info:geom_mult} \\
 \end{tabbing}
 
 
@@ -14594,7 +14642,7 @@ If a compiled version of FDS exists for the machine on which the calculation is 
 
 Table~\ref{tab:sourcefiles} lists the files that make up the FDS source code. Files with the ``.f90'' suffix contain free-form Fortran~90 instructions conforming to the ANSI and ISO standards (2018 edition). A \ct{makefile} is available in the \href{https://github.com/firemodels/fds/tree/master/Build}{Build directory of the FDS GitHub repository} that contains platform specific options for compilation. Note the following:
 \begin{itemize}
-\item The source code consists entirely of Fortran statements organized into 32 files. Some compilers have a standard optimization level, plus various degrees of ``aggressive'' optimization. Be cautious in using the highest levels of optimization.
+\item The source code consists entirely of Fortran statements organized into 33 files. Some compilers have a standard optimization level, plus various degrees of ``aggressive'' optimization. Be cautious in using the highest levels of optimization.
 \item To compile FDS, you need a Fortran compiler (2018 or greater) and MPI libraries.
 \item To compile routines for the ULMAT and UGLMAT pressure solvers, Intel Math Kernel Libraries (MKL) are required.
 \item To compile routines for the HYPRE (iterative linear solvers), the HYPRE Library \cite{HYPRE} from Lawrence Livermore National Laboratory is required.
@@ -14641,6 +14689,7 @@ Table~\ref{tab:sourcefiles} lists the files that make up the FDS source code. Fi
         \ct{type.f90}   & Derived type definitions \\ \hline
         \ct{vege.f90}   & Experimental vegetation model \\ \hline
         \ct{velo.f90}   & Momentum equations \\ \hline
+        \ct{vers.f90}   & Version, git hashes, etc. \\ \hline
         \ct{wall.f90}   & Wall boundary conditions \\ \hline
     \end{tabular}
 \end{center}
