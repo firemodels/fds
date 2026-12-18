@@ -27,7 +27,7 @@ for i in range(1, 5):  # Loop from 1 to 4 (inclusive)
     M1 = pd.read_csv(datafile + '_devc.csv', sep=',', skiprows=1)
     M2 = pd.read_csv(datafile + '_line.csv', sep=',', skiprows=1)
 
-    z_r = 10.
+    z_r = {1: 20., 2: 20., 3: 10., 4: 10.}[i]
     u_r = M1[f'u_{z_r:.0f}'].iloc[-1]
     T_r = M1[f'T_{z_r:.0f}'].iloc[-1] + 273.15
 

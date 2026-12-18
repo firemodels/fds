@@ -2280,7 +2280,7 @@ EDGE_LOOP: DO IE=1,EDGE_COUNT(NM)
                IF(VENTS(WCM%VENT_INDEX)%NODE_INDEX>0 .AND. WCM_B1%U_NORMAL_S >= 0._EB) VELOCITY_BC_INDEX=FREE_SLIP_BC
             ENDIF
             IF (SYNTHETIC_EDDY_METHOD)         VELOCITY_BC_INDEX=NO_SLIP_BC
-            IF (SF%ROUGHNESS>=1._EB/WCM_B1%RDN) VELOCITY_BC_INDEX=NO_SLIP_BC
+            IF (SF%ROUGHNESS>0.5_EB/WCM_B1%RDN) VELOCITY_BC_INDEX=NO_SLIP_BC ! see Basu et al. BLM 2017
 
             ! Compute the viscosity by averaging the two adjacent gas cells
 
