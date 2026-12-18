@@ -4616,7 +4616,8 @@ BAND_LOOP: DO IBND = 1,NUMBER_SPECTRAL_BANDS
                   TOTAL_P = PBAR(K,PRESSURE_ZONE(I,J,K)) + RHO(I,J,K)*(H(I,J,K)-KRES(I,J,K))    ! Total pressure
                   PARTIAL_P = TOTAL_P*(X_H2O + X_CO2)/P_STP                                     ! Partial press of the CO2-H2O mixture
                   BBF = A_WSGG(TMP(I,J,K),MOL_RAT,IBND)                                         ! Temp coefficient for the jth gas
-                  CALL GET_MASS_FRACTION(Z_ARRAY,SOOT_INDEX,SOOT_MASS_FRACTION)
+                  SOOT_MASS_FRACTION = 0._EB
+                  IF (SOOT_INDEX>0) CALL GET_MASS_FRACTION(Z_ARRAY,SOOT_INDEX,SOOT_MASS_FRACTION)
 
                   KAPPA_GAS(I,J,K) = KAPPA_WSGG(X_H2O, X_CO2,MOL_RAT,PARTIAL_P,IBND) + &
                                      KAPPA_SOOT(RHO(I,J,K)*SOOT_MASS_FRACTION,TMP(I,J,K))       ! Absorp coeff for the jth gas
@@ -4804,6 +4805,13 @@ BAND_LOOP: DO IBND = 1,NUMBER_SPECTRAL_BANDS
             B1 => BOUNDARY_PROP1(CFA%B1_INDEX)
             BC    => BOUNDARY_COORD(CFA%BC_INDEX)
             IF (WIDE_BAND_MODEL) BBF = BLACKBODY_FRACTION(WL_LOW(IBND),WL_HIGH(IBND),B1%TMP_F)
+            IF (WSGG_MODEL) THEN
+               Z_ARRAY(1:N_TRACKED_SPECIES) = ZZ(BC%IIG,BC%JJG,BC%KKG,1:N_TRACKED_SPECIES)
+               R_MIXTURE = RSUM(BC%IIG,BC%JJG,BC%KKG)
+               MOL_RAT = GET_VOLUME_FRACTION(H2O_INDEX,Z_ARRAY,R_MIXTURE)/&
+                  (GET_VOLUME_FRACTION(CO2_INDEX,Z_ARRAY,R_MIXTURE) + TWENTY_EPSILON_EB)
+               BBF = A_WSGG(B1%TMP_F,MOL_RAT,IBND)
+            ENDIF
             SF => SURFACE(CFA%SURF_INDEX)
             OUTRAD_F(ICF) = BBF*RPI*B1%Q_RAD_OUT
          ENDDO
@@ -5340,16 +5348,6 @@ BAND_LOOP: DO IBND = 1,NUMBER_SPECTRAL_BANDS
                BR%BAND(IBND)%ILW(N) = IL(BC%IIG,BC%JJG,BC%KKG)
                INRAD_F(ICF) = INRAD_F(ICF) - DLF * BR%BAND(IBND)%ILW(N) ! update incoming rad, step 2
             ENDDO CFACE_LOOP2
-            CFACE_LOOP3: DO ICF=INTERNAL_CFACE_CELLS_LB+1,INTERNAL_CFACE_CELLS_LB+N_INTERNAL_CFACE_CELLS
-               CFA => CFACE(ICF)
-               IF (CFA%BOUNDARY_TYPE==NULL_BOUNDARY) CYCLE CFACE_LOOP3
-               BC => BOUNDARY_COORD(CFA%BC_INDEX)
-               DLF = DOT_PRODUCT(GET_CFACE_RAD_NVEC(CFA),DLA) ! face normal * radiation angle
-               IF (DLF>=0._EB) CYCLE CFACE_LOOP3      ! outgoing
-               BR  => BOUNDARY_RADIA(CFA%BR_INDEX)
-               BC => BOUNDARY_COORD(CFA%BC_INDEX)
-               BR%BAND(IBND)%ILW(ANGLE_INC_COUNTER) = BR%BAND(IBND)%ILW(ANGLE_INC_COUNTER) - DLF*IL(BC%IIG,BC%JJG,BC%KKG)
-            ENDDO CFACE_LOOP3
             ! ENDIF
 
             ! Calculate integrated intensity UIID
