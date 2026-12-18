@@ -197,6 +197,7 @@ $QFDS -d Complex_Geometry geom_bar_blowing_suction_30deg_N20.fds
 $QFDS -d Complex_Geometry geom_bar_blowing_suction_tilted_N20.fds
 $QFDS -d Complex_Geometry gable_building_wind_45deg_N32_1mesh.fds
 $QFDS -p 8 -d Complex_Geometry gable_building_wind_45deg_N32_8mesh.fds
+$QFDS -d Complex_Geometry geom_tmp_gas_front.fds
 
 $QFDS -d Controls activate_vents.fds
 $QFDS -d Controls bi_dir.fds
