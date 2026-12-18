@@ -7686,16 +7686,20 @@ In this next example, ground vegetation with the same properties as the previous
 \subsection{Vegetation Radiation Absorption}
 \label{ground_vegetation_radi}
 
-In this next example, ground vegetation lines the floors of two unit cubes with hot ceilings and cold floors. The walls are \ct{MIRROR} boundaries so that the ceiling and floor can be taken as infinitely wide parallel plates. The height of the vegetation is $\delta=0.05$~m, and the grid size in the simulation is 5~cm.  Particles model the vegetation in one cube; the Boundary Fuel Model is applied in the other. The surface area to volume ratio of the vegetation, $\sigma_{\rm v}=3092$~\unit{\per\meter}, the packing ratio, $\beta=0.02$, and the shape factor, $C_{\rm s}$=0.25. The ceiling temperature, $T_{\rm c}=993$~K; the floor temperature, $T_{\rm f}=293$~K. The emissivity of both surfaces is 1. The radiation absorption coefficient is $\kappa \equiv C_{\rm s} \sigma_{\rm v} \beta=15.46$~\unit{\per\meter}. Using the third-order exponential integral function, $E_3$, the expected heat flux to the floor is~\cite{Siegel:1}:
+In this next example, ground vegetation lines the floors of two unit cubes with hot ceilings and cold floors. The walls are \ct{MIRROR} boundaries so that the ceiling and floor can be taken as infinitely wide parallel plates. The height of the vegetation is $\delta=0.05$~m, and the grid size in the simulation is 2.5~cm. Particles model the vegetation in one cube; the Boundary Fuel Model is applied in the other. The surface area to volume ratio of the vegetation is $\sigma_{\rm v}=3092$~\unit{\per\meter}, the packing ratio is $\beta=0.02$, and the shape factor is $C_{\rm s}=0.25$. The ceiling temperature is $T_{\rm c}=973.15$~K (700~\unit{\degreeCelsius}), and the floor temperature is $T_{\rm f}=293.15$~K. The vegetation is initially at $T_{\rm v}=293.15$~K, and its large specific heat limits its temperature change during the 1~s simulation. The emissivities of the ceiling, floor, and vegetation are 1. The radiation absorption coefficient is $\kappa \equiv C_{\rm s} \sigma_{\rm v} \beta=15.46$~\unit{\per\meter}.
+
+Taking the vegetation to be isothermal at its initial temperature, the expected incident radiative heat flux at the floor is~\cite{Siegel:1}:
 \be
-\dq'' = 2 \, \sigma T_{\rm c}^4 \, E_3(\kappa\delta) - \sigma T_{\rm f}^4 \left(1-2 \, E_3(\kappa\delta) \right) = 15.52 \; \unit{kW/m^2}
+\dq_{\rm inc}'' = 2 \, \sigma T_{\rm c}^4 \, E_3(\kappa\delta) + \sigma T_{\rm v}^4 \left(1-2 \, E_3(\kappa\delta) \right) \approx 15.54 \; \unit{kW/m^2}
 \ee
-The results are shown in Fig.~\ref{ground_vegetation_radi_fig}. The Lagrangian particles that represent the vegetation only occupy two layers of grid cells; thus, the radiation absorption calculation has some error. In the case of the Boundary Fuel Model the error originates from the use of the "two-flux" model for internal radiation in the fuel (see the FDS Technical Reference Guide~\cite{FDS_Math_Guide}).
+where $E_3$ is the third-order exponential integral function. The first term represents ceiling radiation transmitted through the vegetation, and the second represents radiation emitted by the vegetation toward the floor. The \ct{INCIDENT HEAT FLUX} devices report this incoming radiative flux, without subtracting emission from the floor or adding convection.
+
+The results are shown in Fig.~\ref{ground_vegetation_radi_fig}. The Lagrangian particles that represent the vegetation occupy two layers of grid cells. The Boundary Fuel Model uses a two-flux approximation for radiation within the vegetation (see the FDS Technical Reference Guide~\cite{FDS_Math_Guide}).
 
 \begin{figure}[ht]
     \centering
     \includegraphics[width=3.2in]{SCRIPT_FIGURES/ground_vegetation_radi_HF}
-    \caption[Results of the \ct{ground_vegetation_radi} test case]{Heat flux penetrating a patch of ground vegetation.}
+    \caption[Results of the \ct{ground_vegetation_radi} test case]{Incident radiative heat flux at the floor beneath a patch of ground vegetation.}
     \label{ground_vegetation_radi_fig}
 \end{figure}
 
