@@ -10349,28 +10349,30 @@ END SUBROUTINE READ_PRES
 
 SUBROUTINE READ_RADI
 
+USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_IS_FINITE
 USE RADCONS
 REAL(EB) :: BAND_LIMITS(MAX_NUMBER_SPECTRAL_BANDS+1)
 LOGICAL :: OPTICALLY_THIN
-NAMELIST /RADI/ ANGLE_INCREMENT,BAND_LIMITS,C_MAX,C_MIN,INITIAL_RADIATION_ITERATIONS,KAPPA0,&
-                MIE_MINIMUM_DIAMETER,MIE_MAXIMUM_DIAMETER,MIE_NDG,NMIEANG,NUMBER_RADIATION_ANGLES,&
+CHARACTER(LABEL_LENGTH) :: DIFFERENCING_SCHEME
+NAMELIST /RADI/ ANGLE_INCREMENT,BAND_LIMITS,C_MAX,C_MIN,DIFFERENCING_SCHEME,INITIAL_RADIATION_ITERATIONS,KAPPA0,&
+                KBA_SWEEP,MIE_MINIMUM_DIAMETER,MIE_MAXIMUM_DIAMETER,MIE_NDG,NMIEANG,NUMBER_RADIATION_ANGLES,&
                 OPTICALLY_THIN,PATH_LENGTH,QR_CLIP,RADIATION,RADIATION_ITERATIONS,RADTMP,RANDOM_ROTATION,&
-                TIME_STEP_INCREMENT,WIDE_BAND_MODEL,WSGG_MODEL
+                TIME_STEP_INCREMENT,WIDE_BAND_MODEL,WSGG_MODEL,RADIATION_AVERAGE,&
+                RADIATION_SMOOTHING_FACTOR,RADIATION_SMOOTHING_TIME,&
+                DYNAMIC_RAD_AVERAGE,DYNAMIC_RAD_AVERAGE_DELTA
 
 REAL(EB) THETALOW,THETAUP
-INTEGER  NRA,N
+INTEGER  NRA,N,I_READ
 
 ! Set default values
 
 BAND_LIMITS(:) = -1._EB
 
 INITIAL_RADIATION_ITERATIONS = 3
-NUMBER_RADIATION_ANGLES = 100
-TIME_STEP_INCREMENT     = 3
-IF (TWO_D) THEN
-   NUMBER_RADIATION_ANGLES = 60
-   TIME_STEP_INCREMENT     = 2
-ENDIF
+RADIATION_SMOOTHING_FACTOR = -1._EB  ! not specified
+RADIATION_SMOOTHING_TIME = -1._EB
+DYNAMIC_RAD_AVERAGE = .FALSE.
+DYNAMIC_RAD_AVERAGE_DELTA = 0.05_EB
 
 KAPPA0               = -10._EB
 RADTMP               = 900._EB
@@ -10383,24 +10385,121 @@ MIE_MAXIMUM_DIAMETER = 0._EB
 MIE_MINIMUM_DIAMETER = 0._EB
 MIE_NDG              = 50
 OPTICALLY_THIN       = .FALSE.
+DIFFERENCING_SCHEME  = 'null'   ! if not given: EXPONENTIAL with random rotation, STEP without (below)
+KBA_SWEEP            = .TRUE.   ! on by default; off if the user sets KBA_SWEEP=F, and for 2D and cylindrical cases
+RANDOM_ROTATION      = .TRUE.   ! on by default; off if the user sets it to F, and for 2D and cylindrical cases
 
-! Read radiation parameters
+! Read radiation parameters twice: the first read gives RANDOM_ROTATION, which sets the defaults below, and the second
+! read restores the values given by the user. Random rotation is not available for 2D and cylindrical cases.
 
-REWIND(LU_INPUT) ; INPUT_FILE_LINE_NUMBER = 0
-READ_LOOP: DO
-   CALL CHECKREAD('RADI',LU_INPUT,IOS)  ; IF (STOP_STATUS==SETUP_STOP) RETURN
-   IF (IOS==1) EXIT READ_LOOP
-   READ(LU_INPUT,RADI,END=23,ERR=24,IOSTAT=IOS)
-   24 IF (IOS>0) THEN
-      CALL SHUTDOWN('ERROR(101): Problem with RADI line') ; RETURN
+DO I_READ=1,2
+   REWIND(LU_INPUT) ; INPUT_FILE_LINE_NUMBER = 0
+   READ_LOOP: DO
+      CALL CHECKREAD('RADI',LU_INPUT,IOS)  ; IF (STOP_STATUS==SETUP_STOP) RETURN
+      IF (IOS==1) EXIT READ_LOOP
+      READ(LU_INPUT,RADI,END=23,ERR=24,IOSTAT=IOS)
+      24 IF (IOS>0) THEN
+         CALL SHUTDOWN('ERROR(101): Problem with RADI line') ; RETURN
+      ENDIF
+   ENDDO READ_LOOP
+   23 REWIND(LU_INPUT) ; INPUT_FILE_LINE_NUMBER = 0
+   IF (TWO_D .OR. CYLINDRICAL) RANDOM_ROTATION = .FALSE.
+   IF (I_READ==2) EXIT
+   ! With random rotation: running average and 24 angles (4 polar bands of 4,8,8,4). Without: no running average and
+   ! 100 angles (60 in 2D), as before random rotation. ANGLE_INCREMENT is set below.
+   RADIATION_AVERAGE = RANDOM_ROTATION
+   IF (RANDOM_ROTATION) THEN
+      NUMBER_RADIATION_ANGLES = 24
+      TIME_STEP_INCREMENT     = 3
+   ELSEIF (TWO_D) THEN
+      NUMBER_RADIATION_ANGLES = 60
+      TIME_STEP_INCREMENT     = 2
+   ELSE
+      NUMBER_RADIATION_ANGLES = 100
+      TIME_STEP_INCREMENT     = 3
    ENDIF
-ENDDO READ_LOOP
-23 REWIND(LU_INPUT) ; INPUT_FILE_LINE_NUMBER = 0
+ENDDO
 
 ! A few conversions
 
+! The running average (EXPONENTIAL filter, f = 0.99833) is on by default with random rotation. If it is off, the reason
+! is written to .out and the parameters of the running average are ignored, with a warning.
+
+IF (.NOT.RADIATION_AVERAGE) THEN
+   RADIATION_AVERAGE_OFF_REASON = 'RADIATION_AVERAGE=F'
+   IF (.NOT.RANDOM_ROTATION) RADIATION_AVERAGE_OFF_REASON = 'no random rotation'
+   IF (RADIATION .AND. (DYNAMIC_RAD_AVERAGE .OR. DYNAMIC_RAD_AVERAGE_DELTA/=0.05_EB .OR. &
+       RADIATION_SMOOTHING_FACTOR>=0._EB .OR. RADIATION_SMOOTHING_TIME>0._EB)) THEN
+      WRITE(MESSAGE,'(A)') 'WARNING: RADIATION_AVERAGE is off; DYNAMIC_RAD_AVERAGE and '//&
+                           'RADIATION_SMOOTHING_FACTOR/TIME are ignored.'
+      IF (MY_RANK==0) WRITE(LU_ERR,'(A)') TRIM(MESSAGE)
+   ENDIF
+   DYNAMIC_RAD_AVERAGE = .FALSE. ; DYNAMIC_RAD_AVERAGE_DELTA = 0.05_EB
+   RADIATION_SMOOTHING_FACTOR = -1._EB ; RADIATION_SMOOTHING_TIME = -1._EB
+ENDIF
+IF (.NOT.RADIATION) RADIATION_AVERAGE = .FALSE.
+IF (.NOT.IEEE_IS_FINITE(RADIATION_SMOOTHING_FACTOR) .OR. .NOT.IEEE_IS_FINITE(RADIATION_SMOOTHING_TIME)) THEN
+   CALL SHUTDOWN('ERROR: RADIATION_SMOOTHING_FACTOR and RADIATION_SMOOTHING_TIME must be finite.') ; RETURN
+ENDIF
+
+! As SMOOTHING_FACTOR and SMOOTHING_TIME on DEVC: M = f*M + (1-f)*x every time step, with f = RADIATION_SMOOTHING_FACTOR,
+! or f = MAX(0,1-dt/RADIATION_SMOOTHING_TIME) if a smoothing time is given. If neither is given, f = 0.99833 (a memory
+! of about 600 radiation updates). The average is cumulative until its weight dt/(averaging time) falls to 1-f.
+! The filter has no effect if RADIATION_AVERAGE=F.
+IF (RADIATION_SMOOTHING_FACTOR>=1._EB) THEN
+   CALL SHUTDOWN('ERROR: RADIATION_SMOOTHING_FACTOR must be at least 0 and less than 1.') ; RETURN
+ENDIF
+IF (RADIATION_SMOOTHING_TIME>0._EB) RADIATION_SMOOTHING_TIME = RADIATION_SMOOTHING_TIME/TIME_SHRINK_FACTOR
+IF (RADIATION_SMOOTHING_FACTOR<0._EB) RADIATION_SMOOTHING_FACTOR = 0.99833_EB  ! used only without a smoothing time
+
+! DYNAMIC_RAD_AVERAGE: at each radiation update the weight is MAX(static weight, V/(1+V), 1-DELTA/D), with D the relative
+! difference between the averaged and the current total emission of the gas cells, solid surfaces and particles of all
+! meshes, and V the sum of the squared sample weights of the average (see SET_DYNAMIC_RADIATION_WEIGHT). The static weight
+! (smoothing time or factor) is the longest memory. The per-cell emission is needed, so the radiation terms are stored.
+
+IF (DYNAMIC_RAD_AVERAGE) THEN
+   IF (.NOT.IEEE_IS_FINITE(DYNAMIC_RAD_AVERAGE_DELTA) .OR. DYNAMIC_RAD_AVERAGE_DELTA<=0._EB) THEN
+      CALL SHUTDOWN('ERROR: DYNAMIC_RAD_AVERAGE_DELTA must be greater than 0.') ; RETURN
+   ENDIF
+   IF (RADIATION_AVERAGE) STORE_RADIATION_TERMS = .TRUE.
+ENDIF
+
+! KBA_SWEEP is the default for 3D Cartesian cases; otherwise, and if the user sets KBA_SWEEP=F, the standard radiation
+! exchange is used. The reason is written to the .out file.
+
+IF (.NOT.KBA_SWEEP) KBA_SWEEP_OFF_REASON = 'KBA_SWEEP=F'
+IF (.NOT.RADIATION) KBA_SWEEP = .FALSE.
+IF (KBA_SWEEP .AND. (TWO_D .OR. CYLINDRICAL)) THEN
+   KBA_SWEEP = .FALSE.
+   KBA_SWEEP_OFF_REASON = 'only available for 3D Cartesian cases'
+ENDIF
+
 RADTMP = RADTMP + TMPM
 QR_CLIP = QR_CLIP*1000._EB  ! kW/m3 to W/m3
+
+! Spatial differencing scheme for the FVM radiation solver. A scheme given by the user is used as given; otherwise
+! EXPONENTIAL with random rotation and STEP without.
+
+IF (DIFFERENCING_SCHEME=='null') THEN
+   IF (RANDOM_ROTATION) THEN
+      DIFFERENCING_SCHEME = 'EXPONENTIAL'
+   ELSE
+      DIFFERENCING_SCHEME = 'STEP'
+   ENDIF
+ENDIF
+
+SELECT CASE (TRIM(DIFFERENCING_SCHEME))
+   CASE ('STEP')
+      RAD_DIFF_SCHEME = 1
+   CASE ('DIAMOND')
+      RAD_DIFF_SCHEME = 2
+   CASE ('EXPONENTIAL')
+      RAD_DIFF_SCHEME = 3
+   CASE DEFAULT
+      WRITE(MESSAGE,'(A,A,A)') 'ERROR: DIFFERENCING_SCHEME, ',TRIM(DIFFERENCING_SCHEME),&
+                               ', is not recognized. Use STEP, DIAMOND, or EXPONENTIAL.'
+      CALL SHUTDOWN(MESSAGE) ; RETURN
+END SELECT
 
 ! Optically-thin limit
 
@@ -10425,7 +10524,8 @@ ELSEIF (WSGG_MODEL) THEN
    UIIDIM=NUMBER_SPECTRAL_BANDS
 ELSE
    NUMBER_SPECTRAL_BANDS = 1
-   IF (ANGLE_INCREMENT < 0) ANGLE_INCREMENT = MAX(1,MIN(5,NUMBER_RADIATION_ANGLES/15))
+   IF (ANGLE_INCREMENT < 0 .AND. .NOT.RANDOM_ROTATION) ANGLE_INCREMENT = MAX(1,MIN(5,NUMBER_RADIATION_ANGLES/15))
+   IF (ANGLE_INCREMENT < 0) ANGLE_INCREMENT = 1
    UIIDIM = ANGLE_INCREMENT
 ENDIF
 

@@ -43,10 +43,10 @@ for n in range(10):
     if not os.path.exists(infile[n]):
         print(f'Error: File {infile[n]} does not exist. Skipping case.')
     else:
-        # Read CSV file starting from the 4th row
+        # Read CSV file starting from the 4th row; take the last row (running average of the incident flux)
         data = pd.read_csv(infile[n], skiprows=3, header=None)
-        t = data.iloc[0, 0]
-        flux[:, n] = data.iloc[0, 1:21].values
+        t = data.iloc[-1, 0]
+        flux[:, n] = data.iloc[-1, 1:21].values
 
 # Output file
 filename = f'{dir}radiation_box_devc.csv'
