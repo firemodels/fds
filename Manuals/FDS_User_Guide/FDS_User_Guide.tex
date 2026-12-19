@@ -5899,7 +5899,7 @@ where $N_\Omega$ should be between 5 and 10.
 
 The frequency of calls to the radiation solver can be changed from every 3 time steps with an integer called \ct{TIME_STEP_INCREMENT}. The increment over which the angles are updated can be changed from 5 with the integer called \ct{ANGLE_INCREMENT}. If \ct{TIME_STEP_INCREMENT} and \ct{ANGLE_INCREMENT} are both set to 1, the radiation field is completely updated in a single time step, but the cost of the calculation increases significantly. By default, the radiation transport equation is fully updated every 15 time steps. Given the relatively small time steps typically dictated by the CFL constraint, 15 time steps is usually still a relatively short interval of time. Increasing the temporal resolution of the radiation solver rarely adds to the overall accuracy of the calculation. Spatial resolution is far more important.
 
-%Additionally, to mitigate ray effects in the wall radiative heat flux, the option \ct{RANDOM_ROTATION} randomly rotates the local meridian ($x$), azimuthal ($y$), and axial ($z$) coordinate system used to define the angular coordinates $\theta$ and $\phi$. If \ct{RANDOM_ROTATION} is true, this rotation is performed after each complete sweep of the angular directions.
+Additionally, to mitigate ray effects in the wall radiative heat flux, the option \ct{RANDOM_ROTATION} randomly rotates the local meridian ($x$), azimuthal ($y$), and axial ($z$) coordinate system used to define the angular coordinates $\theta$ and $\phi$. If \ct{RANDOM_ROTATION} is true, this rotation is performed after each complete sweep of the angular directions. Random rotation is the default for 3D Cartesian cases; it is not available for 2D and cylindrical cases. With random rotation, the radiation field is averaged over time (\ct{RADIATION_AVERAGE=T}), and the defaults are 24 angles, all updated together (\ct{ANGLE_INCREMENT=1}). With \ct{RANDOM_ROTATION=F}, the running average is off and the defaults given above apply. \ct{RADIATION_AVERAGE} can be set directly to override its default; when it is off, the parameters of the running average are ignored, with a warning.
 
 If you are using multiple meshes, the radiation solver cannot transfer energy from mesh to mesh within a single time step. If you notice an obvious delay in the propagation of radiative intensity from one mesh to another, you can increase the number of times the radiative intensity is updated within a single time step using \ct{RADIATION_ITERATIONS}, which is 1 by default. You rarely need to do this, unless it is obvious from the animation of various slice files.
 
@@ -13315,7 +13315,7 @@ Keyword                            & Type         & Description                 
 \hline
 Keyword                            & Type         & Description                          & Units           & Default   \\ \hline  \hline
 \endhead
-\ct{ANGLE_INCREMENT}               & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 5              \\ \hline
+\ct{ANGLE_INCREMENT}               & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 1\,(rotation),5\,(3D),4\,(2D) \\ \hline
 \ct{BAND_LIMITS}                   & Real Array   & Section~\ref{info:RADI_Wide_Band}    & \unit{\micro m} &                \\ \hline
 \ct{C_MAX}                         & Real         & Section~\ref{info:RTE_Source_Correction} &                 & 100            \\ \hline
 \ct{C_MIN}                         & Real         & Section~\ref{info:RTE_Source_Correction} &                 & 0.1            \\ \hline
@@ -13325,14 +13325,15 @@ Keyword                            & Type         & Description                 
 \ct{MIE_MAXIMUM_DIAMETER}          & Real         & Section~\ref{info:RADI_Two_Phase}    & \unit{\micro m} & 1.5$\times D$  \\ \hline
 \ct{MIE_NDG}                       & Integer      & Section~\ref{info:RADI_Two_Phase}    &                 & 50             \\ \hline
 \ct{NMIEANG}                       & Integer      & Section~\ref{info:RADI_Two_Phase}    &                 & 15             \\ \hline
-\ct{NUMBER_RADIATION_ANGLES}       & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 100\,(3D),60\,(2D) \\ \hline
+\ct{NUMBER_RADIATION_ANGLES}       & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 24\,(rotation),100\,(3D),60\,(2D) \\ \hline
 \ct{OPTICALLY_THIN}                & Logical      & Section~\ref{info:OPTICALLY_THIN}    &                 & \ct{F}  \\ \hline
 \ct{PATH_LENGTH}                   & Real         & Section~\ref{info:RadCal}            &   m             & 0.1            \\ \hline
 \ct{QR_CLIP}                       & Real         & Section~\ref{info:RTE_Source_Correction} & \unit{kW/m^3}   & 1              \\ \hline
 \ct{RADIATION}                     & Logical      & Section~\ref{info:radiation_off}     &                 & \ct{T}   \\ \hline
+\ct{RADIATION_AVERAGE}             & Logical      & Section~\ref{info:RADI_Resolution}   &                 & \ct{RANDOM_ROTATION} \\ \hline
 \ct{RADIATION_ITERATIONS}          & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 1              \\ \hline
 \ct{RADTMP}                        & Real         & Section~\ref{info:RADI_Two_Phase}    & \unit{\degreeCelsius} & 900            \\ \hline
-%\ct{RANDOM_ROTATION}              & Logical      & Section~\ref{info:RADI_Resolution}   &                 & \ct{F}  \\ \hline
+\ct{RANDOM_ROTATION}               & Logical      & Section~\ref{info:RADI_Resolution}   &                 & \ct{T}\,(3D),\ct{F}\,(2D) \\ \hline
 \ct{TIME_STEP_INCREMENT}           & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 3\,(3D),2\,(2D) \\ \hline
 \ct{WIDE_BAND_MODEL}               & Logical      & Section~\ref{info:RADI_Wide_Band}    &                 & \ct{F}  \\ \hline
 \ct{WSGG_MODEL}                    & Logical      & Section~\ref{info:RADI_WSGG}         &                 & \ct{F}  \\ \hline

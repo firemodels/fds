@@ -7,7 +7,7 @@ from a homogenous, infinitelly wide layer of radiating material.
 
 &MISC TMPA = 1000.0, Y_CO2_INFTY=0.,HUMIDITY=0./ 
 
-&TIME T_END=0.0001, DT = 0.0001  /
+&TIME T_END=0.0001, DT = 0.000001  /
 
 &RADI NUMBER_RADIATION_ANGLES=100   
       WIDE_BAND_MODEL = .TRUE. 

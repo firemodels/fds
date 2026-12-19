@@ -1,0 +1,21 @@
+&HEAD CHID='particle_external_flux', TITLE='External radiative flux on particles with and without an orientation' /
+
+&MESH IJK=10,10,10, XB=0.0,1.0,0.0,1.0,0.0,1.0 /
+
+&TIME T_END=0.1, DT=0.01, LOCK_TIME_STEP=.TRUE. /
+&MISC TMPA=20., GVEC=0.,0.,0., STRATIFICATION=.FALSE., NOISE=.FALSE. /
+
+The particles stay at ambient temperature, so the radiation they absorb from the surroundings equals their emission.
+
+&SURF ID='TARGET', TMP_FRONT=20., TAU_T=0., EXTERNAL_FLUX=50., TAU_EF=0., EMISSIVITY=0.9, THICKNESS=0.001, LENGTH=0.01, WIDTH=0.01 /
+
+&PART ID='oriented', SURF_ID='TARGET', STATIC=.TRUE., ORIENTATION=0.,0.,1. /
+&PART ID='not oriented', SURF_ID='TARGET', STATIC=.TRUE. /
+
+&INIT ID='p1', PART_ID='oriented',     XYZ=0.35,0.55,0.55, N_PARTICLES=1 /
+&INIT ID='p2', PART_ID='not oriented', XYZ=0.65,0.55,0.55, N_PARTICLES=1 /
+
+&DEVC ID='q oriented',     INIT_ID='p1', QUANTITY='RADIATIVE HEAT FLUX' /
+&DEVC ID='q not oriented', INIT_ID='p2', QUANTITY='RADIATIVE HEAT FLUX' /
+
+&TAIL /
