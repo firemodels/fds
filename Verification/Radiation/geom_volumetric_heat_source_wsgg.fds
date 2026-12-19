@@ -1,0 +1,22 @@
+&HEAD CHID='geom_volumetric_heat_source_wsgg', TITLE='Volumetric heat source around a GEOM, WSGG model' /
+
+&MESH IJK=10,10,10, XB=0.0,1.0,0.0,1.0,0.0,1.0 /
+
+&TIME T_END=0.1, DT=0.01, LOCK_TIME_STEP=.TRUE. /
+&MISC TMPA=20., GVEC=0.,0.,0., STRATIFICATION=.FALSE., NOISE=.FALSE. /
+&RADI WSGG_MODEL=.TRUE., RADIATION_ITERATIONS=2 /
+
+&SPEC ID='NITROGEN', BACKGROUND=.TRUE. /
+&SPEC ID='CARBON DIOXIDE' /
+&SPEC ID='WATER VAPOR' /
+
+The gas is transparent and all surfaces are black and at ambient temperature, so the radiative loss of the gas is the
+radiative fraction of the heat source.
+
+&SURF ID='COLD', TMP_FRONT=20., TAU_T=0., EMISSIVITY=1., HEAT_TRANSFER_COEFFICIENT=0., DEFAULT=.TRUE. /
+
+&INIT XB=0.2,0.8,0.2,0.8,0.2,0.8, HRRPUV=1000., RADIATIVE_FRACTION=0.35 /
+
+&GEOM ID='box', XB=0.42,0.58,0.42,0.58,0.42,0.58, SURF_ID='COLD' /
+
+&TAIL /

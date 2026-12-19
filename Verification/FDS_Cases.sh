@@ -594,13 +594,16 @@ $QFDS -d Pyrolysis matl_e_cons_9.fds
 $QFDS -d Radiation adiabatic_surface_temperature.fds
 $QFDS -d Radiation droplet_absorption_cart.fds
 $QFDS -d Radiation droplet_absorption_cyl.fds
+$QFDS -d Radiation droplet_isothermal_enclosure_wsgg.fds
 $QFDS -d Radiation emissivity.fds
 $QFDS -p 2 -d Radiation geom_rad.fds
 $QFDS -p 8 -d Radiation geom_rad_2.fds
 $QFDS -d Radiation geom_isothermal_enclosure.fds
 $QFDS -d Radiation geom_isothermal_enclosure_wsgg.fds
+$QFDS -d Radiation geom_volumetric_heat_source_wsgg.fds
 $QFDS -d Radiation hot_spheres.fds
 $QFDS -d Radiation part_attenuation.fds
+$QFDS -d Radiation particle_external_flux.fds
 $QFDS -d Radiation plate_view_factor_2D_30.fds
 $QFDS -d Radiation plate_view_factor_2D_60.fds
 $QFDS -d Radiation plate_view_factor_2D_100.fds
@@ -662,6 +665,7 @@ $QFDS -d Radiation target_test.fds
 $QFDS -d Radiation thermocouples.fds
 $QFDS -d Radiation TC_heating.fds
 $QFDS -d Radiation TC_view_factor.fds
+$QFDS -d Radiation volumetric_heat_source_wide_band.fds
 $QFDS -d Radiation wall_internal_radiation.fds
 $QFDS -d Radiation net_rad_1000_cgeom.fds
 $QFDS -d Radiation net_rad_1000_obst.fds

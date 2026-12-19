@@ -528,7 +528,7 @@ R50 = 0._EB
 
 BANDLOOP: DO IBND = 1,NSB
    !
-   IF (NSB == 1) THEN
+   IF (NSB==1 .OR. WSGG_MODEL) THEN  ! The gray gases of the WSGG model are not wavelength intervals
       NLAMBDALOW = 1
       NLAMBDAHIGH = NLMBDMIE
    ELSE
@@ -4713,9 +4713,9 @@ BAND_LOOP: DO IBND = 1,NUMBER_SPECTRAL_BANDS
          !$OMP END PARALLEL DO
       ENDIF
 
-      ! Add contribution to source term from a user-specified volumetric heat release rate
+      ! Add the radiative emission of a user-specified volumetric heat release rate to the source term
 
-      IF (INIT_HRRPUV) CALL ADD_VOLUMETRIC_HEAT_SOURCE(1)
+      IF (INIT_HRRPUV) CALL ADD_VOLUMETRIC_HEAT_SOURCE(1,IBND)
 
       ! Compute the added contribution of any condensed species
 
@@ -4723,6 +4723,12 @@ BAND_LOOP: DO IBND = 1,NUMBER_SPECTRAL_BANDS
 
          IF (NUMBER_SPECTRAL_BANDS==1) THEN
             BBF = 1._EB
+         ELSEIF (WSGG_MODEL) THEN
+            Z_ARRAY(1:N_TRACKED_SPECIES) = SPECIES_MIXTURE(1:N_TRACKED_SPECIES)%ZZ0
+            R_MIXTURE = RSUM0
+            MOL_RAT = GET_VOLUME_FRACTION(H2O_INDEX,Z_ARRAY,R_MIXTURE)/&
+               (GET_VOLUME_FRACTION(CO2_INDEX,Z_ARRAY,R_MIXTURE)+TWENTY_EPSILON_EB)
+            BBF = A_WSGG(RADTMP,MOL_RAT,IBND)
          ELSE
             BBF = BLACKBODY_FRACTION(WL_LOW(IBND),WL_HIGH(IBND),RADTMP)
          ENDIF
@@ -5524,6 +5530,10 @@ FINISH_LOOP: DO NM_LOOP=NM_FIRST,NM_LAST
 
    CALL SET_RADIATION_MESH(NM_LOOP)
 
+   ! Add a user-specified volumetric heat release rate to Q
+
+   IF (INIT_HRRPUV) CALL ADD_VOLUMETRIC_HEAT_SOURCE(0)
+
    ! Sum up intensities and compute incoming flux at open boundaries
 
    IF (UPDATE_INTENSITY) THEN
@@ -5624,7 +5634,7 @@ FINISH_LOOP: DO NM_LOOP=NM_FIRST,NM_LAST
                   ENDIF
                   B1%Q_RAD_IN = B1%Q_RAD_IN + B1%EMISSIVITY*WEIGH_CYL*SUMILW
                ENDDO
-               B1%Q_RAD_IN = B1%Q_RAD_IN + EFLUX
+               B1%Q_RAD_IN = B1%Q_RAD_IN + B1%EMISSIVITY*EFLUX
                ! Running average: the directional flux of a target fixed in space and orientation is averaged like the
                ! incident flux of a wall. A moving particle or a ramped orientation gets the current directional flux.
                IF (DT_AVG>=0._EB .AND. (LPC%STATIC .OR. LPC%MASSLESS_TARGET) .AND. .NOT.LP%EMBER .AND. &
@@ -5689,23 +5699,30 @@ END SUBROUTINE CALC_PARTICLE_TEMP_ORIENTATION
 
 
 
-!> \brief Add user-specified HRRPUV to the heat release rate term, Q
-!> \param MODE Indicator of whether volumetric heat release rate, HRRPUV, is to be added to or subtracted from Q
+!> \brief Add user-specified HRRPUV to the heat release rate term, Q, or its radiative emission to the source term of the RTE
+!> \param MODE Indicator of what is done with the user-specified volumetric heat release rate, HRRPUV
+!> \param IBND Index of the spectral band, needed if MODE=1
 !> \details If MODE=0, add the user-specified volumetric HRRPUV to the total, Q (W/m3)
-!> \details If MODE=1, add the user-specified volumetric HRRPUV to the total, Q (W/m3), and add radiative emission
+!> \details If MODE=1, add the radiative emission of the user-specified volumetric HRRPUV in band IBND to KFST4_GAS (W/m3)
 !> \details If MODE=2, subtract the user-specified volumetric HRRPUV from the total, Q (W/m3)
 
-SUBROUTINE ADD_VOLUMETRIC_HEAT_SOURCE(MODE)
+SUBROUTINE ADD_VOLUMETRIC_HEAT_SOURCE(MODE,IBND)
 
 USE CC_SCALARS, ONLY: GET_FV_CV_FOR_CUTCELL
 USE TYPES, ONLY: CC_CV_TYPE
+USE PHYSICAL_FUNCTIONS, ONLY: GET_VOLUME_FRACTION
 INTEGER, INTENT(IN) :: MODE
-REAL(EB) :: TIME_RAMP_FACTOR,RR
-INTEGER :: N,I,J,K,ICC,JCC
+INTEGER, INTENT(IN), OPTIONAL :: IBND
+REAL(EB) :: TIME_RAMP_FACTOR,RR,Q_SIGN,BBF,MOL_RAT,Z_ARRAY(N_TRACKED_SPECIES)
+INTEGER :: N,I,J,K,ICC,JCC,IG
 TYPE(INITIALIZATION_TYPE), POINTER :: IN
 TYPE(CC_CV_TYPE), POINTER :: CV
 
 IF (CC_IBM) CV => MESHES(NM)%FV%CV
+
+Q_SIGN = 1._EB
+IF (MODE==2) Q_SIGN = -1._EB
+BBF = 1._EB
 
 DO N=1,N_INIT
    IN => INITIALIZATION(N)
@@ -5725,24 +5742,31 @@ DO N=1,N_INIT
                   IF ((XC(I)-IN%X0)**2+(YC(J)-IN%Y0)**2>RR**2) CYCLE
             END SELECT
             IF (MODE==1) THEN
-               Q(I,J,K) = Q(I,J,K) + TIME_RAMP_FACTOR*IN%HRRPUV*IN%VOLUME_ADJUST(NM)
-               KFST4_GAS(I,J,K) = KFST4_GAS(I,J,K) + IN%CHI_R*TIME_RAMP_FACTOR*IN%HRRPUV*IN%VOLUME_ADJUST(NM)
-            ELSEIF (MODE==2) THEN
-               Q(I,J,K) = Q(I,J,K) - TIME_RAMP_FACTOR*IN%HRRPUV*IN%VOLUME_ADJUST(NM)
-            ELSE
-               Q(I,J,K) = Q(I,J,K) + TIME_RAMP_FACTOR*IN%HRRPUV*IN%VOLUME_ADJUST(NM)
-            ENDIF
-            ! handle HRRPUV initialization in cutcells
-            ! note: CC not yet connected to radiant fraction correction
-            CC_IBM_IF: IF (CC_IBM) THEN
-               IF (CCVAR(I,J,K,CC_CGSC) == CC_SOLID) EXIT CC_IBM_IF
-               IF (CCVAR(I,J,K,CC_IDCC) > 0) THEN ! we have a cutcell
-                  ICC=CCVAR(I,J,K,CC_IDCC)
-                  DO JCC=1,CUT_CELL(ICC)%NCELL
-                     CV%Q(CUT_CELL(ICC)%IG(JCC))=CV%Q(CUT_CELL(ICC)%IG(JCC))+TIME_RAMP_FACTOR*IN%HRRPUV
-                  ENDDO
+               ! The emission has the same fraction in each band as the emission of the reaction heat release rate
+               IF (WSGG_MODEL) THEN
+                  Z_ARRAY(1:N_TRACKED_SPECIES) = ZZ(I,J,K,1:N_TRACKED_SPECIES)
+                  MOL_RAT = GET_VOLUME_FRACTION(H2O_INDEX,Z_ARRAY,RSUM(I,J,K))/&
+                     (GET_VOLUME_FRACTION(CO2_INDEX,Z_ARRAY,RSUM(I,J,K)) + TWENTY_EPSILON_EB)
+                  BBF = A_WSGG(TMP(I,J,K),MOL_RAT,IBND)
+               ELSEIF (NUMBER_SPECTRAL_BANDS>1) THEN
+                  BBF = BLACKBODY_FRACTION(WL_LOW(IBND),WL_HIGH(IBND),TMP(I,J,K))
                ENDIF
-            ENDIF CC_IBM_IF
+               KFST4_GAS(I,J,K) = KFST4_GAS(I,J,K) + BBF*IN%CHI_R*TIME_RAMP_FACTOR*IN%HRRPUV*IN%VOLUME_ADJUST(NM)
+            ELSE
+               Q(I,J,K) = Q(I,J,K) + Q_SIGN*TIME_RAMP_FACTOR*IN%HRRPUV*IN%VOLUME_ADJUST(NM)
+               ! handle HRRPUV initialization in cutcells
+               ! note: CC not yet connected to radiant fraction correction
+               CC_IBM_IF: IF (CC_IBM) THEN
+                  IF (CCVAR(I,J,K,CC_CGSC) == CC_SOLID) EXIT CC_IBM_IF
+                  IF (CCVAR(I,J,K,CC_IDCC) > 0) THEN ! we have a cutcell
+                     ICC=CCVAR(I,J,K,CC_IDCC)
+                     DO JCC=1,CUT_CELL(ICC)%NCELL
+                        IG = CUT_CELL(ICC)%IG(JCC)
+                        IF (IG>0) CV%Q(IG) = CV%Q(IG) + Q_SIGN*TIME_RAMP_FACTOR*IN%HRRPUV*IN%VOLUME_ADJUST(NM)
+                     ENDDO
+                  ENDIF
+               ENDIF CC_IBM_IF
+            ENDIF
          ENDDO
       ENDDO
    ENDDO
