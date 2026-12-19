@@ -542,7 +542,7 @@ DO NN=1,N_HVAC_READ
          ELSE
             FAN(I_FAN)%FAN_TYPE = 2
          ENDIF
-         FAN%CURVE_TEMP = CURVE_TEMP+TMPM
+         FAN(I_FAN)%CURVE_TEMP = CURVE_TEMP+TMPM
 
       CASE('FILTER')
          I_FILTER = I_FILTER + 1
@@ -604,7 +604,7 @@ DO NN=1,N_HVAC_READ
          ENDIF
          IF (GEOM) THEN
             DN%GEOM = .TRUE.
-            IF (TRIM(DN%VENT_ID)=='AMBIENT') THEN
+            IF (TRIM(VENT_ID)=='AMBIENT') THEN
                WRITE(MESSAGE,'(A,A,A,I5)') 'ERROR(571): VENT_ID for leakage cannot be AMBIENT if GEOM is set. Leak ID:',TRIM(ID),&
                   ', HVAC line number:',NN
                CALL SHUTDOWN(MESSAGE); RETURN
@@ -637,7 +637,7 @@ DO NN=1,N_HVAC_READ
          DN%ID = VENT2_ID
          IF (GEOM2) THEN
             DN%GEOM = .TRUE.
-            IF (TRIM(DN%VENT_ID)=='AMBIENT') THEN
+            IF (TRIM(VENT2_ID)=='AMBIENT') THEN
                WRITE(MESSAGE,'(A,A,A,I5)') 'ERROR(572): VENT2_ID for leakage cannot be AMBIENT if GEOM2 is set. Leak ID:',&
                   TRIM(ID),', HVAC line number:',NN
                CALL SHUTDOWN(MESSAGE); RETURN
@@ -646,7 +646,6 @@ DO NN=1,N_HVAC_READ
             DN%VENT_ID = VENT2_ID
             DN%VENT=.TRUE.
          ENDIF
-         DN%VENT=.TRUE.
          DN%NETWORK_ID='LEAK'
          DN%READ_IN = .FALSE.
          DN%TRANSPORT_PARTICLES = TRANSPORT_PARTICLES
@@ -747,8 +746,8 @@ DO NN=1,N_HVAC_READ
    END SELECT
 ENDDO
 
-NODE_Z_MIN =  HUGE(EB)
-NODE_Z_MAX = -HUGE(EB)
+NODE_Z_MIN =  HUGE(1._EB)
+NODE_Z_MAX = -HUGE(1._EB)
 DO N=1,N_DUCTNODES
    NODE_Z_MIN = MIN(NODE_Z_MIN,DUCTNODE(N)%XYZ(3))
    NODE_Z_MAX = MAX(NODE_Z_MAX,DUCTNODE(N)%XYZ(3))
@@ -951,9 +950,10 @@ DUCT_LOOP: DO ND = 1, N_DUCTS
             DEALLOCATE(LAGRANGIAN_PARTICLE_CLASS)
             ALLOCATE(LAGRANGIAN_PARTICLE_CLASS(N_LAGRANGIAN_CLASSES+1))
             LAGRANGIAN_PARTICLE_CLASS(1:N_LAGRANGIAN_CLASSES) = TEMPALLOC(1:N_LAGRANGIAN_CLASSES)
+            DEALLOCATE(TEMPALLOC)
             N_LAGRANGIAN_CLASSES=N_LAGRANGIAN_CLASSES+1
+            DU%LPC_INDEX = N_LAGRANGIAN_CLASSES
          ENDIF
-         DU%LPC_INDEX = N_LAGRANGIAN_CLASSES
       ENDIF
    ENDIF
       ! Add stuff to initialize class as a duct particle
@@ -1094,7 +1094,7 @@ GEOM_IF: IF (N_GEOMETRY > 0 .AND. ANY(SURFACE%NODE_INDEX>0)) THEN
          XYZ_F(3,1:3) = G%VERTS((FI(3)-1)*3+1:(FI(3)-1)*3+3)
          AREA = SQRT(((XYZ_F(2,2)-XYZ_F(1,2))*(XYZ_F(3,3)-XYZ_F(1,3))-(XYZ_F(2,3)-XYZ_F(1,3))*(XYZ_F(3,2)-XYZ_F(1,2)))**2 + &
                      ((XYZ_F(2,3)-XYZ_F(1,3))*(XYZ_F(3,1)-XYZ_F(1,1))-(XYZ_F(2,1)-XYZ_F(1,1))*(XYZ_F(3,3)-XYZ_F(1,3)))**2 + &
-                     ((XYZ_F(2,1)-XYZ_F(1,1))*(XYZ_F(3,2)-XYZ_F(3,1))-(XYZ_F(2,2)-XYZ_F(1,2))*(XYZ_F(3,1)-XYZ_F(1,1)))**2) * 0.5_EB
+                     ((XYZ_F(2,1)-XYZ_F(1,1))*(XYZ_F(3,2)-XYZ_F(1,2))-(XYZ_F(2,2)-XYZ_F(1,2))*(XYZ_F(3,1)-XYZ_F(1,1)))**2) * 0.5_EB
          X = SUM(XYZ_F(:,1))*ONTH
          Y = SUM(XYZ_F(:,2))*ONTH
          Z = SUM(XYZ_F(:,3))*ONTH
@@ -1359,7 +1359,7 @@ NODE_LOOP: DO NN = 1, N_DUCTNODES
          IN => INITIALIZATION(N)
          IF (IN%VOLUME_FRACTIONS_SPECIFIED) THEN
             VF(2:N_TRACKED_SPECIES) = IN%VOLUME_FRACTION(2:N_TRACKED_SPECIES)
-            VF(1) = 1._EB - SUM(VF)
+            VF(1) = 1._EB - SUM(VF(2:N_TRACKED_SPECIES))
             DN%ZZ0 = VF(1:N_TRACKED_SPECIES)*SPECIES_MIXTURE(1:N_TRACKED_SPECIES)%MW / &
                                           SUM(VF(1:N_TRACKED_SPECIES)*SPECIES_MIXTURE(1:N_TRACKED_SPECIES)%MW)
          ELSEIF (IN%MASS_FRACTIONS_SPECIFIED) THEN
@@ -1378,6 +1378,7 @@ ENDDO NODE_LOOP
 T_USED(13)=T_USED(13)+CURRENT_TIME()-TNOW
 
 END SUBROUTINE INIT_DUCT_NODE
+
 
 !> \brief Updates the HVAC calculation for a timestep
 !>
@@ -1449,7 +1450,6 @@ FIRST_PASS_IF: IF (FIRST_PASS) THEN
       DUCTNODE(NN)%ZZ_OLD = DUCTNODE(NN)%ZZ
    ENDDO   
    CALL FIND_NETWORKS(CHANGE,T) ! calls determined fixed elements (which calls update fan for fixed fans)
-   CALL ADJUST_LEAKAGE_AREA
    IF (HVAC_QFAN .OR. HVAC_MASS_TRANSPORT) CALL FIND_DUCTRUNS(CHANGE)
 ELSE FIRST_PASS_IF !Not FIRST_PASS, reset variables to old solution
    WHERE (.NOT. DUCT%FIXED)
@@ -1539,6 +1539,7 @@ T_USED(13)=T_USED(13)+CURRENT_TIME()-TNOW
 
 END SUBROUTINE HVAC_CALC
 
+
 !> \brief Solves the HVAC matrix and extracts the solutions for duct velocity and node pressure.
 
 SUBROUTINE MATRIX_SOLVE
@@ -1576,6 +1577,7 @@ ENDDO
 
 END SUBROUTINE MATRIX_SOLVE
 
+
 !> \brief Iterates over the HVAC network updating node and duct quantities
 !> \details The routine loops over all ducts and nodes repeatedly. If a node has all of its upstream ducts updated
 !> or is a VENT inlet, then the node is updated along with its downstream ducts. The process is repeated until all ducts and
@@ -1589,7 +1591,8 @@ USE PHYSICAL_FUNCTIONS, ONLY: GET_SPECIFIC_GAS_CONSTANT,GET_ENTHALPY,GET_TEMPERA
 USE GLOBAL_CONSTANTS, ONLY: N_DUCTS,N_DUCTNODES,N_DUCTRUNS,N_TRACKED_SPECIES,HVAC_MASS_TRANSPORT,I_MAX_TEMP,CPBAR_Z,P_INF,NEW
 REAL(EB),INTENT(IN) :: DT
 REAL(EB) :: CPTSUM,DU_DX,ETOT,MFLOW,MSUM,MTOT,TGUESS,VFLOW,ZZ_GET(1:N_TRACKED_SPECIES),&
-            ZZSUM(1:N_TRACKED_SPECIES),ZZTOT(1:N_TRACKED_SPECIES),HGAS,ESUM_FILTER(1:N_TRACKED_SPECIES)
+            ZZSUM(1:N_TRACKED_SPECIES),ZZTOT(1:N_TRACKED_SPECIES),HGAS,ESUM_FILTER(1:N_TRACKED_SPECIES),&
+            FILTER_RATE(1:N_TRACKED_SPECIES)
 INTEGER :: NN,ND,NC,NR,NSS,ITMP,N_SUBSTEPS
 LOGICAL :: CYCLE_FLAG,SUB_CYCLE_FLAG,D_UPDATED(N_DUCTS),N_UPDATED(N_DUCTNODES),DR_NETWORK(N_DUCTRUNS)
 TYPE (DUCTNODE_TYPE), POINTER :: DN
@@ -1627,6 +1630,15 @@ HMT_IF: IF (HVAC_MASS_TRANSPORT) THEN
       DT_MT = DT/REAL(N_SUBSTEPS,EB)
       SUB_CYCLE_FLAG = .TRUE.
 
+      DO NN=1,DR%N_DUCTNODES
+         DN=>DUCTNODE(DR%NODE_INDEX(NN))
+         IF (DN%FILTER_INDEX > 0) THEN
+            DN%HMT_FILTER = .TRUE.
+            DN%FILTER_LOADING(:,2) = DN%FILTER_LOADING(:,1)
+            DN%FILTER_LOADING(:,3) = 0._EB
+         ENDIF
+      ENDDO
+      
       SUBSTEP_LOOP: DO NSS = 1, N_SUBSTEPS
          D_UPDATED = .FALSE.
          N_UPDATED = .FALSE.
@@ -1683,12 +1695,11 @@ HMT_IF: IF (HVAC_MASS_TRANSPORT) THEN
                ZZTOT = 0._EB
                TGUESS = 0._EB
                CPTSUM = 0
-               IF (DN%FILTER_INDEX > 0) THEN
-                  DN%HMT_FILTER = .TRUE.
-                  DN%FILTER_LOADING(:,3) = 0._EB
-                  DN%FILTER_LOADING(:,2) = 0._EB
+               IF (DN%FILTER_INDEX>0) THEN
                   ESUM_FILTER = 0._EB
+                  FILTER_RATE = 0._EB
                ENDIF
+
                DUCT_NODE_LOOP_1: DO ND = 1,DN%N_DUCTS
                   DU => DUCT(DN%DUCT_INDEX(ND))
                   IF (DU%AREA<=TWENTY_EPSILON_EB) CYCLE
@@ -1709,7 +1720,7 @@ HMT_IF: IF (HVAC_MASS_TRANSPORT) THEN
                            ZZSUM(:) = ZZSUM(:) + DU%RHO_C(NC)*DU%ZZ_C(NC,:)*DU_DX
                            CPTSUM = CPTSUM + DU%RHO_C(NC)*DU%TMP_C(NC)*DU%CP_C(NC)*DU_DX
                            IF (DN%FILTER_INDEX>0) THEN
-                              ITMP = MIN(I_MAX_TEMP,NINT(DU%TMP_C(NC)))
+                              ITMP = MAX(0,MIN(I_MAX_TEMP,NINT(DU%TMP_C(NC))))
                               ESUM_FILTER(:) = ESUM_FILTER(:)+DU%RHO_C(NC)*DU%ZZ_C(NC,:)*DU_DX*CPBAR_Z(ITMP,:)*DU%TMP_C(NC)
                            ENDIF
                            EXIT
@@ -1718,7 +1729,7 @@ HMT_IF: IF (HVAC_MASS_TRANSPORT) THEN
                            ZZSUM(:) = ZZSUM(:) + DU%RHO_C(NC)*DU%ZZ_C(NC,:)*DU_DX
                            CPTSUM = CPTSUM + DU%RHO_C(NC)*DU%TMP_C(NC)*DU%CP_C(NC)*DU_DX
                            IF (DN%FILTER_INDEX>0) THEN
-                              ITMP = MIN(I_MAX_TEMP,NINT(DU%TMP_C(NC)))
+                              ITMP = MAX(0,MIN(I_MAX_TEMP,NINT(DU%TMP_C(NC))))
                               ESUM_FILTER(:) = ESUM_FILTER(:)+DU%RHO_C(NC)*DU%ZZ_C(NC,:)*DU_DX*CPBAR_Z(ITMP,:)*DU%TMP_C(NC)
                            ENDIF
                         ENDIF
@@ -1730,7 +1741,7 @@ HMT_IF: IF (HVAC_MASS_TRANSPORT) THEN
                            ZZSUM(:) = ZZSUM(:) + DU%RHO_C(NC)*DU%ZZ_C(NC,:)*DU_DX
                            CPTSUM = CPTSUM + DU%RHO_C(NC)*DU%TMP_C(NC)*DU%CP_C(NC)*DU_DX
                            IF (DN%FILTER_INDEX>0) THEN
-                              ITMP = MIN(I_MAX_TEMP,NINT(DU%TMP_C(NC)))
+                              ITMP = MAX(0,MIN(I_MAX_TEMP,NINT(DU%TMP_C(NC))))
                               ESUM_FILTER(:) = ESUM_FILTER(:)+DU%RHO_C(NC)*DU%ZZ_C(NC,:)*DU_DX*CPBAR_Z(ITMP,:)*DU%TMP_C(NC)
                            ENDIF
                            EXIT
@@ -1739,7 +1750,7 @@ HMT_IF: IF (HVAC_MASS_TRANSPORT) THEN
                            ZZSUM(:) = ZZSUM(:) + DU%RHO_C(NC)*DU%ZZ_C(NC,:)*DU_DX
                            CPTSUM = CPTSUM + DU%RHO_C(NC)*DU%TMP_C(NC)*DU%CP_C(NC)*DU_DX
                            IF (DN%FILTER_INDEX>0) THEN
-                              ITMP = MIN(I_MAX_TEMP,NINT(DU%TMP_C(NC)))
+                              ITMP = MAX(0,MIN(I_MAX_TEMP,NINT(DU%TMP_C(NC))))
                               ESUM_FILTER(:) = ESUM_FILTER(:)+DU%RHO_C(NC)*DU%ZZ_C(NC,:)*DU_DX*CPBAR_Z(ITMP,:)*DU%TMP_C(NC)
                            ENDIF
                         ENDIF
@@ -1754,12 +1765,13 @@ HMT_IF: IF (HVAC_MASS_TRANSPORT) THEN
 
                   IF (DN%FILTER_INDEX > 0) THEN
                      DN%HMT_FILTER = .TRUE.
-                     DN%FILTER_LOADING(:,3) = ZZSUM * DU%AREA / DT_MT * FILTER(DN%FILTER_INDEX)%EFFICIENCY
-                     DN%FILTER_LOADING(:,2) = DN%FILTER_LOADING(:,1) + DN%FILTER_LOADING(:,3) * DT_MT
-                     MTOT = MTOT - SUM(DN%FILTER_LOADING(:,3))
-                     ZZTOT = ZZTOT - DN%FILTER_LOADING(:,3)
+                     FILTER_RATE = ZZSUM * DU%AREA / DT_MT * FILTER(DN%FILTER_INDEX)%EFFICIENCY
+                     DN%FILTER_LOADING(:,3) = DN%FILTER_LOADING(:,3) + FILTER_RATE
+                     DN%FILTER_LOADING(:,2) = DN%FILTER_LOADING(:,2) + FILTER_RATE * DT_MT
+                     MTOT = MTOT - SUM(FILTER_RATE)
+                     ZZTOT = ZZTOT - FILTER_RATE
                      ITMP = MIN(I_MAX_TEMP,NINT(DU%TMP_D))
-                     ESUM_FILTER(:) = ESUM_FILTER(:)*DU%AREA/DT_MT
+                     ESUM_FILTER = ESUM_FILTER*DU%AREA/DT_MT
                      ETOT = ETOT - SUM(ESUM_FILTER*FILTER(DN%FILTER_INDEX)%EFFICIENCY)
                   ENDIF
                ENDDO DUCT_NODE_LOOP_1
@@ -1770,7 +1782,7 @@ HMT_IF: IF (HVAC_MASS_TRANSPORT) THEN
                ENDIF
 
                N_UPDATED(DR%NODE_INDEX(NN)) = .TRUE.
-               IF (MTOT==0._EB) CYCLE NODE_LOOP_1
+               IF (MTOT <= TWENTY_EPSILON_EB) CYCLE NODE_LOOP_1
                ZZ_GET = 0._EB
                DN%ZZ(:)  = ZZTOT/MTOT
                ZZ_GET(1:N_TRACKED_SPECIES) = DN%ZZ(1:N_TRACKED_SPECIES)
@@ -1793,8 +1805,9 @@ HMT_IF: IF (HVAC_MASS_TRANSPORT) THEN
          DN=>DUCTNODE(DR%NODE_INDEX(NN))
          IF (.NOT. (DN%VENT .OR. DN%GEOM)) CYCLE
          DU => DUCT(DN%DUCT_INDEX(1))
-         IF (DN%DIR(1)*DU%VEL(NEW) <= 0._EB) CYCLE
+         IF (DN%DIR(1)*DU%VEL(NEW) <= 0._EB .OR. DU%AREA <= TWENTY_EPSILON_EB) CYCLE
          MTOT = ABS(DU%VEL(NEW))*DU%AREA*DU%RHO_D*DT
+         IF (MTOT <= TWENTY_EPSILON_EB) CYCLE
          NODE_ZZ_EX(DR%NODE_INDEX(NN),1:N_TRACKED_SPECIES) = DN%ZZ_SUM(1:N_TRACKED_SPECIES)/MTOT
          ZZ_GET(1:N_TRACKED_SPECIES) = NODE_ZZ_EX(DR%NODE_INDEX(NN),1:N_TRACKED_SPECIES)
          DN%E_SUM = DN%E_SUM/MTOT
@@ -1889,7 +1902,7 @@ ITER_LOOP_2: DO
          IF (DN%FILTER_INDEX > 0) THEN
             MTOT = MTOT - SUM(DN%FILTER_LOADING(:,3))
             ZZTOT = ZZTOT - DN%FILTER_LOADING(:,3)
-            ITMP = MIN(I_MAX_TEMP,NINT(DU%TMP_D))
+            ITMP = MAX(0,MIN(I_MAX_TEMP,NINT(DU%TMP_D)))
             ETOT = ETOT - SUM(CPBAR_Z(ITMP,:)*DU%TMP_D*DN%FILTER_LOADING(:,3))
          ENDIF
       ENDDO DUCT_NODE_LOOP_2
@@ -1915,6 +1928,7 @@ ITER_LOOP_2: DO
 ENDDO ITER_LOOP_2
 
 END SUBROUTINE HVAC_UPDATE
+
 
 !> \brief Builds the right hand side of the HVAC flow matrix for mass conservation at internal nodes
 !>
@@ -1943,6 +1957,7 @@ ENDDO
 
 END SUBROUTINE RHSNODE
 
+
 !> \brief Builds the left hand side of the HVAC flow matrix for mass conservation at internal nodes
 !>
 !> \param NETWORK_INDEX Index indicating which HVAC network is being solved
@@ -1969,6 +1984,7 @@ DO NN = 1, NE%N_DUCTNODES
 ENDDO
 
 END SUBROUTINE LHSNODE
+
 
 !> \brief Computes the extrapolated pressure for each ZONE
 
@@ -2013,6 +2029,7 @@ DO IPZ = 1,N_ZONE
 ENDDO
 
 END SUBROUTINE DPSTARCALC
+
 
 !> \brief Builds the right hand side of the HVAC flow matrix for momentum conservation in a duct
 
@@ -2076,6 +2093,7 @@ DO ND = 1, NE%N_DUCTS
 ENDDO
 
 END SUBROUTINE RHSDUCT
+
 
 !> \brief Builds the left hand side of the HVAC flow matrix for momentum conservation in a duct
 
@@ -2167,6 +2185,7 @@ ENDDO DUCT_LOOP
 
 END SUBROUTINE LHSDUCT
 
+
 !> \brief Updates the pressure rise imposed by a fan
 !>
 !> \param T Current time (s)
@@ -2227,9 +2246,9 @@ ELSE QFAN_IF
       CASE(2) ! Quadratic
          MAX_PRES = FA%MAX_PRES*RAMP_FAC*DU%RHO_D/RHO_CURVE
          FLOW1 = FA%MAX_FLOW*RAMP_FAC
-         IF (DUCTRUN(DR_INDEX)%VEL(DR_DU,0,1)*REV_FAC*DU%AREA > FLOW1) THEN
+         IF (DR_MIN > FLOW1) THEN
             DEL_P=0._EB
-         ELSEIF (DUCTRUN(DR_INDEX)%VEL(DR_DU,DR_NF,1)*REV_FAC <= 0._EB) THEN
+         ELSEIF (DR_MAX <= 0._EB .OR. ABS(DR_MAX - DR_MIN) <= TWENTY_EPSILON_EB) THEN
             DEL_P = MAX_PRES
          ELSE !both system and fan curve are quadratic, can get analytic solution
             A = 1._EB/FLOW1**2 + 1._EB/(DR_MAX - DR_MIN)**2
@@ -2241,14 +2260,14 @@ ELSE QFAN_IF
       CASE(3) !Fan curve
          RP => RAMPS(FA%RAMP_INDEX)
          MAX_PRES = MAXVAL(RP%DEPENDENT_DATA)*RAMP_FAC*DU%RHO_D/RHO_CURVE
-         CONST = MAX_PRES/((DUCTRUN(DR_INDEX)%VEL(DR_DU,DR_NF,1)-DUCTRUN(DR_INDEX)%VEL(DR_DU,0,1))*DU%AREA)**2
+         CONST = MAX_PRES/MAX((DR_MAX-DR_MIN)**2,TWENTY_EPSILON_EB)
          ERROR = 1.E-4_EB
          FLOW1 = MAX(RP%T_MIN*RAMP_FAC,DR_MIN)
          FLOW2 = MIN(DR_MAX,RP%T_MAX*RAMP_FAC)
          FLOWGUESS = MAX(FLOW1,MIN(FLOW2,DU%VEL(OLD)*REV_FAC*DU%AREA))
-         IF (DUCTRUN(DR_INDEX)%VEL(DR_DU,0,1)*REV_FAC > RP%T_MAX*RAMP_FAC) THEN
+         IF (DR_MIN > RP%T_MAX*RAMP_FAC) THEN
             DEL_P=RP%DEPENDENT_DATA(RP%NUMBER_DATA_POINTS)*RAMP_FAC*DU%RHO_D/RHO_CURVE
-         ELSEIF (DUCTRUN(DR_INDEX)%VEL(DR_DU,DR_NF,1)*REV_FAC <= RP%T_MIN) THEN
+         ELSEIF (DR_MAX <= RP%T_MIN*RAMP_FAC .OR. ABS(DR_MAX - DR_MIN) <= TWENTY_EPSILON_EB) THEN
             DEL_P=RP%DEPENDENT_DATA(1)*RAMP_FAC*DU%RHO_D/RHO_CURVE
          ELSE
             FAN_ITER = 0
@@ -2282,6 +2301,7 @@ IF (DU%REVERSE) DEL_P=-DEL_P
 DU%DP_FAN(NEW) = DEL_P
 
 END SUBROUTINE UPDATE_FAN
+
 
 !> \brief Averages gas properties at VENTs connected to HVAC system
 !>
@@ -2642,6 +2662,8 @@ DUCT_LOOP: DO ND=1,N_DUCTS
    ENDIF
 ENDDO DUCT_LOOP
 
+CALL ADJUST_LEAKAGE_AREA
+
 NODE_LOOP: DO NN = 1, N_DUCTNODES
       DN=>DUCTNODE(NN)
       IF (DN%VENT .OR. DN%AMBIENT .OR. DN%LEAKAGE .OR. DN%GEOM) CYCLE NODE_LOOP
@@ -2674,6 +2696,7 @@ END SUBROUTINE DETERMINE_FIXED_ELEMENTS
 !> \param T Current time (s)
 
 SUBROUTINE FIND_NETWORKS(CHANGE,T)
+
 USE GLOBAL_CONSTANTS, ONLY: N_DUCTS,N_DUCTNODES,N_ZONE
 INTEGER:: NZ,NN,ND,NODE_COUNTER(N_DUCTNODES),COUNTER,ZONE_COUNTER(N_ZONE)
 LOGICAL, INTENT(OUT) :: CHANGE
@@ -2774,6 +2797,7 @@ NE%N_MATRIX=COUNTER
 
 END SUBROUTINE SETUP_SOLUTION_POINTERS
 
+
 !> \brief Determines wall friction loss and assigns node losses to ducts
 !>
 !> \param T Current time (s)
@@ -2869,15 +2893,17 @@ NODELOOP : DO NN=1,NE%N_DUCTNODES
             DU => DUCT(DN%DUCT_INDEX(ND))
             IF (DU%VEL(PREVIOUS)*DN%DIR(ND) > 0._EB) VFLOW = VFLOW + ABS(DU%VEL(PREVIOUS)*DU%AREA)
          ENDDO
-         DO ND=1,DN%N_DUCTS
-            DU => DUCT(DN%DUCT_INDEX(ND))
-            IF (DU%VEL(PREVIOUS)*DN%DIR(ND) > 0._EB) CYCLE
-            DO ND2=1,DN%N_DUCTS
-               DU2 => DUCT(DN%DUCT_INDEX(ND2))
-               IF (ND == ND2 .OR. DU2%VEL(PREVIOUS)*DN%DIR(ND2) <=0._EB) CYCLE
-               DU%TOTAL_LOSS = DU%TOTAL_LOSS + DN%LOSS_ARRAY(ND2,ND) * ABS(DU2%VEL(PREVIOUS)*DU2%AREA)/VFLOW
+         IF (VFLOW > TWENTY_EPSILON_EB) THEN
+            DO ND=1,DN%N_DUCTS
+               DU => DUCT(DN%DUCT_INDEX(ND))
+               IF (DU%VEL(PREVIOUS)*DN%DIR(ND) > 0._EB) CYCLE
+               DO ND2=1,DN%N_DUCTS
+                  DU2 => DUCT(DN%DUCT_INDEX(ND2))
+                  IF (ND == ND2 .OR. DU2%VEL(PREVIOUS)*DN%DIR(ND2) <=0._EB) CYCLE
+                  DU%TOTAL_LOSS = DU%TOTAL_LOSS + DN%LOSS_ARRAY(ND2,ND) * ABS(DU2%VEL(PREVIOUS)*DU2%AREA)/VFLOW
+               ENDDO
             ENDDO
-         ENDDO
+         ENDIF
       ENDIF NUM_OUT_IF
    ENDIF NODECLASS
 ENDDO NODELOOP
@@ -2905,6 +2931,7 @@ DO ND = 1, NE%N_DUCTS
 ENDDO
 
 END SUBROUTINE UPDATE_LOSS
+
 
 !> \brief Calculates the friction factor for a duct
 !>
@@ -2964,6 +2991,7 @@ ENDDO
 
 END SUBROUTINE SET_GUESS
 
+
 !> \brief sets donor (upstream) values for ducts and nodes
 
 SUBROUTINE SET_DONOR
@@ -3021,6 +3049,7 @@ DUCTLOOP: DO ND=1,NE%N_DUCTS
 ENDDO DUCTLOOP
 
 END SUBROUTINE SET_DONOR
+
 
 !> \brief Checks the current iteration for duct velocity convergence and conservation of mass at nodes
 
@@ -3084,6 +3113,7 @@ ENDDO
 IF (CONVERGED) ITER=ITER_MAX+1
 
 END SUBROUTINE CONVERGENCE_CHECK
+
 
 !> \brief Combines the mesh based arrays of HVAC boundary condtions to determine the HVAC solver boundary conditions
 !>
@@ -3211,6 +3241,7 @@ T_USED(13)=T_USED(13)+CURRENT_TIME()-TNOW
 
 END SUBROUTINE COLLAPSE_HVAC_BC
 
+
 !> \brief Sets current iteration values for duct nodes connected to a vent to the bondary condition value
 
 SUBROUTINE SET_INIT_HVAC
@@ -3293,6 +3324,7 @@ T_USED(13)=T_USED(13)+CURRENT_TIME()-TNOW
 
 END SUBROUTINE SET_INIT_HVAC
 
+
 !> \brief Initializes cell densities, temperatures, specific heats and species for discretized ducts
 
 SUBROUTINE SET_INIT_HVAC_MASS_TRANSPORT
@@ -3337,6 +3369,7 @@ DUCT_LOOP:DO ND = 1, N_DUCTS
 ENDDO DUCT_LOOP
 
 END SUBROUTINE SET_INIT_HVAC_MASS_TRANSPORT
+
 
 !> \brief Initializes leakage ducts and nodes
 
@@ -3421,6 +3454,7 @@ T_USED(13)=T_USED(13)+CURRENT_TIME()-TNOW
 
 END SUBROUTINE LEAKAGE_HVAC
 
+
 !> \brief Updates filter loading and filter flow loss
 !>
 !> \param DT Current time step (s)
@@ -3467,6 +3501,7 @@ DN%FILTER_LOADING(:,2) = DN%FILTER_LOADING(:,1) + DN%FILTER_LOADING(:,3) * DT
 
 END SUBROUTINE FILTER_UPDATE
 
+
 !> \brief Updates the heat added or removed by aircoils
 !>
 !> \param T Current time (s)
@@ -3502,6 +3537,7 @@ END DO COIL_LOOP
 
 END SUBROUTINE COIL_UPDATE
 
+
 !> \brief Calculates heat addition rate of an aircoil
 !>
 !> \param AC_INDEX Index for a specific aircoil
@@ -3530,14 +3566,18 @@ TYPE(AIRCOIL_TYPE),POINTER:: AC
 AC => AIRCOIL(AC_INDEX)
 
 IF (AC%FIXED_Q > -1.E9_EB) THEN
-   COIL_Q = AC%FIXED_Q*EVALUATE_RAMP(TSI,AC%RAMP_INDEX,TAU=AC%TAU)
-   MDOT_DU = RHO_D*VEL_D*AREA_D
-   CALL GET_SPECIFIC_HEAT(ZZ_D,CP1,TMP_D)
-   TMP_GUESS = TMP_D+COIL_Q/(CP1*MDOT_DU)
-   IF (INT(TMP_GUESS) >= I_MAX_TEMP) THEN
-      COIL_Q = MDOT_DU*CP1*(REAL(I_MAX_TEMP,EB)-TMP_D)
-   ELSEIF (TMP_GUESS < TWENTY_EPSILON_EB) THEN
-      COIL_Q = -MDOT_DU*CP1*TMP_D
+   MDOT_DU = ABS(RHO_D*VEL_D*AREA_D)
+   IF (MDOT_DU <= TWENTY_EPSILON_EB) THEN
+      COIL_Q = 0._EB
+   ELSE
+      COIL_Q = AC%FIXED_Q*EVALUATE_RAMP(TSI,AC%RAMP_INDEX,TAU=AC%TAU)
+      CALL GET_SPECIFIC_HEAT(ZZ_D,CP1,TMP_D)
+      TMP_GUESS = TMP_D+COIL_Q/(CP1*MDOT_DU)
+      IF (TMP_GUESS >= REAL(I_MAX_TEMP,EB)) THEN
+         COIL_Q = MDOT_DU*CP1*(REAL(I_MAX_TEMP,EB)-TMP_D)
+      ELSEIF (TMP_GUESS < 1._EB) THEN
+         COIL_Q = -MDOT_DU*CP1*MAX(0._EB,TMP_D-1._EB)
+      ENDIF
    ENDIF
 ELSE
    ITER = 0
@@ -3571,6 +3611,7 @@ ENDIF
 
 END SUBROUTINE CALC_COIL_Q
 
+
 !> \brief Adjusts the leak area based on the zone-to-zone pressure difference
 
 SUBROUTINE ADJUST_LEAKAGE_AREA
@@ -3583,7 +3624,6 @@ TYPE(DUCT_TYPE), POINTER :: DU
 DO ND=1,N_DUCTS
    DU => DUCT(ND)
    IF (.NOT.DU%LEAKAGE .AND. .NOT.DU%LOCALIZED_LEAKAGE) CYCLE
-   IF (DU%AREA<TWENTY_EPSILON_EB) CYCLE
    DELTA_P = ABS(DUCTNODE(DU%NODE_INDEX(1))%P-DUCTNODE(DU%NODE_INDEX(2))%P)
    IF (DU%LOCALIZED_LEAKAGE) THEN
       DELTA_P_REF = DU%LEAK_REFERENCE_PRESSURE
@@ -3594,10 +3634,11 @@ DO ND=1,N_DUCTS
       N = P_ZONE(DUCTNODE(DU%NODE_INDEX(2))%ZONE_INDEX)%LEAK_PRESSURE_EXPONENT(DUCTNODE(DU%NODE_INDEX(1))%ZONE_INDEX)
       C_D = P_ZONE(DUCTNODE(DU%NODE_INDEX(2))%ZONE_INDEX)%DISCHARGE_COEFFICIENT(DUCTNODE(DU%NODE_INDEX(1))%ZONE_INDEX)
    ENDIF
-   DU%AREA = C_D * DU%AREA * (DELTA_P/DELTA_P_REF)**(N-0.5_EB)
+   DU%AREA = C_D * DU%AREA_INITIAL * (DELTA_P/DELTA_P_REF)**(N-0.5_EB)
 ENDDO
 
 END SUBROUTINE ADJUST_LEAKAGE_AREA
+
 
 !> \brief Updates the 1D mass transport solution in ducts
 !>
@@ -3631,8 +3672,8 @@ DUCT_LOOP: DO ND = 1,DUCTRUN(NR)%N_DUCTS
 
    MASS_FLUX = DU%RHO_D * DU%VEL(NEW)
 
-   ! Set up of CFL and sub time step
-   DT_CFL = ABS(DU%DX/(2*DU%VEL(NEW))) ! CFL for Godunov pure upwinding scheme
+   ! Set up of CFL and sub time step (include density ratio for stability across hot/cold fronts)
+   DT_CFL = ABS(DU%DX/(2._EB*DU%VEL(NEW))) * MIN(1._EB,MINVAL(DU%RHO_C(1:DU%N_CELLS))/MAX(DU%RHO_D,TINY_EB))
    N_SUBSTEPS = MAX(1,CEILING(DT/DT_CFL))
    DT_DUCT = DT/REAL(N_SUBSTEPS,EB)
 
@@ -3686,6 +3727,7 @@ DEALLOCATE(RHOCPT_C)
 
 END SUBROUTINE UPDATE_HVAC_MASS_TRANSPORT
 
+
 !> \brief Checks duct network for minimal loss defintions
 
 SUBROUTINE EXAMINE_LOSSES
@@ -3703,6 +3745,7 @@ TYPE(DUCTNODE_TYPE), POINTER :: DN,DN2
 
 LOSS_D = .FALSE.
 LOSS_N = .FALSE.
+FIXED_D = .FALSE.
 
 ALLOCATE (N_LOSS(N_DUCTNODES))
 
@@ -3999,6 +4042,7 @@ ENDIF
 
 END SUBROUTINE EXAMINE_LOSSES
 
+
 ! The routines that follow are for solving system curves when HVAC_QFAN is enabled
 
 !> \brief Obtains the system curves for HVAC fans
@@ -4018,7 +4062,7 @@ DR_LOOP: DO NR = 1, N_DUCTRUNS
    IF (DR%N_QFANS ==0) CYCLE
    CALL SET_DONOR_QFAN(NR,0)
    DO NF=1,DR%N_QFANS
-      IF (DUCT(DR%FAN_INDEX(NF))%FAN_OPERATING) DR%FAN_OPERATING(NF) = .TRUE.
+      DR%FAN_OPERATING(NF) = DUCT(DR%FAN_INDEX(NF))%FAN_OPERATING
       CALL SET_DONOR_QFAN(NR,NF)
    ENDDO
 
@@ -4042,7 +4086,7 @@ DR_LOOP: DO NR = 1, N_DUCTRUNS
                RHS = 0._EB
                IF (N_AIRCOILS > 0) CALL COIL_UPDATE_QFAN(T,NR,NF)
                CALL UPDATE_LOSS_QFAN(T,NR,NF)
-               CALL RHSNODE_QFAN(NR)
+               CALL RHSNODE_QFAN(NR,NF)
                CALL RHSDUCT_QFAN(NR,NF,T)
                CALL LHSNODE_QFAN(NR,NF)
                CALL LHSDUCT_QFAN(NR,NF)
@@ -4064,6 +4108,7 @@ DR_LOOP: DO NR = 1, N_DUCTRUNS
 ENDDO DR_LOOP
 
 END SUBROUTINE HVAC_QFAN_CALC
+
 
 !> \brief Updates PREVIOUS and GUESS values for QFAN solutiokn
 !>
@@ -4090,12 +4135,14 @@ ENDDO
 
 END SUBROUTINE SET_GUESS_QFAN
 
+
 !> \brief Does the analytic solution when a ductrun consists of only one duct.
 !>
 !> \param DUCTRUN_INDEX Index for the ductrun
 !> \param T Current time (s)
 
 SUBROUTINE QFAN_SIMPLE(DUCTRUN_INDEX,T)
+
 INTEGER, INTENT(IN) :: DUCTRUN_INDEX
 REAL(EB), INTENT(IN) :: T
 REAL(EB) :: P1,P2,FAN_P
@@ -4106,19 +4153,20 @@ DR => DUCTRUN(DUCTRUN_INDEX)
 P1 = DUCTNODE(DUCT(DR%DUCT_INDEX(1))%NODE_INDEX(1))%P
 P2 = DUCTNODE(DUCT(DR%DUCT_INDEX(1))%NODE_INDEX(2))%P
 
-DR%VEL(1,0,1) = SQRT(2._EB*ABS(P1 - P2)/(DR%LOSS(1,0)*DR%RHO_D(1,0)))
+DR%VEL(1,0,1) = SQRT(2._EB*ABS(P1 - P2)/MAX(DR%LOSS(1,0)*DR%RHO_D(1,0),TINY_EB))
 IF (P2 > P1) DR%VEL(1,0,1) = -DR%VEL(1,0,1)
 
 IF (DR%FAN_OPERATING(1)) THEN
    FAN_P = FAN_MAX(DUCT(DR%DUCT_INDEX(1))%FAN_INDEX,T-DUCT(DR%DUCT_INDEX(1))%FAN_ON_TIME,DUCT(DR%DUCT_INDEX(1))%RHO_D)
    IF (DUCT(DR%DUCT_INDEX(1))%REVERSE) FAN_P = -FAN_P
-   DR%VEL(1,1,1) = SQRT(2._EB*ABS(P1 - P2 + FAN_P)/(DR%LOSS(1,1)*DR%RHO_D(1,1)))
+   DR%VEL(1,1,1) = SQRT(2._EB*ABS(P1 - P2 + FAN_P)/MAX(DR%LOSS(1,1)*DR%RHO_D(1,1),TINY_EB))
    IF (P1 - P2 + FAN_P < 0._EB) DR%VEL(1,1,1) = -DR%VEL(1,1,1)
 ELSE
    DR%VEL(1,1,1) = DR%VEL(1,0,1)
 ENDIF
 
 END SUBROUTINE QFAN_SIMPLE
+
 
 !> \brief Finds "duct runs"; being ductnodes and ducts directly (via HVAC components) connected to one another
 
@@ -4164,7 +4212,6 @@ CHANGE2=.TRUE.
 ! Finds all connected ducts and nodes and hence number of ductruns
 LC: DO WHILE (CHANGE2)
    CHANGE2 = .FALSE.
-   CHANGE2 = .FALSE.
    NL1: DO NN=1,N_DUCTNODES
       DN => DUCTNODE(NN)
       IF (NODE_CHECKED(NN)) CYCLE NL1
@@ -4206,8 +4253,10 @@ DO NN=1,N_DUCTNODES
 ENDDO
 
 DO ND=1,N_DUCTS
-   IF (DUCT_COUNTER(ND) > 0) DUCT_COUNTER(ND) = DR_COUNTER(DUCT_COUNTER(ND))
-   IF (DUCT(ND)%N_CELLS > 0) MT_PRESENT(DUCT_COUNTER(ND))=.TRUE.
+   IF (DUCT_COUNTER(ND) > 0) THEN
+      DUCT_COUNTER(ND) = DR_COUNTER(DUCT_COUNTER(ND))
+      IF (DUCT(ND)%N_CELLS > 0) MT_PRESENT(DUCT_COUNTER(ND)) = .TRUE.
+   ENDIF
 ENDDO
 
 DR_DUCTS = 0
@@ -4265,7 +4314,7 @@ DO NN=1,N_DUCTNODES
       DUCTNODE(NN)%DUCTRUN = DR_INDEX
       DUCTNODE(NN)%DUCTRUN_INDEX = DUCTRUN_MAP(DR_INDEX)
       DUCTRUN(DR_INDEX)%NODE_INDEX(DUCTRUN_MAP(DR_INDEX)) = NN
-      IF (DUCTNODE(NN)%AMBIENT .OR. DUCTNODE(NN)%LEAKAGE .OR. DUCTNODE(NN)%VENT) CYCLE
+      IF (DUCTNODE(NN)%AMBIENT .OR. DUCTNODE(NN)%LEAKAGE .OR. DUCTNODE(NN)%VENT .OR. DUCTNODE(NN)%GEOM) CYCLE
       DUCTRUN(DR_INDEX)%N_M_DUCTNODES = DUCTRUN(DR_INDEX)%N_M_DUCTNODES + 1
    ENDIF
 ENDDO
@@ -4292,7 +4341,8 @@ DO NR = 1, N_DUCTRUNS
          DO NN=1,DUCTRUN(NR)%N_DUCTNODES
             IF (DUCTNODE(DUCTRUN(NR)%NODE_INDEX(NN))%VENT .OR. &
                 DUCTNODE(DUCTRUN(NR)%NODE_INDEX(NN))%AMBIENT .OR. &
-                DUCTNODE(DUCTRUN(NR)%NODE_INDEX(NN))%LEAKAGE) CYCLE
+                DUCTNODE(DUCTRUN(NR)%NODE_INDEX(NN))%LEAKAGE .OR. &
+                DUCTNODE(DUCTRUN(NR)%NODE_INDEX(NN))%GEOM) CYCLE
             NN3 = NN3 + 1
             DUCTRUN(NR)%NODE_M_INDEX(NN3) = DUCTRUN(NR)%NODE_INDEX(NN)
             DUCTNODE(DUCTRUN(NR)%NODE_INDEX(NN))%DUCTRUN_M_INDEX = NN3
@@ -4318,7 +4368,7 @@ DO NR = 1, N_DUCTRUNS
       DUCTRUN(NR)%TMP_D = TMPA
       DUCTRUN(NR)%CP_D = C0
       DO ND = 1,DUCTRUN(NR)%N_DUCTS
-          DO NF=1,DUCTRUN(NR)%N_QFANS
+          DO NF=0,DUCTRUN(NR)%N_QFANS
              DUCTRUN(NR)%ZZ_D(ND,NF,:) = ZZ_GET
           ENDDO
       ENDDO
@@ -4373,8 +4423,8 @@ DO NR=1,N_DUCTRUNS
    ENDDO
 ENDDO
 
-
 END SUBROUTINE FIND_DUCTRUNS
+
 
 !> \brief Solves the HVAC matrix for a ductrun used when multiple fans exist within a single run of duct
 !>
@@ -4412,9 +4462,9 @@ END SUBROUTINE MATRIX_SOLVE_QFAN
 !> \brief Builds the right hand side of the HVAC QFAN matrix for mass conservation at internal nodes
 !> \param DUCTRUN_INDEX Index indicating which HVAC ductrun is being solved
 
-SUBROUTINE RHSNODE_QFAN(DUCTRUN_INDEX)
+SUBROUTINE RHSNODE_QFAN(DUCTRUN_INDEX,NF)
 
-INTEGER, INTENT(IN) :: DUCTRUN_INDEX
+INTEGER, INTENT(IN) :: DUCTRUN_INDEX,NF
 INTEGER :: NN,ND
 TYPE(DUCTRUN_TYPE), POINTER :: DR
 TYPE(DUCT_TYPE), POINTER :: DU
@@ -4422,14 +4472,15 @@ TYPE(DUCTNODE_TYPE), POINTER :: DN
 
 DR => DUCTRUN(DUCTRUN_INDEX)
 DO NN = 1, DR%N_M_DUCTNODES
-   DN => DUCTNODE(DR%NODE_INDEX(NN))
+   DN => DUCTNODE(DR%NODE_M_INDEX(NN))
    DO ND = 1,DN%N_DUCTS
       DU => DUCT(DN%DUCT_INDEX(ND))
-      IF (DU%FIXED) RHS(DR%N_M_DUCTS+NN) = RHS(DR%N_M_DUCTS+NN) + DN%DIR(ND)*DU%RHO_D*DU%VOLUME_FLOW
+      IF (DU%FIXED) RHS(DR%N_M_DUCTS+NN) = RHS(DR%N_M_DUCTS+NN) + DN%DIR(ND)*DR%RHO_D(DU%DUCTRUN_INDEX,NF)*DU%VOLUME_FLOW
    END DO
 ENDDO
 
 END SUBROUTINE RHSNODE_QFAN
+
 
 !> \brief Builds the left hand side of the HVAC QFAN matrix for mass conservation at internal nodes
 !>
@@ -4443,7 +4494,6 @@ INTEGER :: NN,ND,ARRAYLOC
 TYPE(DUCTRUN_TYPE), POINTER :: DR
 TYPE(DUCT_TYPE), POINTER :: DU
 TYPE(DUCTNODE_TYPE), POINTER :: DN
-
 DR => DUCTRUN(DUCTRUN_INDEX)
 DO NN = 1, DR%N_M_DUCTNODES
    DN => DUCTNODE(DR%NODE_M_INDEX(NN))
@@ -4468,7 +4518,7 @@ SUBROUTINE RHSDUCT_QFAN(DUCTRUN_INDEX,NF,T)
 USE GLOBAL_CONSTANTS, ONLY: HVAC_LOCAL_PRESSURE,OLD,GAMMA,STRATIFICATION,GVEC,PREVIOUS,GUESS
 INTEGER, INTENT(IN) :: DUCTRUN_INDEX,NF
 REAL(EB), INTENT(IN) :: T
-INTEGER :: ND
+INTEGER :: ND,D_INDEX
 REAL(EB) :: HEAD !< DUCT pressure head (Pa)
 REAL(EB) :: RGZ !< DUCT elevation head (Pa)
 REAL(EB) :: XYZ(3) !< Distance between duct nodes (m)
@@ -4476,26 +4526,26 @@ REAL(EB) :: DP_FAN !< Max pressure of fan (Pa)
 TYPE(DUCTRUN_TYPE), POINTER::DR
 TYPE(DUCT_TYPE), POINTER::DU
 TYPE(DUCTNODE_TYPE), POINTER::DN
-
 DR => DUCTRUN(DUCTRUN_INDEX)
 
 DO ND = 1, DR%N_M_DUCTS
    DU => DUCT(DR%DUCT_M_INDEX(ND))
+   D_INDEX = DU%DUCTRUN_INDEX
    HEAD = 0._EB
    RGZ = 0._EB
    DN=>DUCTNODE(DU%NODE_INDEX(1))
    IF (DN%DUCTRUN_M_INDEX <=0) HEAD = DN%P
    IF ((DN%VENT .OR. DN%GEOM) .AND. HVAC_LOCAL_PRESSURE) &
-      HEAD = HEAD - DN%DIR(1) * DR%RHO_D(ND,NF) * DU%VEL(OLD) * DU%AREA / NODE_AREA_EX(DU%NODE_INDEX(1)) / (GAMMA * DT_QF)
+      HEAD = HEAD - DN%DIR(1) * DR%RHO_D(D_INDEX,NF) * DU%VEL(OLD) * DU%AREA / NODE_AREA_EX(DU%NODE_INDEX(1)) / (GAMMA * DT_QF)
    XYZ = DN%XYZ
    DN=>DUCTNODE(DU%NODE_INDEX(2))
    IF (DN%DUCTRUN_M_INDEX <=0) HEAD = HEAD - DN%P
    IF ((DN%VENT .OR. DN%GEOM) .AND. HVAC_LOCAL_PRESSURE) &
-      HEAD = HEAD + DN%DIR(1) * DR%RHO_D(ND,NF) * DU%VEL(OLD) * DU%AREA / NODE_AREA_EX(DU%NODE_INDEX(2)) / (GAMMA * DT_QF)
+      HEAD = HEAD + DN%DIR(1) * DR%RHO_D(D_INDEX,NF) * DU%VEL(OLD) * DU%AREA / NODE_AREA_EX(DU%NODE_INDEX(2)) / (GAMMA * DT_QF)
    XYZ = DN%XYZ - XYZ
    IF (.NOT. DU%LEAKAGE) THEN
       IF (STRATIFICATION) THEN
-         RGZ = (GVEC(1)*XYZ(1)+GVEC(2)*XYZ(2)+GVEC(3)*XYZ(3))*DU%RHO_D
+         RGZ = (GVEC(1)*XYZ(1)+GVEC(2)*XYZ(2)+GVEC(3)*XYZ(3))*DR%RHO_D(D_INDEX,NF)
       ELSE
          RGZ = (GVEC(1)*XYZ(1)+GVEC(2)*XYZ(2)+GVEC(3)*XYZ(3))* &
                (DUCTNODE(DU%NODE_INDEX(1))%RHO - DUCTNODE(DU%NODE_INDEX(2))%RHO)
@@ -4503,30 +4553,30 @@ DO ND = 1, DR%N_M_DUCTS
    ENDIF
    IF (DU%QFAN_INDEX==NF) THEN
       IF ( DU%REVERSE) THEN
-         DP_FAN = -FAN_MAX(DU%FAN_INDEX,T-DU%FAN_ON_TIME,DU%RHO_D)
+         DP_FAN = -FAN_MAX(DU%FAN_INDEX,T-DU%FAN_ON_TIME,DR%RHO_D(D_INDEX,NF))
       ELSE
-         DP_FAN = FAN_MAX(DU%FAN_INDEX,T-DU%FAN_ON_TIME,DU%RHO_D)
+         DP_FAN = FAN_MAX(DU%FAN_INDEX,T-DU%FAN_ON_TIME,DR%RHO_D(D_INDEX,NF))
       ENDIF
    ELSE
       DP_FAN = 0._EB
    ENDIF
 
-   RHS(ND) = DR%VEL(ND,NF,OLD)+DT_QF/DU%LENGTH*((HEAD+RGZ+DP_FAN)/DR%RHO_D(ND,NF) + &
-                   0.5_EB*DR%LOSS(ND,NF)*ABS(DR%VEL(ND,NF,PREVIOUS))*DR%VEL(ND,NF,GUESS))
+   RHS(ND) = DR%VEL(ND,NF,OLD)+DT_QF/DU%LENGTH*((HEAD+RGZ+DP_FAN)/DR%RHO_D(D_INDEX,NF) + &
+                   0.5_EB*DR%LOSS(D_INDEX,NF)*ABS(DR%VEL(ND,NF,PREVIOUS))*DR%VEL(ND,NF,GUESS))
 ENDDO
 
 END SUBROUTINE RHSDUCT_QFAN
+
 
 !> \brief Builds the left hand side of the HVAC QFAN flow matrix for momentum conservation in a duct
 !>
 !> \param DUCTRUN_INDEX Index indicating which HVAC ductrun is being solved
 !> \param NF Index indicating which ductrun fan is being solved
-
 SUBROUTINE LHSDUCT_QFAN(DUCTRUN_INDEX,NF)
 
 USE GLOBAL_CONSTANTS, ONLY: PREVIOUS,GUESS,HVAC_LOCAL_PRESSURE,GAMMA
 INTEGER, INTENT(IN) :: DUCTRUN_INDEX,NF
-INTEGER :: ND
+INTEGER :: ND,D_INDEX
 TYPE(DUCTRUN_TYPE), POINTER :: DR
 TYPE(DUCT_TYPE), POINTER :: DU
 TYPE(DUCTNODE_TYPE), POINTER :: DN
@@ -4535,25 +4585,27 @@ DR => DUCTRUN(DUCTRUN_INDEX)
 
 DUCT_LOOP: DO ND = 1, DR%N_M_DUCTS
    DU => DUCT(DR%DUCT_M_INDEX(ND))
-   LHS(ND,ND) = 1._EB+0.5_EB*DT_QF*DR%LOSS(ND,NF)/DU%LENGTH*ABS(DR%VEL(ND,NF,PREVIOUS)+DR%VEL(ND,NF,GUESS))
+   D_INDEX = DU%DUCTRUN_INDEX
+   LHS(ND,ND) = 1._EB+0.5_EB*DT_QF*DR%LOSS(D_INDEX,NF)/DU%LENGTH*ABS(DR%VEL(ND,NF,PREVIOUS)+DR%VEL(ND,NF,GUESS))
    DN=>DUCTNODE(DU%NODE_INDEX(1))
-   IF (DN%DUCTRUN_M_INDEX > 0) LHS(ND,DR%N_M_DUCTS + DN%DUCTRUN_M_INDEX) = -DT_QF/(DR%RHO_D(ND,NF)*DU%LENGTH)
+   IF (DN%DUCTRUN_M_INDEX > 0) LHS(ND,DR%N_M_DUCTS + DN%DUCTRUN_M_INDEX) = -DT_QF/(DR%RHO_D(D_INDEX,NF)*DU%LENGTH)
    IF ((DN%VENT .OR. DN%GEOM) .AND. HVAC_LOCAL_PRESSURE) &
       LHS(ND,ND) = LHS(ND,ND)-DN%DIR(1)*DU%AREA/(DU%LENGTH*GAMMA*NODE_AREA_EX(DU%NODE_INDEX(1)))
    DN=>DUCTNODE(DU%NODE_INDEX(2))
-   IF (DN%DUCTRUN_M_INDEX > 0) LHS(ND,DR%N_M_DUCTS + DN%DUCTRUN_M_INDEX) =  DT_QF/(DR%RHO_D(ND,NF)*DU%LENGTH)
+   IF (DN%DUCTRUN_M_INDEX > 0) LHS(ND,DR%N_M_DUCTS + DN%DUCTRUN_M_INDEX) =  DT_QF/(DR%RHO_D(D_INDEX,NF)*DU%LENGTH)
    IF ((DN%VENT .OR. DN%GEOM) .AND. HVAC_LOCAL_PRESSURE) &
       LHS(ND,ND) = LHS(ND,ND)+DN%DIR(1)*DU%AREA/(DU%LENGTH*GAMMA*NODE_AREA_EX(DU%NODE_INDEX(2)))
 ENDDO DUCT_LOOP
 
 END SUBROUTINE LHSDUCT_QFAN
 
+
 !> \brief Get max fan pressure for a fan
 !>
 !> \param FAN_INDEX Index of fan type
 !> \param TSI Length of time fan has been operating (s)
-
 REAL(EB) FUNCTION FAN_MAX(FAN_INDEX,TSI,RHO)
+
 USE GLOBAL_CONSTANTS, ONLY: R0,MW_AIR,P_STP
 USE MATH_FUNCTIONS, ONLY: EVALUATE_RAMP
 INTEGER, INTENT(IN) :: FAN_INDEX
@@ -4561,25 +4613,22 @@ REAL(EB),INTENT(IN) :: TSI,RHO
 REAL(EB) :: RHO_CURVE
 
 RHO_CURVE = MW_AIR*P_STP/R0/FAN(FAN_INDEX)%CURVE_TEMP
-
 SELECT CASE (FAN(FAN_INDEX)%FAN_TYPE)
    CASE (2)
       FAN_MAX = FAN(FAN_INDEX)%MAX_PRES
    CASE (3)
       FAN_MAX = MAXVAL(RAMPS(FAN(FAN_INDEX)%RAMP_INDEX)%DEPENDENT_DATA)
 END SELECT
-
 FAN_MAX = FAN_MAX * EVALUATE_RAMP(TSI,FAN(FAN_INDEX)%SPIN_INDEX,TAU=FAN(FAN_INDEX)%TAU)*RHO/RHO_CURVE
 
 END FUNCTION FAN_MAX
+
 
 !> \brief Checks the current iteration for duct velocity convergence and conservation of mass at nodes
 !>
 !> \param DUCTRUN_INDEX Index indicating which HVAC ductrun is being solved
 !> \param NF Index indicating which HVAC ductrun fan is being solved
-
 SUBROUTINE CONVERGENCE_CHECK_QFAN(DUCTRUN_INDEX,NF)
-
 USE GLOBAL_CONSTANTS, ONLY: PREVIOUS,NEW
 INTEGER, INTENT(IN) :: DUCTRUN_INDEX,NF
 INTEGER :: NN, ND, COUNT
@@ -4588,21 +4637,18 @@ LOGICAL :: CONVERGED
 TYPE(DUCTRUN_TYPE), POINTER :: DR
 TYPE(DUCT_TYPE), POINTER :: DU
 TYPE(DUCTNODE_TYPE), POINTER :: DN
-
 DR => DUCTRUN(DUCTRUN_INDEX)
 CONVERGED = .TRUE.
-
 ! Check duct velocity convergence
 DO ND=1,DR%N_M_DUCTS
    IF (ABS(DR%VEL(ND,NF,PREVIOUS)) < 1.E-5_EB .AND. ABS(DR%VEL(ND,NF,NEW)) < 1.E-5_EB) CYCLE
    IF (ABS(DR%VEL(ND,NF,NEW)-DR%VEL(ND,NF,PREVIOUS))/(ABS(DR%VEL(ND,NF,PREVIOUS))+TWENTY_EPSILON_EB) > 0.01_EB) CONVERGED = .FALSE.
 ENDDO
-
 IF (.NOT. CONVERGED) RETURN ! if velocity convergence passes, continue
 
 ! Check node mass conservation convergence
 DO NN=1,DR%N_M_DUCTNODES
-   DN => DUCTNODE(DR%NODE_INDEX(NN))
+   DN => DUCTNODE(DR%NODE_M_INDEX(NN))
    IF (DN%VENT .OR. DN%AMBIENT .OR. DN%LEAKAGE .OR. DN%GEOM) CYCLE
    MSUM = 0._EB
    MTOT = 0._EB
@@ -4614,25 +4660,24 @@ DO NN=1,DR%N_M_DUCTNODES
       ELSE
          VEL = DU%VEL(NEW)
       ENDIF
-      IF (ABS(DU%VEL(NEW))<1.E-5_EB) COUNT = COUNT + 1
-      MFLOW = DN%DIR(ND)*VEL*DR%RHO_D(DU%DUCTRUN_M_INDEX,NF)*DU%AREA
+      IF (ABS(VEL)<1.E-5_EB) COUNT = COUNT + 1
+      MFLOW = DN%DIR(ND)*VEL*DR%RHO_D(DU%DUCTRUN_INDEX,NF)*DU%AREA
       MSUM = MSUM + MFLOW
       MTOT = MTOT + ABS(MFLOW)
    ENDDO
    IF(ABS(MSUM)< 1.E-6 * MTOT .OR. MTOT < TWENTY_EPSILON_EB .OR. COUNT >= DN%N_DUCTS-1) CYCLE
    CONVERGED = .FALSE.
 ENDDO
-
 IF (CONVERGED) ITER=ITER_MAX_QFAN+1
 
 END SUBROUTINE CONVERGENCE_CHECK_QFAN
+
 
 !> \brief Updates the heat added or removed by aircoils in a ductrun
 !>
 !> \param DUCTRUN_INDEX Index indicating which HVAC ductrun is being solved
 !> \param NF Index indicating which HVAC ductrun fan is being solved
 !> \param T Current time (s)
-
 SUBROUTINE COIL_UPDATE_QFAN(T,DUCTRUN_INDEX,NF)
 
 USE MATH_FUNCTIONS, ONLY: EVALUATE_RAMP
@@ -4650,6 +4695,7 @@ DR => DUCTRUN(DUCTRUN_INDEX)
 COIL_LOOP: DO ND = 1,DR%N_DUCTS
    DU => DUCT(DR%DUCT_INDEX(ND))
    IF (DU%AIRCOIL_INDEX < 0) CYCLE COIL_LOOP
+   COIL_ON_TIME = DU%COIL_ON_TIME
    IF (DU%DEVC_INDEX > 0) THEN
       IF (DEVICE(DU%DEVC_INDEX)%CURRENT_STATE .AND. &
          (DEVICE(DU%DEVC_INDEX)%CURRENT_STATE .NEQV. DEVICE(DU%DEVC_INDEX)%PRIOR_STATE)) COIL_ON_TIME = T
@@ -4658,17 +4704,16 @@ COIL_LOOP: DO ND = 1,DR%N_DUCTS
       IF (CONTROL(DU%CTRL_INDEX)%CURRENT_STATE .AND. &
          (CONTROL(DU%CTRL_INDEX)%CURRENT_STATE .NEQV. CONTROL(DU%CTRL_INDEX)%PRIOR_STATE)) COIL_ON_TIME = T
    ENDIF
-
    DU%COIL_Q = 0._EB
    IF (.NOT. DU%COIL_OPERATING) CYCLE COIL_LOOP
    IF (DU%AREA < TWENTY_EPSILON_EB) CYCLE COIL_LOOP
    IF (DU%DUCTRUN_M_INDEX >0) THEN
-      DVEL = DR%VEL(ND,NF,OLD)
+      DVEL = DR%VEL(DU%DUCTRUN_M_INDEX,NF,OLD)
    ELSE
       DVEL = DU%VEL(NEW)
    ENDIF
 
-   CALL CALC_COIL_Q(DU%AIRCOIL_INDEX,DU%COIL_Q,COIL_ON_TIME,DVEL,DR%TMP_D(ND,NF),DR%ZZ_D(ND,NF,1:N_TRACKED_SPECIES), &
+   CALL CALC_COIL_Q(DU%AIRCOIL_INDEX,DU%COIL_Q,T-COIL_ON_TIME,DVEL,DR%TMP_D(ND,NF),DR%ZZ_D(ND,NF,1:N_TRACKED_SPECIES), &
                     DR%RHO_D(ND,NF),DR%CP_D(ND,NF),DU%AREA)
 
 END DO COIL_LOOP
@@ -4703,7 +4748,6 @@ NODELOOP : DO NN=1,DR%N_DUCTNODES
    VFLOW = 0._EB
    DN => DUCTNODE(DR%NODE_INDEX(NN))
    IF (DN%LEAKAGE) CYCLE
-
    ! Add filter loss to the downstream duct if no flow split loss over the two ducts
    IF (DN%FILTER_INDEX > 0) THEN
       IF (DUCT(DN%DUCT_INDEX(1))%AREA < TWENTY_EPSILON_EB .OR. DUCT(DN%DUCT_INDEX(2))%AREA < TWENTY_EPSILON_EB) CYCLE
@@ -4726,7 +4770,7 @@ NODELOOP : DO NN=1,DR%N_DUCTNODES
          IF (D_INDEX > 0) DR%LOSS(D_INDEX,NF) = DR%LOSS(D_INDEX,NF) + DN%FILTER_LOSS*(DUCT(DN%DUCT_INDEX(1))%AREA/AREA)**2
       ENDIF
    ENDIF
-
+   
    NODECLASS: IF(DN%VENT .OR. DN%AMBIENT .OR. DN%GEOM) THEN
       ! If node is an external node loss is simply based on inflow or outflow or half loss if no flow
       IF (DUCT(DN%DUCT_INDEX(1))%AREA < TWENTY_EPSILON_EB .OR. DUCT(DN%DUCT_INDEX(1))%LOCALIZED_LEAKAGE) CYCLE
@@ -4746,8 +4790,9 @@ NODELOOP : DO NN=1,DR%N_DUCTNODES
       ENDIF
 
    ELSEIF(DN%N_DUCTS==2) THEN NODECLASS
+      IF (DUCT(DN%DUCT_INDEX(1))%AREA < TWENTY_EPSILON_EB .OR. DUCT(DN%DUCT_INDEX(2))%AREA < TWENTY_EPSILON_EB) CYCLE NODELOOP
       D_INDEX = DUCT(DN%DUCT_INDEX(1))%DUCTRUN_INDEX
-      IF (D_INDEX <=0) CYCLE NODELOOP
+      IF (D_INDEX <=0 .OR. DUCT(DN%DUCT_INDEX(2))%DUCTRUN_INDEX <= 0) CYCLE NODELOOP
       DM_INDEX = DUCT(DN%DUCT_INDEX(1))%DUCTRUN_M_INDEX
       IF (DM_INDEX <=0) THEN
          DVEL = DUCT(DN%DUCT_INDEX(1))%VEL(NEW)
@@ -4755,11 +4800,13 @@ NODELOOP : DO NN=1,DR%N_DUCTNODES
          DVEL = DR%VEL(DM_INDEX,NF,OLD)
       ENDIF
       IF (DVEL*DN%DIR(1) > 1.E-6_EB) THEN
-         DR%LOSS(D_INDEX,NF) = DR%LOSS(D_INDEX,NF) + DN%LOSS_ARRAY(1,2)
+         DR%LOSS(DUCT(DN%DUCT_INDEX(2))%DUCTRUN_INDEX,NF) = DR%LOSS(DUCT(DN%DUCT_INDEX(2))%DUCTRUN_INDEX,NF) + DN%LOSS_ARRAY(1,2)
       ELSEIF (DVEL*DN%DIR(1) < -1.E-6_EB) THEN
          DR%LOSS(D_INDEX,NF) = DR%LOSS(D_INDEX,NF) + DN%LOSS_ARRAY(2,1)
       ELSE
-         DR%LOSS(D_INDEX,NF) = DR%LOSS(D_INDEX,NF) + 0.5_EB*(DN%LOSS_ARRAY(1,2)+DN%LOSS_ARRAY(2,1))
+         DR%LOSS(D_INDEX,NF) = DR%LOSS(D_INDEX,NF) + 0.5_EB*DN%LOSS_ARRAY(2,1)
+         DR%LOSS(DUCT(DN%DUCT_INDEX(2))%DUCTRUN_INDEX,NF) = &
+            DR%LOSS(DUCT(DN%DUCT_INDEX(2))%DUCTRUN_INDEX,NF) + 0.5_EB*DN%LOSS_ARRAY(1,2)
       ENDIF
 
    ELSE NODECLASS
@@ -4776,7 +4823,7 @@ NODELOOP : DO NN=1,DR%N_DUCTNODES
          ENDIF
          IF (DVEL*DN%DIR(ND) < 0._EB) NUM_OUT = NUM_OUT + 1
       ENDDO
-
+      
       NUM_OUT_IF: IF (NUM_OUT==0 .OR. NUM_OUT==DN%N_DUCTS) THEN
          ! If all are inflow or outflow each duct gets the average of its inflowing losses normalized by the number of ducts
          DO ND=1,DN%N_DUCTS
@@ -4803,22 +4850,31 @@ NODELOOP : DO NN=1,DR%N_DUCTNODES
             ENDIF
             IF (DVEL*DN%DIR(ND) > 0._EB) VFLOW = VFLOW + ABS(DVEL*DU%AREA)
          ENDDO
-         DO ND=1,DN%N_DUCTS
-            DU => DUCT(DN%DUCT_INDEX(ND))
-            D_INDEX = DU%DUCTRUN_INDEX
-            IF (DU%VEL(PREVIOUS)*DN%DIR(ND) > 0._EB .OR. D_INDEX <=0) CYCLE
-            DO ND2=1,DN%N_DUCTS
-               DU2 => DUCT(DN%DUCT_INDEX(ND2))
-               DM_INDEX = DUCT(DN%DUCT_INDEX(ND2))%DUCTRUN_M_INDEX
-               IF (DM_INDEX <=0) THEN
-                  DVEL = DUCT(DN%DUCT_INDEX(ND2))%VEL(NEW)
+         IF (VFLOW > TWENTY_EPSILON_EB) THEN
+            DO ND=1,DN%N_DUCTS
+               DU => DUCT(DN%DUCT_INDEX(ND))
+               D_INDEX = DU%DUCTRUN_INDEX
+               IF (D_INDEX <= 0) CYCLE
+               DM_INDEX = DU%DUCTRUN_M_INDEX
+               IF (DM_INDEX <= 0) THEN
+                  DVEL = DU%VEL(NEW)
                ELSE
                   DVEL = DR%VEL(DM_INDEX,NF,OLD)
                ENDIF
-               IF (ND == ND2 .OR. DVEL*DN%DIR(ND2) <=0._EB) CYCLE
-               DR%LOSS(D_INDEX,NF) = DR%LOSS(D_INDEX,NF) + DN%LOSS_ARRAY(ND2,ND) * ABS(DVEL*DU2%AREA)/VFLOW
+               IF (DVEL*DN%DIR(ND) > 0._EB) CYCLE
+               DO ND2=1,DN%N_DUCTS
+                  DU2 => DUCT(DN%DUCT_INDEX(ND2))
+                  DM_INDEX = DUCT(DN%DUCT_INDEX(ND2))%DUCTRUN_M_INDEX
+                  IF (DM_INDEX <=0) THEN
+                     DVEL = DUCT(DN%DUCT_INDEX(ND2))%VEL(NEW)
+                  ELSE
+                     DVEL = DR%VEL(DM_INDEX,NF,OLD)
+                  ENDIF
+                  IF (ND == ND2 .OR. DVEL*DN%DIR(ND2) <=0._EB) CYCLE
+                  DR%LOSS(D_INDEX,NF) = DR%LOSS(D_INDEX,NF) + DN%LOSS_ARRAY(ND2,ND) * ABS(DVEL*DU2%AREA)/VFLOW
+               ENDDO
             ENDDO
-         ENDDO
+         ENDIF
       ENDIF NUM_OUT_IF
    ENDIF NODECLASS
 ENDDO NODELOOP
@@ -4826,13 +4882,13 @@ ENDDO NODELOOP
 DO ND = 1, DR%N_DUCTS
    DU => DUCT(DR%DUCT_INDEX(ND))
    IF (DU%AREA < TWENTY_EPSILON_EB) CYCLE
+   DM_INDEX = DU%DUCTRUN_M_INDEX
+   IF (DM_INDEX <= 0) THEN
+      DVEL = DU%VEL(NEW)
+   ELSE
+      DVEL = DR%VEL(DM_INDEX,NF,OLD)
+   ENDIF
    IF (DU%ROUGHNESS > 0._EB) THEN
-      DM_INDEX = DU%DUCTRUN_M_INDEX
-      IF (DM_INDEX <=0) THEN
-         DVEL = DUCT(DN%DUCT_INDEX(ND))%VEL(NEW)
-      ELSE
-         DVEL = DR%VEL(DM_INDEX,NF,OLD)
-      ENDIF
       ZZ_GET(1:N_TRACKED_SPECIES) = DR%ZZ_D(DU%DUCTRUN_INDEX,NF,1:N_TRACKED_SPECIES)
       CALL GET_VISCOSITY(ZZ_GET,VISCOSITY,DR%TMP_D(DU%DUCTRUN_INDEX,NF))
       FRICTION_FACTOR = &
@@ -4852,8 +4908,8 @@ DO ND = 1, DR%N_DUCTS
       IF(.NOT. DU%FAN_OPERATING) DR%LOSS(ND,NF) = DR%LOSS(ND,NF) + FAN(DU%FAN_INDEX)%OFF_LOSS
    ENDIF
 ENDDO
-
 END SUBROUTINE UPDATE_LOSS_QFAN
+
 
 !> \brief sets donor (upstream) values for ducts and nodes
 !> \param DUCTRUN_INDEX Index indicating which HVAC ductrun is being solved
@@ -4874,10 +4930,10 @@ DR => DUCTRUN(DUCTRUN_INDEX)
 DUCTLOOP: DO ND=1,DR%N_DUCTS
    DU=>DUCT(DR%DUCT_INDEX(ND))
    IF (DU%AREA < TWENTY_EPSILON_EB) CYCLE DUCTLOOP
-   IF (DR%DUCT_M_INDEX(ND)<=0) THEN
+   IF (DU%DUCTRUN_M_INDEX <= 0) THEN
       DVEL = DU%VEL(NEW)
    ELSE
-      DVEL = DR%VEL(ND,NF,NEW)
+      DVEL = DR%VEL(DU%DUCTRUN_M_INDEX,NF,NEW)
    ENDIF
    IF (ABS(DVEL) > TWENTY_EPSILON_EB) THEN
       IF (DVEL>0._EB) THEN
@@ -4928,6 +4984,7 @@ DUCTLOOP: DO ND=1,DR%N_DUCTS
 ENDDO DUCTLOOP
 
 END SUBROUTINE SET_DONOR_QFAN
+
 
 !> \brief Iterates over the HVAC ductrun updating node and duct quantities
 !> \details The routine loops over all ducts and nodes repeatedly. If a node has all of its upstream ducts updated
@@ -4985,17 +5042,19 @@ ITER_LOOP: DO
             CYCLE DUCT_LOOP
          ENDIF
       ELSE
-         IF (DUCTNODE(DU%NODE_INDEX(1))%VENT .OR. DUCTNODE(DU%NODE_INDEX(1))%AMBIENT .OR. DUCTNODE(DU%NODE_INDEX(1))%LEAKAGE) &
+         IF (DUCTNODE(DU%NODE_INDEX(1))%VENT .OR. DUCTNODE(DU%NODE_INDEX(1))%AMBIENT .OR. &
+             DUCTNODE(DU%NODE_INDEX(1))%LEAKAGE .OR. DUCTNODE(DU%NODE_INDEX(1))%GEOM) &
             N_UPDATED(DU%NODE_INDEX(1)) = .TRUE.
-         IF (DUCTNODE(DU%NODE_INDEX(2))%VENT .OR. DUCTNODE(DU%NODE_INDEX(2))%AMBIENT .OR. DUCTNODE(DU%NODE_INDEX(2))%LEAKAGE) &
+         IF (DUCTNODE(DU%NODE_INDEX(2))%VENT .OR. DUCTNODE(DU%NODE_INDEX(2))%AMBIENT .OR. &
+             DUCTNODE(DU%NODE_INDEX(2))%LEAKAGE .OR. DUCTNODE(DU%NODE_INDEX(2))%GEOM) &
             N_UPDATED(DU%NODE_INDEX(2)) = .TRUE.
          IF (N_UPDATED(DU%NODE_INDEX(1)) .AND. N_UPDATED(DU%NODE_INDEX(2))) THEN
             DN => DUCTNODE(DU%NODE_INDEX(1))
             IF (DN%VENT .OR. DN%AMBIENT .OR. DN%LEAKAGE .OR. DN%GEOM) THEN
-               DR%RHO_N(DN%DUCTRUN_INDEX,NF)  = 0.5_EB*DN%RHO_V
-               DR%TMP_N(DN%DUCTRUN_INDEX,NF)  = 0.5_EB*DN%TMP_V
-               DR%CP_N(DN%DUCTRUN_INDEX,NF)   = 0.5_EB*DN%CP_V
-               DR%ZZ_N(DN%DUCTRUN_INDEX,NF,:) = 0.5_EB*DN%ZZ_V(:)
+               DR%RHO_D(DU%DUCTRUN_INDEX,NF)  = 0.5_EB*DN%RHO_V
+               DR%TMP_D(DU%DUCTRUN_INDEX,NF)  = 0.5_EB*DN%TMP_V
+               DR%CP_D(DU%DUCTRUN_INDEX,NF)   = 0.5_EB*DN%CP_V
+               DR%ZZ_D(DU%DUCTRUN_INDEX,NF,:) = 0.5_EB*DN%ZZ_V(:)
             ELSE
                DR%RHO_D(DU%DUCTRUN_INDEX,NF)  = 0.5_EB*DR%RHO_N(DN%DUCTRUN_INDEX,NF)
                DR%TMP_D(DU%DUCTRUN_INDEX,NF)  = 0.5_EB*DR%TMP_N(DN%DUCTRUN_INDEX,NF)
@@ -5004,10 +5063,10 @@ ITER_LOOP: DO
             ENDIF
             DN => DUCTNODE(DU%NODE_INDEX(2))
             IF (DN%VENT .OR. DN%AMBIENT .OR. DN%LEAKAGE .OR. DN%GEOM) THEN
-               DR%RHO_N(DN%DUCTRUN_INDEX,NF)  = DR%RHO_N(DN%DUCTRUN_INDEX,NF)  + 0.5_EB*DN%RHO_V
-               DR%TMP_N(DN%DUCTRUN_INDEX,NF)  = DR%TMP_N(DN%DUCTRUN_INDEX,NF)  + 0.5_EB*DN%TMP_V
-               DR%CP_N(DN%DUCTRUN_INDEX,NF)   = DR%CP_N(DN%DUCTRUN_INDEX,NF)   + 0.5_EB*DN%CP_V
-               DR%ZZ_N(DN%DUCTRUN_INDEX,NF,:) = DR%ZZ_N(DN%DUCTRUN_INDEX,NF,:) + 0.5_EB*DN%ZZ_V(:)
+               DR%RHO_D(DU%DUCTRUN_INDEX,NF)  = DR%RHO_D(DU%DUCTRUN_INDEX,NF)  + 0.5_EB*DN%RHO_V
+               DR%TMP_D(DU%DUCTRUN_INDEX,NF)  = DR%TMP_D(DU%DUCTRUN_INDEX,NF)  + 0.5_EB*DN%TMP_V
+               DR%CP_D(DU%DUCTRUN_INDEX,NF)   = DR%CP_D(DU%DUCTRUN_INDEX,NF)   + 0.5_EB*DN%CP_V
+               DR%ZZ_D(DU%DUCTRUN_INDEX,NF,:) = DR%ZZ_D(DU%DUCTRUN_INDEX,NF,:) + 0.5_EB*DN%ZZ_V(:)
             ELSE
                DR%RHO_D(DU%DUCTRUN_INDEX,NF)  = DR%RHO_D(DU%DUCTRUN_INDEX,NF)  + 0.5_EB*DR%RHO_N(DN%DUCTRUN_INDEX,NF)
                DR%TMP_D(DU%DUCTRUN_INDEX,NF)  = DR%TMP_D(DU%DUCTRUN_INDEX,NF)  + 0.5_EB*DR%TMP_N(DN%DUCTRUN_INDEX,NF)
