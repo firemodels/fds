@@ -1917,15 +1917,24 @@ The case runs for 2.4~s with a time step of 0.02~s. Its small eddy population il
 \label{sem_mesh_x}
 \label{sem_mesh_y}
 \label{sem_mesh_z}
+\label{sem_mesh_x_tangential}
+\label{sem_mesh_y_tangential}
+\label{sem_mesh_z_tangential}
 
-The \ct{sem_mesh_x}, \ct{sem_mesh_y}, and \ct{sem_mesh_z} cases compare synthetic eddy inlet velocities with the inlet normal aligned with each coordinate direction. Each inlet is 1~m square, with a mean speed of 1~m/s, 200 eddies, an eddy length of 0.2~m, and a turbulence intensity of 0.1. The grid spacing is 0.0625~m. A corresponding \ct{_split} case divides the inlet into sections of 6 and 10 cells, retaining the same cell locations and random seed. The single-mesh cases run on one MPI process and the split cases on two. The mean normal fluctuation is removed over the entire inlet, so the pointwise inlet velocities should be independent of the mesh partition.
+The \ct{sem_mesh_x}, \ct{sem_mesh_y}, and \ct{sem_mesh_z} cases compare synthetic eddy inlet velocities with the inlet normal aligned with each coordinate direction. Each inlet is 1~m square, with a mean speed of 1~m/s, 200 eddies, an eddy length of 0.2~m, and a turbulence intensity of 0.1. The grid spacing is 0.0625~m. A corresponding \ct{_split} case divides the inlet into sections of 6 and 10 cells, retaining the same cell locations and random seed. The single-mesh cases run on one MPI process and the split cases on two. The mean normal fluctuation is removed over the entire inlet, so the pointwise inlet velocities should be independent of the mesh partition. The tangential eddy velocities are averaged to the cell edges of the inlet, including the edges that lie on the mesh partition, so the tangential velocity in the first gas phase cell should be independent of the partition as well. The cases use the \ct{UGLMAT} pressure solver so that the pressure solution of the split cases matches that of the single-mesh cases.
 
-Each case runs three time steps of 0.001~s. Sixteen probes along a line crossing the mesh partition record the normal velocity at each step, giving 48 comparisons per inlet orientation. The probe lines vary in $y$, $z$, and $x$ for the $x$-, $y$-, and $z$-normal inlets, respectively; the other transverse coordinate is fixed at 0.53125~m. Dataplot compares the paired outputs directly, with an absolute tolerance of $10^{-10}$~m/s at every sample. Figure~\ref{fig:sem_mesh_inlet} shows the inlet profiles.
+Each case runs three time steps of 0.001~s. Sixteen probes along a line crossing the mesh partition record the normal velocity at each step, giving 48 comparisons per inlet orientation. The probe lines vary in $y$, $z$, and $x$ for the $x$-, $y$-, and $z$-normal inlets, respectively; the other transverse coordinate is fixed at 0.53125~m. A second line of 15 probes on the same transverse line, at the centers of the cells nearest the inlet, records the tangential velocity component directed across the mesh partition. Each probe reports the staggered velocity component at the upper face of its cell, so the 15 samples cover the interior cell faces, one of which lies on the partition. Dataplot compares the paired outputs directly, with an absolute tolerance of $10^{-10}$~m/s at every sample. Figure~\ref{fig:sem_mesh_inlet} shows the normal velocity profiles and Fig.~\ref{fig:sem_mesh_inlet_tangential} shows the tangential velocity profiles.
 
 \begin{figure}[ht]
 \centering
 \includegraphics[height=2.2in]{SCRIPT_FIGURES/sem_mesh_inlet}
 \caption[Synthetic eddy inlet mesh independence]{\label{fig:sem_mesh_inlet} Normal inlet velocity on one mesh (lines) and two mesh sections (symbols), for all three inlet orientations and time steps.}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/sem_mesh_inlet_tangential}
+\caption[Synthetic eddy inlet mesh independence, tangential velocity]{\label{fig:sem_mesh_inlet_tangential} Tangential velocity in the cells nearest the inlet on one mesh (lines) and two mesh sections (symbols), for all three inlet orientations and time steps.}
 \end{figure}
 
 
