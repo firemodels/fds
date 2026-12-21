@@ -2082,11 +2082,18 @@ EDGE_LOOP: DO IE=1,EDGE_COUNT(NM)
          ! Set up synthetic eddy method
 
          SYNTHETIC_EDDY_METHOD = .FALSE.
-         IF (IWM>0 .AND. IWP>0) THEN
+         IF ((IWM>0 .AND. IWP>0) .OR. NOM(3-ICD)/=0) THEN  ! One wall cell may lie in a neighboring mesh
             IF (WCM%VENT_INDEX==WCP%VENT_INDEX) THEN
                IF (WCM%VENT_INDEX>0) THEN
                   VT=>VENTS(WCM%VENT_INDEX)
                   IF (VT%N_EDDY>0) SYNTHETIC_EDDY_METHOD=.TRUE.
+                  IF (IWM==0 .OR. IWP==0) THEN  ! The cell in the neighboring mesh must also lie within the vent
+                     SELECT CASE(IS2)
+                        CASE(1) ; IF (XC(II)<VT%X1_ORIG .OR. XC(II+1)>VT%X2_ORIG) SYNTHETIC_EDDY_METHOD=.FALSE.
+                        CASE(2) ; IF (YC(JJ)<VT%Y1_ORIG .OR. YC(JJ+1)>VT%Y2_ORIG) SYNTHETIC_EDDY_METHOD=.FALSE.
+                        CASE(3) ; IF (ZC(KK)<VT%Z1_ORIG .OR. ZC(KK+1)>VT%Z2_ORIG) SYNTHETIC_EDDY_METHOD=.FALSE.
+                     END SELECT
+                  ENDIF
                ENDIF
             ENDIF
          ENDIF
