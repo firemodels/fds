@@ -3414,7 +3414,7 @@ These verification cases test the computation of radiative heat flux from a hot 
 \begin{tabular}{|l|l|c|}
 \hline Co-ordinates & Radiation source & Heat flux (kW/m$^2$)  \\ \hline \hline
 2D Cartesian   & Infinite plate of width 2 m   & 105.3 \\
-3D Cartesian   & Square plate of width 2 m     & 81.8 \\
+3D Cartesian   & Square plate of width 2 m     & 82.55 \\
 2D cylindrical & Circular disk of diameter 2 m & 74.1 \\ \hline
 \end{tabular}
 \end{center}
@@ -3452,6 +3452,40 @@ The case in the previous section is repeated, only now the two plates are not al
 \end{tabular*}
 \caption[Results of the \ct{geom_rad_2} test case]{The integrated (left) and point (right) heat flux from a hot plate to a cold plate at a right angle.}
 \label{geom_rad_2_fig}
+\end{figure}
+
+
+
+\section{Isothermal Enclosure}
+\label{geom_isothermal_enclosure}
+\label{geom_isothermal_enclosure_wsgg}
+
+In an enclosure whose gas and surfaces are all at the same temperature, $T$, the radiation intensity is that of a blackbody at $T$ in every direction. Every surface receives the incident radiative flux $\sigma T^4$, whatever the emissivity of the surfaces and the absorption coefficient of the gas. In this case, an enclosure that is 2~m long, 1~m wide and 1~m high contains a box made with \ct{OBST} and a box made with \ct{GEOM} whose faces lie between the planes of the grid. The gas is a mixture of nitrogen, carbon dioxide and water vapor. The gas and all surfaces are at 500~\unit{\degreeCelsius}, for which $\sigma T^4=20.26$~\unit{kW/m^2}. The case is run with the default gray gas model and with the weighted sum of gray gases model, \ct{WSGG_MODEL}. Figure~\ref{geom_isothermal_enclosure_fig} compares the lowest and highest incident radiative flux over the faces of the walls, the \ct{OBST} and the \ct{GEOM} with $\sigma T^4$.
+
+\begin{figure}[!ht]
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_isothermal_enclosure} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_isothermal_enclosure_wsgg}
+\end{tabular*}
+\caption[The \ct{geom_isothermal_enclosure} test cases]{Lowest and highest incident radiative flux over the surfaces of an isothermal enclosure that contains an \ct{OBST} and a \ct{GEOM}, with the gray gas model (left) and the weighted sum of gray gases model (right).}
+\label{geom_isothermal_enclosure_fig}
+\end{figure}
+
+
+
+\section{Radiation from a Volumetric Heat Source}
+\label{volumetric_heat_source_wide_band}
+\label{geom_volumetric_heat_source_wsgg}
+
+A volume of gas can be heated at a specified rate per unit volume with \ct{HRRPUV} on an \ct{INIT} line, and a specified fraction of that heat, \ct{RADIATIVE_FRACTION}, is emitted as thermal radiation. In these cases, a cubic region 0.6~m on a side at the center of a cubic enclosure 1~m on a side is heated at 1000~kW/m$^3$ with a radiative fraction of 0.35. The gas is transparent and all surfaces are black and at ambient temperature, so the heat release rate is the specified rate times the volume of gas in the region, and the radiative loss of the gas is 0.35 times the heat release rate. The case \ct{volumetric_heat_source_wide_band} uses the wide band model. The case \ct{geom_volumetric_heat_source_wsgg} uses the weighted sum of gray gases model with two iterations of the radiation solver per time step, and has a \ct{GEOM} box 0.16~m on a side at the center of the heated region whose faces lie between grid planes. The heat release rate and the radiative loss, shown in Fig.~\ref{volumetric_heat_source_fig}, are 216~kW and $-75.6$~kW in the first case and 211.9~kW and $-74.2$~kW in the second.
+
+\begin{figure}[!ht]
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/volumetric_heat_source_wide_band} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_volumetric_heat_source_wsgg}
+\end{tabular*}
+\caption[The \ct{volumetric_heat_source} test cases]{Heat release rate (\ct{HRR}) and radiative loss (\ct{Q_RADI}) of a volumetric heat source with the wide band model (left) and with the weighted sum of gray gases model and a \ct{GEOM} in the heated region (right).}
+\label{volumetric_heat_source_fig}
 \end{figure}
 
 
@@ -3585,6 +3619,19 @@ By setting $T_0=0$~\unit{\degreeCelsius}, $\Delta t =0.01$~s, $m =0.01$~kg, and 
 \end{figure}
 
 
+\section{Liquid Droplets in an Isothermal Enclosure}
+\label{droplet_isothermal_enclosure_wsgg}
+
+In an enclosure whose gas, droplets and surfaces are all at the same temperature, $T$, every surface receives the incident radiative flux $\sigma T^4$, whatever the absorption coefficients of the gas and the droplets. In the case \ct{droplet_isothermal_enclosure_wsgg}, a cubic enclosure 1~m on a side contains a cloud of stationary water droplets 100~$\mu$m in diameter in a mixture of nitrogen, carbon dioxide and water vapor, all at 20~$^\circ$C. The case uses the weighted sum of gray gases model, and the source temperature that weights the emission of the droplets, \ct{RADTMP}, is set to the temperature of the enclosure. Figure~\ref{droplet_isothermal_enclosure_fig} shows the lowest and the highest incident radiative flux over the walls, compared with $\sigma T^4=0.419$~kW/m$^2$.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/droplet_isothermal_enclosure_wsgg}
+\caption[The \ct{droplet_isothermal_enclosure_wsgg} test case]{Lowest and highest incident radiative flux over the walls of an isothermal enclosure that contains liquid droplets, with the weighted sum of gray gases model.}
+\label{droplet_isothermal_enclosure_fig}
+\end{figure}
+
+
 \section{Consistency of Particle Absorbed Energy and the Radiative Loss Term}
 \label{particle_isotropic_radi}
 \label{particle_anisotropic_radi}
@@ -3642,6 +3689,19 @@ Figure~\ref{fig_radiation_gas-veg_consistency} displays the radiative heat flux 
 \label{fig_radiation_gas-veg_consistency}
 \end{figure}
 
+
+
+\section{External Radiative Flux on Particles}
+\label{particle_external_flux}
+
+A solid particle whose surface has a specified \ct{EXTERNAL_FLUX} absorbs that flux times the emissivity of the surface. In the case \ct{particle_external_flux}, two plate-shaped particles with an emissivity of 0.9, one with a specified \ct{ORIENTATION} and one without, are exposed to an external flux of 50~kW/m$^2$ in an enclosure at ambient temperature. The particles are held at ambient temperature, so the radiation they absorb from the surroundings equals the radiation they emit, and the net radiative flux to each particle is 45~kW/m$^2$ (Fig.~\ref{particle_external_flux_fig}).
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/particle_external_flux}
+\caption[The \ct{particle_external_flux} test case]{Net radiative flux to particles with and without a specified orientation that are exposed to an external flux.}
+\label{particle_external_flux_fig}
+\end{figure}
 
 
 \section{Transient Thermocouple Response}
@@ -8550,6 +8610,20 @@ The box is closed and the gas stays at the ambient temperature, so the volume fl
    \end{tabular*}
    \caption[The \ct{geom_bar_blowing_suction} test cases]{Change of the mass of gas in the box (top left) and of the background pressure (top right) for the bar moved off the grid by $s$ of a cell, turned 30\unit{\degree} and tilted, and volume flows of the sucking and blowing faces of the turned and the tilted bar (bottom), for the \ct{geom_bar_blowing_suction} cases.}
    \label{fig:geom_bar_blowing_suction}
+\end{figure}
+
+\subsection{Wall Across a Coarse/Fine Mesh Interface}
+\label{geom_wall_refinement_interface}
+
+Where a \ct{GEOM} crosses the interface between a coarse and a fine mesh, both meshes must describe the same wall. When FDS blocks a cut cell of the coarse mesh at the interface it also blocks the fine cells under it, and when it blocks a fine cell, the coarse cell over it. A cell blocked this way may in turn block cells of a neighboring mesh, so the meshes exchange their blocked cells until none is added.
+
+In the case \ct{geom_wall_refinement_interface}, two fine meshes with 5~mm cells lie side by side under a coarse mesh with 1~cm cells. A flat \ct{GEOM} wall 1.6~cm thick, inclined 53\unit{\degree} from the horizontal, crosses the three mesh interfaces near the line where they meet. Air enters through the bottom of the fine meshes at 0.5~m/s over an area of 0.004~\unit{m^2} and leaves through an open vent of the coarse mesh. The volume flow through the open vent must equal 0.002~m$^3$/s within a relative error of 1~\% at the end of the 0.2~s run. The result is shown in Fig.~\ref{fig:geom_wall_refinement_interface}.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_wall_refinement_interface}
+   \caption[The \ct{geom_wall_refinement_interface} test case]{Volume flow through the open vent of the \ct{geom_wall_refinement_interface} case.}
+   \label{fig:geom_wall_refinement_interface}
 \end{figure}
 
 \FloatBarrier

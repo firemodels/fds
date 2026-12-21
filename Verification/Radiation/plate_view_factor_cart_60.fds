@@ -1,10 +1,10 @@
 &HEAD CHID='plate_view_factor_cart_60',TITLE='Heat flux from rectangular plate,SVN $Revision$' /
 
-The RADIATIVE HEAT FLUX should be 81.8 kW/m2.
+The RADIATIVE HEAT FLUX should be 82.55 kW/m2.
 
-&MESH IJK=20,20,10, XB=0,2,0,2,0,1 /
+&MESH IJK=40,40,20, XB=0,2,0,2,0,1 /
 
-&TIME T_END=.01 DT = 0.001 /
+&TIME T_END=0.3, DT=0.001 /
 
 &MISC GVEC=0,0,0,Y_CO2_INFTY=0.,HUMIDITY=0.,TMPA=-263.14/
 

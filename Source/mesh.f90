@@ -46,6 +46,9 @@ TYPE MESH_TYPE
    REAL(EB), ALLOCATABLE, DIMENSION(:,:,:) :: CHI_R   !< Radiative fraction, \f$ \chi_{{\rm r},ijk} \f$
    REAL(EB), ALLOCATABLE, DIMENSION(:,:,:) :: QR      !< Radiation source term, \f$ -\nabla \cdot \dot{\mathbf{q}}_{\rm r}'' \f$
    REAL(EB), ALLOCATABLE, DIMENSION(:,:,:) :: QR_W    !< Radiation source term, particles and droplets
+   REAL(EB), ALLOCATABLE, DIMENSION(:,:,:) :: UII_MEAN   !< Running average of UII (RADIATION_AVERAGE)
+   REAL(EB), ALLOCATABLE, DIMENSION(:,:,:,:) :: UIID_MEAN !< Running average of each band of UIID (wide-band, WSGG)
+   REAL(EB) :: RAD_AVG_DURATION=0._EB,RAD_AVG_TIME=-1.E20_EB
    REAL(EB), ALLOCATABLE, DIMENSION(:,:,:) :: RADIATION_EMISSION   !< Radiation source term, emission
    REAL(EB), ALLOCATABLE, DIMENSION(:,:,:) :: RADIATION_ABSORPTION !< Radiation source term, absorption
    REAL(EB), ALLOCATABLE, DIMENSION(:,:,:) :: UII     !< Integrated intensity, \f$ U_{ijk}=\sum_{l=1}^N I_{ijk}^l\delta\Omega^l\f$

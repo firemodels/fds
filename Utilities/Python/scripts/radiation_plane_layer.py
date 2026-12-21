@@ -19,8 +19,8 @@ for j in range(5):
             print(f'Error: File {filepath} does not exist. Skipping case.')
             continue
         df = pd.read_csv(filepath, skiprows=3, header=None)
-        t = df.iloc[0, 0]
-        flux.iloc[i, j] = df.iloc[0, 1]
+        t = df.iloc[-1, 0]
+        flux.iloc[i, j] = df.iloc[-1, 1]   # last row: running average of the incident flux
 
 filename = '../../Manuals/FDS_Verification_Guide/SCRIPT_FIGURES/radiation_plane_layer.tex'
 with open(filename, 'wt') as fid:

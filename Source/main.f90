@@ -21,7 +21,7 @@ USE VEGE
 USE VELO
 USE RAD
 USE RADCONS, ONLY : DLN,TIME_STEP_INCREMENT
-USE MISC_FUNCTIONS, ONLY : VERBOSE_PRINTOUT
+USE MISC_FUNCTIONS, ONLY : VERBOSE_PRINTOUT, READ_STOP
 USE OUTPUT_DATA
 USE MEMORY_FUNCTIONS, ONLY: EXCHANGE_GEOMETRY_INFO
 USE HVAC_ROUTINES
@@ -267,6 +267,13 @@ ENDDO
 CALL CHECK_FOR_MIRROR_BOUNDARY()
 IF (MY_RANK==0 .AND. VERBOSE) CALL VERBOSE_PRINTOUT('Completed INITIALIZE_RADIATION_EXCHANGE')
 
+! Mesh ordering and message links for the KBA radiation sweep
+
+IF (RADIATION .AND. KBA_SWEEP) THEN
+   CALL KBA_SETUP
+   CALL STOP_CHECK(1)
+ENDIF
+
 ! Initialize persistent MPI sends and receives and allocate buffer arrays.
 IF(RADIATION .AND. .NOT. ALLOW_RANDOM_RADIATION_ROTATION) THEN
    CALL CALCULATE_DIRECTION_COEFFICIENTS()
@@ -444,14 +451,23 @@ IF (.NOT.RESTART) THEN
          ENDIF
       ENDIF
 
+      ! The KBA sweep solves all meshes of the process together
+      IF (RADIATION .AND. KBA_SWEEP) THEN
+         CALL COMPUTE_RADIATION(T_BEGIN,0,ITER)
+         CALL KBA_COMPLETE_SENDS
+      ENDIF
       DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
          IF (RADIATION) THEN
-            CALL COMPUTE_RADIATION(T_BEGIN,NM,ITER)
+            IF (KBA_SWEEP) THEN
+               CALL POINT_TO_MESH(NM)
+            ELSE
+               CALL COMPUTE_RADIATION(T_BEGIN,NM,ITER)
+            ENDIF
             IF (CC_IBM) CALL CCCOMPUTE_RADIATION(T_BEGIN,NM,ITER)
          ENDIF
          CALL WALL_BC(T_BEGIN,DT,NM)
       ENDDO
-      IF (RADIATION .AND. EXCHANGE_RADIATION) THEN
+      IF (RADIATION .AND. EXCHANGE_RADIATION .AND. .NOT.KBA_SWEEP) THEN
          DO ANG_INC_COUNTER=1,ANGLE_INCREMENT
             CALL MESH_EXCHANGE(2)
          ENDDO
@@ -949,7 +965,10 @@ MAIN_LOOP: DO
       ENDDO
    ENDIF
 
-   ! Radiation
+   ! Radiation. DYNAMIC_RAD_AVERAGE: one weight of the running average for all meshes, set before the solve
+
+   IF (RADIATION .AND. RADIATION_AVERAGE .AND. DYNAMIC_RAD_AVERAGE .AND. T>T_BEGIN) &
+      CALL SET_DYNAMIC_RADIATION_WEIGHT(T)
 
    DO ITER=1,RADIATION_ITERATIONS
       IF (RADIATION .AND. ALLOW_RANDOM_RADIATION_ROTATION .AND. ITER==1) THEN
@@ -962,12 +981,22 @@ MAIN_LOOP: DO
             CALL ALLOCATE_RADIATION_SEND_PKG()
          ENDIF
       ENDIF
+      ! The KBA sweep solves all meshes of the process together
+      IF (KBA_SWEEP) THEN
+         CALL COMPUTE_RADIATION(T,0,ITER)
+         CALL KBA_COMPLETE_SENDS
+      ENDIF
       DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
-         CALL COMPUTE_RADIATION(T,NM,ITER)
+         IF (KBA_SWEEP) THEN
+            CALL POINT_TO_MESH(NM)
+         ELSE
+            CALL COMPUTE_RADIATION(T,NM,ITER)
+         ENDIF
          IF (CC_IBM) CALL CCCOMPUTE_RADIATION(T,NM,ITER)
       ENDDO
-      IF (RADIATION .AND. EXCHANGE_RADIATION .AND. RADIATION_ITERATIONS>1) THEN
+      IF (RADIATION .AND. EXCHANGE_RADIATION .AND. RADIATION_ITERATIONS>1 .AND. .NOT.KBA_SWEEP) THEN
          ! Only do an MPI exchange of radiation intensity if multiple iterations are requested.
+         ! KBA exchanges the intensities during the sweep itself.
          DO ANG_INC_COUNTER=1,ANGLE_INCREMENT
             CALL MESH_EXCHANGE(2)
             IF (ICYC>1) EXIT
@@ -1045,7 +1074,7 @@ MAIN_LOOP: DO
    ! Exchange radiation intensity at interpolated boundaries if only one iteration of the solver is requested.
 
 
-   IF (RADIATION .AND. EXCHANGE_RADIATION .AND. RADIATION_ITERATIONS==1) THEN
+   IF (RADIATION .AND. EXCHANGE_RADIATION .AND. RADIATION_ITERATIONS==1 .AND. .NOT.KBA_SWEEP) THEN
       DO ANG_INC_COUNTER=1,ANGLE_INCREMENT
          CALL MESH_EXCHANGE(2)
          IF (ICYC>1) EXIT
@@ -3551,12 +3580,14 @@ SENDING_MESH_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             ELSE
                AIC = ANG_INC_COUNTER
             ENDIF
+            ! With random rotation, INTERPOLATE_IL maps every IL_R direction onto the new angle set, including directions
+            ! leaving the receiving mesh, so all directions are exchanged. Otherwise only incoming directions are needed.
             LLL = 0
             PACK_REAL_SEND_PKG5: DO LL=1,M3%NIC_S
                IOR = M3%IOR_S(LL)
                DO NN2=1,NUMBER_SPECTRAL_BANDS
                   DO NN1=NUMBER_RADIATION_ANGLES-AIC+1,1,-ANGLE_INCREMENT
-                     IF (DLN(IOR,NN1)<=0._EB) CYCLE
+                     IF (.NOT.ALLOW_RANDOM_RADIATION_ROTATION .AND. DLN(IOR,NN1)<=0._EB) CYCLE
                      LLL = LLL + 1
                      M3%REAL_SEND_PKG5(LLL) = M3%IL_S(LL,NN1,NN2)
                   ENDDO
@@ -3884,7 +3915,7 @@ RECV_MESH_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             IOR = M2%IOR_R(LL)
             DO NN2=1,NUMBER_SPECTRAL_BANDS
                DO NN1=NUMBER_RADIATION_ANGLES-AIC+1,1,-ANGLE_INCREMENT
-                  IF (DLN(IOR,NN1)<=0._EB) CYCLE
+                  IF (.NOT.ALLOW_RANDOM_RADIATION_ROTATION .AND. DLN(IOR,NN1)<=0._EB) CYCLE
                   LLL = LLL + 1
                   M2%IL_R(LL,NN1,NN2) = M2%REAL_RECV_PKG5(LLL)
                ENDDO
@@ -4066,7 +4097,7 @@ RECEIVING_MESH_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             DO LL=1,M3%NIC_R
                NRA = 0
                DO N=NUMBER_RADIATION_ANGLES-AIC+1,1,-ANGLE_INCREMENT
-                  IF (DLN(M3%IOR_R(LL),N)>0._EB) NRA = NRA + 1
+                  IF (ALLOW_RANDOM_RADIATION_ROTATION .OR. DLN(M3%IOR_R(LL),N)>0._EB) NRA = NRA + 1
                ENDDO
                NRA_MAX = MAX(NRA_MAX,NRA)
             ENDDO
@@ -4108,7 +4139,7 @@ SENDING_MESH_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             DO LL=1,M3%NIC_S
                NRA = 0
                DO N=NUMBER_RADIATION_ANGLES-AIC+1,1,-ANGLE_INCREMENT
-                  IF (DLN(M3%IOR_S(LL),N)>0._EB) NRA = NRA + 1
+                  IF (ALLOW_RANDOM_RADIATION_ROTATION .OR. DLN(M3%IOR_S(LL),N)>0._EB) NRA = NRA + 1
                ENDDO
                NRA_MAX = MAX(NRA_MAX,NRA)
             ENDDO
