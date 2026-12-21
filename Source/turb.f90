@@ -1786,7 +1786,7 @@ ENDDO MESH_ADVECT_LOOP
 
 DEALLOCATE(VENT_VEL,VENT_VEL_SET)
 
-! Pass 2: apply eddy contributions to the local vent section.
+! Pass 2: apply eddy contributions to the local vent section and the cells bordering it.
 MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
    CALL POINT_TO_MESH(NM)
    VENT_APPLY_LOOP: DO NV=1,N_VENT
@@ -1799,10 +1799,10 @@ MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
          CASE(1)
             DO NE=1,VT%N_EDDY
                IF (.NOT.(ABS(VT%X_EDDY(NE)-VT%X1)<=SIGMA_MAX .AND. &
-                        VT%Y_EDDY(NE)>=VT%Y1-SIGMA_MAX .AND. VT%Y_EDDY(NE)<=VT%Y2+SIGMA_MAX .AND. &
-                        VT%Z_EDDY(NE)>=VT%Z1-SIGMA_MAX .AND. VT%Z_EDDY(NE)<=VT%Z2+SIGMA_MAX)) CYCLE
-               DO KK=VT%K1+1,VT%K2
-                  DO JJ=VT%J1+1,VT%J2
+                        VT%Y_EDDY(NE)>=YC(VT%J1)-SIGMA_MAX .AND. VT%Y_EDDY(NE)<=YC(VT%J2+1)+SIGMA_MAX .AND. &
+                        VT%Z_EDDY(NE)>=ZC(VT%K1)-SIGMA_MAX .AND. VT%Z_EDDY(NE)<=ZC(VT%K2+1)+SIGMA_MAX)) CYCLE
+               DO KK=VT%K1,VT%K2+1
+                  DO JJ=VT%J1,VT%J2+1
                      CALL EDDY_VELOCITY_CONTRIB(VT,NE,VT%X1,YC(JJ),ZC(KK),U_ADD,V_ADD,W_ADD)
                      VT%U_EDDY(JJ,KK) = VT%U_EDDY(JJ,KK) + U_ADD
                      VT%V_EDDY(JJ,KK) = VT%V_EDDY(JJ,KK) + V_ADD
@@ -1812,11 +1812,11 @@ MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             ENDDO
          CASE(2)
             DO NE=1,VT%N_EDDY
-               IF (.NOT.(VT%X_EDDY(NE)>=VT%X1-SIGMA_MAX .AND. VT%X_EDDY(NE)<=VT%X2+SIGMA_MAX .AND. &
+               IF (.NOT.(VT%X_EDDY(NE)>=XC(VT%I1)-SIGMA_MAX .AND. VT%X_EDDY(NE)<=XC(VT%I2+1)+SIGMA_MAX .AND. &
                         ABS(VT%Y_EDDY(NE)-VT%Y1)<=SIGMA_MAX .AND. &
-                        VT%Z_EDDY(NE)>=VT%Z1-SIGMA_MAX .AND. VT%Z_EDDY(NE)<=VT%Z2+SIGMA_MAX)) CYCLE
-               DO KK=VT%K1+1,VT%K2
-                  DO II=VT%I1+1,VT%I2
+                        VT%Z_EDDY(NE)>=ZC(VT%K1)-SIGMA_MAX .AND. VT%Z_EDDY(NE)<=ZC(VT%K2+1)+SIGMA_MAX)) CYCLE
+               DO KK=VT%K1,VT%K2+1
+                  DO II=VT%I1,VT%I2+1
                      CALL EDDY_VELOCITY_CONTRIB(VT,NE,XC(II),VT%Y1,ZC(KK),U_ADD,V_ADD,W_ADD)
                      VT%U_EDDY(II,KK) = VT%U_EDDY(II,KK) + U_ADD
                      VT%V_EDDY(II,KK) = VT%V_EDDY(II,KK) + V_ADD
@@ -1826,11 +1826,11 @@ MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             ENDDO
          CASE(3)
             DO NE=1,VT%N_EDDY
-               IF (.NOT.(VT%X_EDDY(NE)>=VT%X1-SIGMA_MAX .AND. VT%X_EDDY(NE)<=VT%X2+SIGMA_MAX .AND. &
-                        VT%Y_EDDY(NE)>=VT%Y1-SIGMA_MAX .AND. VT%Y_EDDY(NE)<=VT%Y2+SIGMA_MAX .AND. &
+               IF (.NOT.(VT%X_EDDY(NE)>=XC(VT%I1)-SIGMA_MAX .AND. VT%X_EDDY(NE)<=XC(VT%I2+1)+SIGMA_MAX .AND. &
+                        VT%Y_EDDY(NE)>=YC(VT%J1)-SIGMA_MAX .AND. VT%Y_EDDY(NE)<=YC(VT%J2+1)+SIGMA_MAX .AND. &
                         ABS(VT%Z_EDDY(NE)-VT%Z1)<=SIGMA_MAX)) CYCLE
-               DO JJ=VT%J1+1,VT%J2
-                  DO II=VT%I1+1,VT%I2
+               DO JJ=VT%J1,VT%J2+1
+                  DO II=VT%I1,VT%I2+1
                      CALL EDDY_VELOCITY_CONTRIB(VT,NE,XC(II),YC(JJ),VT%Z1,U_ADD,V_ADD,W_ADD)
                      VT%U_EDDY(II,JJ) = VT%U_EDDY(II,JJ) + U_ADD
                      VT%V_EDDY(II,JJ) = VT%V_EDDY(II,JJ) + V_ADD
@@ -1859,14 +1859,14 @@ DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       NT = VT%TOTAL_INDEX
       SELECT CASE (ABS(VT%IOR))
          CASE(1)
-            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%U_EDDY)
-            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%U_EDDY),EB)
+            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%U_EDDY(VT%J1+1:VT%J2,VT%K1+1:VT%K2))
+            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%U_EDDY(VT%J1+1:VT%J2,VT%K1+1:VT%K2)),EB)
          CASE(2)
-            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%V_EDDY)
-            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%V_EDDY),EB)
+            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%V_EDDY(VT%I1+1:VT%I2,VT%K1+1:VT%K2))
+            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%V_EDDY(VT%I1+1:VT%I2,VT%K1+1:VT%K2)),EB)
          CASE(3)
-            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%W_EDDY)
-            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%W_EDDY),EB)
+            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%W_EDDY(VT%I1+1:VT%I2,VT%J1+1:VT%J2))
+            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%W_EDDY(VT%I1+1:VT%I2,VT%J1+1:VT%J2)),EB)
       END SELECT
    ENDDO
 ENDDO
