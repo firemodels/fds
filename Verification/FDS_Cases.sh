@@ -629,6 +629,16 @@ $QFDS -d Radiation radiation_box__20__100.fds
 $QFDS -d Radiation radiation_box__20_2000.fds
 $QFDS -d Radiation radiation_box__20__300.fds
 $QFDS -d Radiation radiation_box__20___50.fds
+$QFDS -d Radiation radiation_box_100_1000_RR.fds
+$QFDS -d Radiation radiation_box_100__100_RR.fds
+$QFDS -d Radiation radiation_box_100_2000_RR.fds
+$QFDS -d Radiation radiation_box_100__300_RR.fds
+$QFDS -d Radiation radiation_box_100___50_RR.fds
+$QFDS -d Radiation radiation_box__20_1000_RR.fds
+$QFDS -d Radiation radiation_box__20__100_RR.fds
+$QFDS -d Radiation radiation_box__20_2000_RR.fds
+$QFDS -d Radiation radiation_box__20__300_RR.fds
+$QFDS -d Radiation radiation_box__20___50_RR.fds
 $QFDS -p 6 -d Radiation radiation_gas_panel.fds
 $QFDS -d Radiation radiation_plane_layer_1_1.fds
 $QFDS -d Radiation radiation_plane_layer_1_2.fds

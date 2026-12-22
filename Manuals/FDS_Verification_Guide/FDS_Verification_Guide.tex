@@ -3520,18 +3520,22 @@ The configuration factors are calculated at the diagonal of the cold wall opposi
 0.225   &0.2018 & 0.475 &0.2391 \\ \hline
 \end{tabular}
 \end{center}
-Different variations of the case include the mesh resolution (20$^3$ and 100$^3$ cells) and the number of radiation angles (50, 100, 300, 1000, 2000). The exact and FDS results are shown in Fig.~\ref{fig_incident_heat_flux}.
+Different variations of the case include the mesh resolution (20$^3$ and 100$^3$ cells) and the number of radiation angles (50, 100, 300, 1000, 2000). Each case is run for a single time step with a fixed set of angles (\ct{RANDOM_ROTATION=F}), and repeated for 2~s (20 time steps) with random rotation of the angles (\ct{RANDOM_ROTATION=T}), where the incident heat flux is averaged over time. The exact and FDS results are shown in Fig.~\ref{fig_incident_heat_flux}.
 
 \begin{figure}[ht]
 \centering
 \begin{tabular*}{\textwidth}{lr}
 \includegraphics[height=2.2in]{SCRIPT_FIGURES/radiation_box_20} &
-\includegraphics[height=2.2in]{SCRIPT_FIGURES/radiation_box_100}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/radiation_box_RR_20} \\
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/radiation_box_100} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/radiation_box_RR_100}
 \end{tabular*}
-\caption[Incident heat flux]{Incident heat flux.}\label{fig_incident_heat_flux}
+\caption[Incident heat flux]{Incident heat flux with 20$^3$ (top) and 100$^3$ (bottom) cells, using a fixed set of angles (left) and random rotation of the angles (right).}\label{fig_incident_heat_flux}
 \end{figure}
 
-The results provide an illustration of numerical errors due to both angular resolution and spatial resolution. With 20$^3$ cells (5-cm spatial resolution), the discrepancies between the FDS and analytical solutions decrease when increasing the number of radiation angles used in the Radiation Transfer Equation (RTE) solver: this decrease may be explained by the increasingly accurate description of the angular region occupied by the hot wall when viewed from the selected opposite wall locations. The results also show that at 5-cm spatial resolution (20$^3$ cells), the discrepancies between the FDS and analytical solutions do not totally vanish and feature a residual error of approximately 10$\%$ even when using a large number of radiation angles: this residual error may be explained by inaccuracies in the numerical description of the configuration factors (configuration factors are defined as spatial integrals over the hot wall surface of an expression that features two cosine angles and a separation distance; the implicit evaluation of configuration factors in the RTE solver is subject to spatial integration errors). Consistent with this explanation, the results show that at 1-cm spatial resolution (100$^3$ cells), the discrepancies between the FDS and analytical solutions decrease to very small levels and feature a residual error of less than 1$\%$.
+The results with a fixed set of angles (left column of Fig.~\ref{fig_incident_heat_flux}) illustrate the numerical errors due to both angular and spatial resolution. With 20$^3$ cells (5-cm spatial resolution), the discrepancies between the FDS and analytical solutions decrease when increasing the number of radiation angles used in the Radiation Transfer Equation (RTE) solver: this decrease may be explained by the increasingly accurate description of the angular region occupied by the hot wall when viewed from the selected opposite wall locations. However, a residual error of approximately 9$\%$ remains even with a large number of radiation angles: this residual error may be explained by inaccuracies in the numerical description of the configuration factors (configuration factors are defined as spatial integrals over the hot wall surface of an expression that features two cosine angles and a separation distance; the implicit evaluation of configuration factors with the first-order upwind (\ct{STEP}) scheme is subject to spatial integration errors). Consistent with this explanation, at 1-cm spatial resolution (100$^3$ cells), the residual error decreases to approximately 2$\%$. At this resolution, however, the results with 50 and 100 angles show strong oscillations (ray effect), because the finer grid smears the discrete beams less than the coarse grid.
+
+The results with random rotation (right column of Fig.~\ref{fig_incident_heat_flux}) use the default settings: the angle set is rotated at every radiation update, the incident heat flux is averaged over the 20 time steps, and the spatial differencing is \ct{EXPONENTIAL}, which reduces to \ct{DIAMOND} in this non-absorbing medium. The second-order differencing removes most of the spatial error found with the \ct{STEP} scheme, and the rotation removes the ray effect, which is stronger with the less diffusive differencing. As a result, the root-mean-square error is less than 1$\%$ at both resolutions with 1000 or more angles, approximately 1$\%$ with 300 angles, and up to 8$\%$ with 50 angles. By increasing the number of timesteps used for averaging, the errors for both the 300 and 50 angles can be reduced to below 1\%.
 
 \section{Radiation from a Polygonal Plate}
 \label{radiating_polygon}

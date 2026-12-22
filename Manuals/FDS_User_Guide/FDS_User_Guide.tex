@@ -5899,9 +5899,11 @@ where $N_\Omega$ should be between 5 and 10.
 
 The frequency of calls to the radiation solver can be changed from every 3 time steps with an integer called \ct{TIME_STEP_INCREMENT}. The increment over which the angles are updated can be changed from 5 with the integer called \ct{ANGLE_INCREMENT}. If \ct{TIME_STEP_INCREMENT} and \ct{ANGLE_INCREMENT} are both set to 1, the radiation field is completely updated in a single time step, but the cost of the calculation increases significantly. By default, the radiation transport equation is fully updated every 15 time steps. Given the relatively small time steps typically dictated by the CFL constraint, 15 time steps is usually still a relatively short interval of time. Increasing the temporal resolution of the radiation solver rarely adds to the overall accuracy of the calculation. Spatial resolution is far more important.
 
-Additionally, to mitigate ray effects in the wall radiative heat flux, the option \ct{RANDOM_ROTATION} randomly rotates the local meridian ($x$), azimuthal ($y$), and axial ($z$) coordinate system used to define the angular coordinates $\theta$ and $\phi$. If \ct{RANDOM_ROTATION} is true, this rotation is performed after each complete sweep of the angular directions. Random rotation is the default for 3D Cartesian cases; it is not available for 2D and cylindrical cases. With random rotation, the radiation field is averaged over time (\ct{RADIATION_AVERAGE=T}), and the defaults are 24 angles, all updated together (\ct{ANGLE_INCREMENT=1}). With \ct{RANDOM_ROTATION=F}, the running average is off and the defaults given above apply. \ct{RADIATION_AVERAGE} can be set directly to override its default; when it is off, the parameters of the running average are ignored, with a warning.
+Additionally, to mitigate ray effects in the wall radiative heat flux, the option \ct{RANDOM_ROTATION} randomly rotates the local meridian ($x$), azimuthal ($y$), and axial ($z$) coordinate system used to define the angular coordinates $\theta$ and $\phi$. If \ct{RANDOM_ROTATION} is true, this rotation is performed after each complete sweep of the angular directions. Random rotation is the default for 3D Cartesian cases; it is not available for 2D and cylindrical cases. With random rotation, the radiation field is averaged over time (\ct{RADIATION_AVERAGE=T}), and the defaults are 24 angles, all updated together (\ct{ANGLE_INCREMENT=1}). With \ct{RANDOM_ROTATION=F}, the running average is off and the defaults given above apply. \ct{RADIATION_AVERAGE} can be set directly to override its default.
 
-If you are using multiple meshes, the radiation solver cannot transfer energy from mesh to mesh within a single time step. If you notice an obvious delay in the propagation of radiative intensity from one mesh to another, you can increase the number of times the radiative intensity is updated within a single time step using \ct{RADIATION_ITERATIONS}, which is 1 by default. You rarely need to do this, unless it is obvious from the animation of various slice files.
+The spatial differencing of the RTE is set with \ct{DIFFERENCING_SCHEME}. \ct{'STEP'} is the first-order upwind scheme~\cite{FDS_Math_Guide}, \ct{'DIAMOND'} takes the cell intensity as the average of the upwind and downwind face intensities, and \ct{'EXPONENTIAL'} varies between the two with the optical depth of the cell: it tends to \ct{'DIAMOND'} in optically thin cells and to \ct{'STEP'} in optically thick cells. The default is \ct{'EXPONENTIAL'} with random rotation and \ct{'STEP'} without.
+
+For 3D Cartesian cases, the radiation solver sweeps the meshes in upwind order by default (Koch-Baker-Alcouffe sweep, \ct{KBA_SWEEP=T}). For each angle, a mesh begins its sweep as soon as its upwind neighbors have sent their outgoing face intensities, so radiation crosses all mesh boundaries within a single update. The KBA sweep is not available for 2D and cylindrical cases. With \ct{KBA_SWEEP=F}, the meshes exchange intensities only after each update, so radiation cannot pass from one mesh to the next within a single time step. If this causes a noticeable delay in the propagation of radiation across meshes, increase \ct{RADIATION_ITERATIONS} (1 by default), the number of times the radiative intensity is updated within a time step. This is rarely needed.
 
 The radiation solver is called before the start of the calculation to establish the radiation field in the event that you specify something to have a non-ambient temperature initially. By default, the radiation and wall boundary routines are iterated three times to establish thermal equilibrium. To change the number of iterations, set \ct{INITIAL_RADIATION_ITERATIONS} on the \ct{RADI} line.
 
@@ -11943,7 +11945,7 @@ properties be specified as well. Simply prescribing as many properties as possib
 % ignorenamelistkw: /PART/DEBUG, /PART/EMBER_SNAG_FACTOR
 % ignorenamelistkw: /PRES/WRITE_PARCSRPCG_MATRIX
 % ignorenamelistkw: /PROP/IGNITION_ZONE
-% ignorenamelistkw: /RADI/RANDOM_ROTATION
+% ignorenamelistkw: /RADI/RANDOM_ROTATION, /RADI/DYNAMIC_RAD_AVERAGE, /RADI/DYNAMIC_RAD_AVERAGE_DELTA
 % ignorenamelistkw: /REAC/C, /REAC/H, /REAC/O, /REAC/N, /REAC/FORMULA
 % ignorenamelistkw: /SLCF/DEBUG, /SLCF/RLE_MIN, /SLCF/RLE_MAX, /SLCF/SLICETYPE
 % ignorenamelistkw: /SURF/MOISTURE_FRACTION
@@ -13319,8 +13321,10 @@ Keyword                            & Type         & Description                 
 \ct{BAND_LIMITS}                   & Real Array   & Section~\ref{info:RADI_Wide_Band}    & \unit{\micro m} &                \\ \hline
 \ct{C_MAX}                         & Real         & Section~\ref{info:RTE_Source_Correction} &                 & 100            \\ \hline
 \ct{C_MIN}                         & Real         & Section~\ref{info:RTE_Source_Correction} &                 & 0.1            \\ \hline
+\ct{DIFFERENCING_SCHEME}           & Character    & Section~\ref{info:RADI_Resolution}   &                 & \ct{'EXPONENTIAL'}\,(rotation),\ct{'STEP'} \\ \hline
 \ct{INITIAL_RADIATION_ITERATIONS}  & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 3              \\ \hline
 \ct{KAPPA0}                        & Real         & Section~\ref{info:RADI_Gas_and_Soot} & 1/m             & 0              \\ \hline
+\ct{KBA_SWEEP}                     & Logical      & Section~\ref{info:RADI_Resolution}   &                 & \ct{T}\,(3D),\ct{F}\,(2D) \\ \hline
 \ct{MIE_MINIMUM_DIAMETER}          & Real         & Section~\ref{info:RADI_Two_Phase}    & \unit{\micro m} & 0.5            \\ \hline
 \ct{MIE_MAXIMUM_DIAMETER}          & Real         & Section~\ref{info:RADI_Two_Phase}    & \unit{\micro m} & 1.5$\times D$  \\ \hline
 \ct{MIE_NDG}                       & Integer      & Section~\ref{info:RADI_Two_Phase}    &                 & 50             \\ \hline
@@ -13332,6 +13336,8 @@ Keyword                            & Type         & Description                 
 \ct{RADIATION}                     & Logical      & Section~\ref{info:radiation_off}     &                 & \ct{T}   \\ \hline
 \ct{RADIATION_AVERAGE}             & Logical      & Section~\ref{info:RADI_Resolution}   &                 & \ct{RANDOM_ROTATION} \\ \hline
 \ct{RADIATION_ITERATIONS}          & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 1              \\ \hline
+\ct{RADIATION_SMOOTHING_FACTOR}    & Real         & Section~\ref{info:RADI_Resolution}   &                 & 0.99833 \\ \hline
+\ct{RADIATION_SMOOTHING_TIME}      & Real         & Section~\ref{info:RADI_Resolution}   & s               &  \\ \hline
 \ct{RADTMP}                        & Real         & Section~\ref{info:RADI_Two_Phase}    & \unit{\degreeCelsius} & 900            \\ \hline
 \ct{RANDOM_ROTATION}               & Logical      & Section~\ref{info:RADI_Resolution}   &                 & \ct{T}\,(3D),\ct{F}\,(2D) \\ \hline
 \ct{TIME_STEP_INCREMENT}           & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 3\,(3D),2\,(2D) \\ \hline
