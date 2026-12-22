@@ -4524,7 +4524,8 @@ SUBROUTINE CC_SET_SKEW_ROWS
 ! (their gradients go over the guard pairing, CC_SKEW_GRADIENTS) and then those of the listed rows; the rows where d
 ! has a part along the face (between two Cartesian centres t = 0), whose two CVs have a gradient here or in a guard
 ! row, with (1-W) t and W t on the positive axis; the stencil of each CV: the other points of its gas faces and the
-! values the walks read there, weights 1/|d|^2, the minimum-norm fit where they do not span a direction.
+! values the walks read there. The fit also takes no gradient across the CV's walls, each face with its area: the faces
+! of a CV close, so they span every direction, also in a gap narrower than a cell, where the points lie nearly on a line.
 
 TYPE MAP_TYPE
    INTEGER, ALLOCATABLE :: S(:),GR(:),XR(:)
@@ -4534,7 +4535,7 @@ TYPE(MAP_TYPE), ALLOCATABLE :: MP(:)
 INTEGER :: NM,IF_,L,K,S,E,C,J,AX,NPC,NPR,KO,KN
 INTEGER, ALLOCATABLE :: GS(:,:),CVK(:),CNT(:),PIG(:),PIJK(:,:,:),VR(:,:)
 REAL(EB) :: DV(IAXIS:KAXIS),TP(IAXIS:KAXIS),A(3,3),PM(3,3)
-REAL(EB), ALLOCATABLE :: TW(:,:,:)
+REAL(EB), ALLOCATABLE :: TW(:,:,:),AF(:),AW(:,:,:)
 TYPE(MESH_TYPE), POINTER :: M
 TYPE(CC_SKEW_TYPE), POINTER :: SK
 
@@ -4628,17 +4629,21 @@ DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       SK%PTR(K+1) = SK%PTR(K)+CNT(K)
    ENDDO
    K = SK%PTR(SK%NG+1)-1
-   ALLOCATE(SK%SP(K),SK%W(IAXIS:KAXIS,K))
+   ALLOCATE(SK%SP(K),SK%W(IAXIS:KAXIS,K),AF(K),AW(3,3,SK%NG)); AW = 0._EB
    ALLOCATE(PIG(M%FV%GCELL%N),PIJK(0:M%IBP1,0:M%JBP1,0:M%KBP1),VR(IAXIS:KAXIS,K+SK%NG))
    PIG = 0; PIJK = 0; NPC = 0; NPR = 0
    CNT = SK%PTR(1:SK%NG)
    DO IF_=1,M%FV%FACE%N_INT
+      IF (M%FV%FACE%ROLE(IF_)==CC_FACE_ROLE_EXTERNAL .AND. M%FV%FACE%KIND(IF_)==CC_FACE_KIND_WALL) THEN
+         K = SIDE_SLOT(IF_,1); DV = M%FV%FACE%NVEC(IAXIS:KAXIS,IF_)
+         IF (K>0) AW(:,:,K) = AW(:,:,K)+M%FV%FACE%AREA(IF_)*SPREAD(DV,2,3)*SPREAD(DV,1,3)
+      ENDIF
       IF (.NOT.GAS_ROW(IF_)) CYCLE
       DV = M%FV%FACE%XN_FACE_REF(IAXIS:KAXIS,IF_)-M%FV%FACE%X_FACE_REF(IAXIS:KAXIS,IF_)
       DO E=1,2
          K = SIDE_SLOT(IF_,E); IF (K<1) CYCLE
          S = CNT(K); CNT(K) = S+1
-         SK%SP(S) = SIDE_POINT(IF_,3-E); SK%W(:,S) = REAL(3-2*E,EB)*DV
+         SK%SP(S) = SIDE_POINT(IF_,3-E); SK%W(:,S) = REAL(3-2*E,EB)*DV; AF(S) = M%FV%FACE%FLUX_AREA(IF_)
       ENDDO
    ENDDO
    DO K=1,SK%NG
@@ -4648,12 +4653,13 @@ DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       ELSE
          SK%SELF(K) = CART_POINT(M%FV%CV%IJK(IAXIS,C),M%FV%CV%IJK(JAXIS,C),M%FV%CV%IJK(KAXIS,C))
       ENDIF
-      ! Weighted least squares: g = (sum d d^T/|d|^2)^+ sum d (phi_s-phi_c)/|d|^2; W holds the weights of phi_s-phi_c.
-      A = 0._EB
+      ! Weighted least squares: g = (sum A d d^T/|d|^2 + sum A_w n n^T)^+ sum A d (phi_s-phi_c)/|d|^2, A and A_w the areas
+      ! of the gas and the wall faces; W holds the weights of phi_s-phi_c.
+      A = AW(:,:,K)
       DO S=SK%PTR(K),SK%PTR(K+1)-1
          DV = SK%W(:,S); SK%W(:,S) = 0._EB
          IF (ALL(DV==0._EB)) CYCLE
-         SK%W(:,S) = DV/DOT_PRODUCT(DV,DV)
+         SK%W(:,S) = AF(S)*DV/DOT_PRODUCT(DV,DV)
          A = A+SPREAD(SK%W(:,S),2,3)*SPREAD(DV,1,3)
       ENDDO
       CALL PINV3(A,PM)
@@ -4672,7 +4678,7 @@ DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
    ALLOCATE(SK%V(0:N_TOTAL_SCALARS,SK%NV),SK%G(IAXIS:KAXIS,0:N_TOTAL_SCALARS,0:SK%NG+SK%NGR))
    ALLOCATE(SK%C(0:N_TOTAL_SCALARS,0:SK%N))
    SK%G = 0._EB; SK%C = 0._EB
-   DEALLOCATE(CVK,CNT,PIG,PIJK,VR)
+   DEALLOCATE(CVK,CNT,PIG,PIJK,VR,AF,AW)
 ENDDO
 
 CONTAINS
@@ -10194,7 +10200,7 @@ SUBROUTINE CC_CONDUCTION_HEAT_FLUX
 
 INTEGER :: AX,IRC,ICF,JCF,ICFA,IW,ILO,JLO,KLO,IHI,JHI,KHI,II,JJ,KK
 INTEGER :: IIG,JJG,KKG,IOR,ISIDE,ICC,JCC,IG,IGL,IGH
-REAL(EB) :: KPV(-1:0),FD,DL,KP_GAS,AF,X1F
+REAL(EB) :: KPV(-1:0),FD,DTDN,DL,KP_GAS,AF,X1F
 REAL(EB), ALLOCATABLE :: KG(:)
 LOGICAL :: WALL_BC
 TYPE(WALL_TYPE), POINTER :: WC
@@ -10288,8 +10294,10 @@ DO IF_=1,FV%FACE%N_INT
          END SELECT
          CALL K_OF(KG,IG,II,JJ,KK,TMPV(ISIDE),KPV(ISIDE))
       ENDDO
-      FD = (CCM1*KPV(-1)+CCP1*KPV(0))*(TMPV(0)-TMPV(-1))*IDX
-      FD = FD-(CCM1*KPV(-1)+CCP1*KPV(0))*FV%SK%C(0,FV%SK%ROW(IF_))
+      ! The non-orthogonal correction no larger than the two-point term, as for the species: heat only crosses to the
+      ! colder side.
+      DTDN = (TMPV(0)-TMPV(-1))*IDX
+      FD = (CCM1*KPV(-1)+CCP1*KPV(0))*(DTDN-MIN(ABS(DTDN),MAX(-ABS(DTDN),FV%SK%C(0,FV%SK%ROW(IF_)))))
       CALL CC_FV_ADD_CONDUCTION_FACE(NM,IF_,FV%FACE%NVEC(FV%FACE%X1AXIS(IF_),IF_)*FD)
    CASE(CC_FTYPE_CFGAS)
       ICF = FV%FACE%SRC_ICF(IF_)
@@ -10324,8 +10332,10 @@ DO IF_=1,FV%FACE%N_INT
          END SELECT
          CALL K_OF(KG,IG,II,JJ,KK,TMPV(ISIDE),KPV(ISIDE))
       ENDDO
-      FD = (CCM1*KPV(-1)+CCP1*KPV(0))*(TMPV(0)-TMPV(-1))*IDX
-      FD = FD-(CCM1*KPV(-1)+CCP1*KPV(0))*FV%SK%C(0,FV%SK%ROW(IF_))
+      ! The non-orthogonal correction no larger than the two-point term, as for the species: heat only crosses to the
+      ! colder side.
+      DTDN = (TMPV(0)-TMPV(-1))*IDX
+      FD = (CCM1*KPV(-1)+CCP1*KPV(0))*(DTDN-MIN(ABS(DTDN),MAX(-ABS(DTDN),FV%SK%C(0,FV%SK%ROW(IF_)))))
       CALL CC_FV_ADD_CONDUCTION_FACE(NM,IF_,FV%FACE%NVEC(FV%FACE%X1AXIS(IF_),IF_)*FD)
    END SELECT
 ENDDO
