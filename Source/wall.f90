@@ -3729,7 +3729,7 @@ MATERIAL_LOOP: DO N=1,N_MATS  ! Loop over all materials in the cell (alpha subsc
             NU_O2_CHAR = ML%NU_GAS_M(O2_INDEX,J)
             Y_O2_S = 0._EB
             IF (H_MASS>0._EB) THEN
-               Y_O2_S = (SQRT(4._EB*REACTION_RATE/H_MASS*Y_O2+(REACTION_RATE*NU_O2_CHAR/H_MASS)**2._EB + &
+               Y_O2_S = (SQRT(4._EB*REACTION_RATE/H_MASS*Y_O2+(REACTION_RATE*NU_O2_CHAR/H_MASS)**2 + &
                   2._EB*REACTION_RATE*NU_O2_CHAR/H_MASS+1._EB)-REACTION_RATE*NU_O2_CHAR/H_MASS-1) / &
                   (2._EB*REACTION_RATE/H_MASS)
             ENDIF

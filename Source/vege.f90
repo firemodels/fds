@@ -272,7 +272,7 @@ DO JJG=1,JBAR
       ! Slope vector
       DZTDX_DUM = DZTDX(IIG,JJG)
       DZTDY_DUM = DZTDY(IIG,JJG)
-      DZT_DUM = SQRT(DZTDX_DUM**2._EB+DZTDY_DUM**2._EB)
+      DZT_DUM = SQRT(DZTDX_DUM**2+DZTDY_DUM**2)
       ! Limit effect to slope lte 80 degrees
       IF (DZT_DUM>5.67_EB) THEN
          DZTDX_DUM = DZTDX_DUM * 5.67_EB/DZT_DUM
