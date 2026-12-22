@@ -1,0 +1,43 @@
+&HEAD CHID='geom_wall_refinement_interface', TITLE='Flow along a GEOM wall that crosses a coarse/fine mesh interface' /
+
+Two fine meshes side by side with a coarse mesh on top of them, refinement ratio 2. A flat GEOM wall, 0.016 m thick and
+inclined 53 deg from the horizontal, crosses the three mesh interfaces near the line where they meet. A small cut-cell
+of the coarse mesh blocked at the interface blocks the fine cut-cells under it, and these block the copies of them kept
+by the neighboring fine mesh. All meshes must end with the same cut-faces on their interfaces. Air enters through the
+bottom of the fine meshes at 0.5 m/s x 0.004 m2 = 0.002 m3/s and must leave at that rate through the open vent of
+the coarse mesh.
+
+&MESH IJK=10,24,8, XB=-0.20,-0.15,-0.28,-0.16,0.80,0.84 /
+&MESH IJK=10,24,8, XB=-0.15,-0.10,-0.28,-0.16,0.80,0.84 /
+&MESH IJK=10,12,8, XB=-0.20,-0.10,-0.28,-0.16,0.84,0.92 /
+
+&TIME T_END=0.2 /
+
+&PRES SOLVER='UGLMAT' /
+&RADI RADIATION=.FALSE. /
+
+&RAMP ID='constant', T=0.0, F=1.0 /
+&RAMP ID='constant', T=1.0, F=1.0 /
+
+&SURF ID='inflow', VEL=-0.5, RAMP_V='constant', COLOR='BLUE' /
+&SURF ID='wall', COLOR='GRAY' /
+
+&GEOM ID='wall', SURF_ID='wall',
+      VERTS=-0.341957,-0.223782,0.716726,
+            -0.075886,-0.401564,0.716726,
+            -0.228776,-0.054395,0.988936,
+            0.037295,-0.232177,0.988936,
+            -0.349064,-0.234418,0.726300,
+            -0.082993,-0.412201,0.726300,
+            -0.235883,-0.065031,0.998509,
+            0.030188,-0.242814,0.998509,
+      FACES=1,4,2,1, 1,3,4,1, 5,6,8,1, 5,8,7,1, 1,2,6,1, 1,6,5,1, 3,8,4,1, 3,7,8,1, 1,7,3,1, 1,5,7,1, 2,4,8,1, 2,8,6,1 /
+
+&VENT XB=-0.19,-0.11,-0.22,-0.17,0.80,0.80, SURF_ID='inflow' /
+&VENT XB=-0.14,-0.10,-0.16,-0.16,0.84,0.90, SURF_ID='OPEN' /
+
+&DUMP DT_DEVC=0.01 /
+
+&DEVC ID='Vdot out', XB=-0.14,-0.10,-0.16,-0.16,0.84,0.90, QUANTITY='VOLUME FLOW' /
+
+&TAIL /

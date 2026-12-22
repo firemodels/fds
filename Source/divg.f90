@@ -331,7 +331,34 @@ SPECIES_GT_1_IF: IF (N_TOTAL_SCALARS>1) THEN
          ENDIF
          B1%RHO_D_DZDN_F(N) = RHO_D_DZDN
 
-         IF (WC%THIN .AND. BC%IOR<0) CYCLE WALL_LOOP_2  ! Avoid OpenMP race condition by processing only one side of thin OBST
+         IF (WC%THIN) THEN
+            IF (BC%IOR>0) THEN
+               IF (STORE_SPECIES_FLUX) THEN
+                  IF (CORRECTOR) THEN
+                     SELECT CASE(BC%IOR)
+                        CASE( 1) ; DIF_FXS(BC%IIG-1,BC%JJG  ,BC%KKG  ,N) = -RHO_D_DZDN
+                        CASE( 2) ; DIF_FYS(BC%IIG  ,BC%JJG-1,BC%KKG  ,N) = -RHO_D_DZDN
+                        CASE( 3) ; DIF_FZS(BC%IIG  ,BC%JJG  ,BC%KKG-1,N) = -RHO_D_DZDN
+                     END SELECT
+                  ELSE
+                     SELECT CASE(BC%IOR)
+                        CASE( 1) ; DIF_FX(BC%IIG-1,BC%JJG  ,BC%KKG  ,N) = 0.5_EB*(DIF_FXS(BC%IIG-1,BC%JJG  ,BC%KKG  ,N)-RHO_D_DZDN)
+                        CASE( 2) ; DIF_FY(BC%IIG  ,BC%JJG-1,BC%KKG  ,N) = 0.5_EB*(DIF_FYS(BC%IIG  ,BC%JJG-1,BC%KKG  ,N)-RHO_D_DZDN)
+                        CASE( 3) ; DIF_FZ(BC%IIG  ,BC%JJG  ,BC%KKG-1,N) = 0.5_EB*(DIF_FZS(BC%IIG  ,BC%JJG  ,BC%KKG-1,N)-RHO_D_DZDN)
+                     END SELECT
+                  ENDIF
+               ENDIF
+               SELECT CASE(BC%IOR)
+                  CASE( 1) ; RHO_D_DZDX(BC%IIG-1,BC%JJG  ,BC%KKG  ,N) = 0._EB
+                           H_RHO_D_DZDX(BC%IIG-1,BC%JJG  ,BC%KKG    ) = 0._EB
+                  CASE( 2) ; RHO_D_DZDY(BC%IIG  ,BC%JJG-1,BC%KKG  ,N) = 0._EB
+                           H_RHO_D_DZDY(BC%IIG  ,BC%JJG-1,BC%KKG    ) = 0._EB
+                  CASE( 3) ; RHO_D_DZDZ(BC%IIG  ,BC%JJG  ,BC%KKG-1,N) = 0._EB
+                           H_RHO_D_DZDZ(BC%IIG  ,BC%JJG  ,BC%KKG-1  ) = 0._EB
+               END SELECT
+            ENDIF
+            CYCLE WALL_LOOP_2
+         ENDIF
 
          IF (STORE_SPECIES_FLUX) THEN
             IF (CORRECTOR) THEN
@@ -418,6 +445,48 @@ SPECIES_GT_1_IF: IF (N_TOTAL_SCALARS>1) THEN
 
       !$OMP END PARALLEL
 
+      ! Apply diffusive species and enthalpy fluxes on each side of thin obstructions to the adjacent gas cell
+
+      WALL_LOOP_THIN: DO IW=N_EXTERNAL_WALL_CELLS+1,N_EXTERNAL_WALL_CELLS+N_INTERNAL_WALL_CELLS
+         WC => WALL(IW)
+         IF (.NOT.WC%THIN) CYCLE WALL_LOOP_THIN
+         IF (WC%BOUNDARY_TYPE==NULL_BOUNDARY .OR. &
+             WC%BOUNDARY_TYPE==OPEN_BOUNDARY .OR. &
+             WC%BOUNDARY_TYPE==INTERPOLATED_BOUNDARY) CYCLE WALL_LOOP_THIN
+         BC => BOUNDARY_COORD(WC%BC_INDEX)
+         B1 => BOUNDARY_PROP1(WC%B1_INDEX)
+         RHO_D_DZDN = B1%RHO_D_DZDN_F(N)
+         IF (PREDICTOR) THEN
+            UN_P = B1%U_NORMAL_S
+         ELSE
+            UN_P = B1%U_NORMAL
+         ENDIF
+         IF (WC%BOUNDARY_TYPE==SOLID_BOUNDARY .AND. UN_P>0._EB) THEN
+            TMP_F_GAS = TMP(BC%IIG,BC%JJG,BC%KKG)
+         ELSE
+            TMP_F_GAS = B1%TMP_F
+         ENDIF
+         CALL GET_SENSIBLE_ENTHALPY_Z(N,TMP_F_GAS,H_S)
+         SELECT CASE(BC%IOR)
+            CASE( 1)
+               DEL_RHO_D_DEL_Z(BC%IIG,BC%JJG,BC%KKG,N) = DEL_RHO_D_DEL_Z(BC%IIG,BC%JJG,BC%KKG,N) - &
+                                                         R(BC%IIG-1)*RHO_D_DZDN*RDX(BC%IIG)*RRN(BC%IIG)
+               DP(BC%IIG,BC%JJG,BC%KKG) = DP(BC%IIG,BC%JJG,BC%KKG) - &
+                                          R(BC%IIG-1)*RHO_D_DZDN*H_S*RDX(BC%IIG)*RRN(BC%IIG)
+            CASE(-1)
+               DEL_RHO_D_DEL_Z(BC%IIG,BC%JJG,BC%KKG,N) = DEL_RHO_D_DEL_Z(BC%IIG,BC%JJG,BC%KKG,N) - &
+                                                         R(BC%IIG)*RHO_D_DZDN*RDX(BC%IIG)*RRN(BC%IIG)
+               DP(BC%IIG,BC%JJG,BC%KKG) = DP(BC%IIG,BC%JJG,BC%KKG) - &
+                                          R(BC%IIG)*RHO_D_DZDN*H_S*RDX(BC%IIG)*RRN(BC%IIG)
+            CASE( 2,-2)
+               DEL_RHO_D_DEL_Z(BC%IIG,BC%JJG,BC%KKG,N) = DEL_RHO_D_DEL_Z(BC%IIG,BC%JJG,BC%KKG,N) - RHO_D_DZDN*RDY(BC%JJG)
+               DP(BC%IIG,BC%JJG,BC%KKG)                = DP(BC%IIG,BC%JJG,BC%KKG)                - RHO_D_DZDN*H_S*RDY(BC%JJG)
+            CASE( 3,-3)
+               DEL_RHO_D_DEL_Z(BC%IIG,BC%JJG,BC%KKG,N) = DEL_RHO_D_DEL_Z(BC%IIG,BC%JJG,BC%KKG,N) - RHO_D_DZDN*RDZ(BC%KKG)
+               DP(BC%IIG,BC%JJG,BC%KKG)                = DP(BC%IIG,BC%JJG,BC%KKG)                - RHO_D_DZDN*H_S*RDZ(BC%KKG)
+         END SELECT
+      ENDDO WALL_LOOP_THIN
+
    ENDDO SPECIES_LOOP
 
 ENDIF SPECIES_GT_1_IF
@@ -495,6 +564,8 @@ K_DNS_OR_LES: IF (SIM_MODE==DNS_MODE .OR. SIM_MODE==LES_MODE) THEN
       IF (WC%BOUNDARY_TYPE==INTERPOLATED_BOUNDARY) CYCLE BOUNDARY_LOOP
       BC => BOUNDARY_COORD(WC%BC_INDEX)
       KP(BC%II,BC%JJ,BC%KK) = KP(BC%IIG,BC%JJG,BC%KKG)
+      IF (TENSOR_DIFFUSIVITY .AND. .NOT.CONSTANT_SPECIFIC_HEAT_RATIO) &
+         CP(BC%II,BC%JJ,BC%KK) = CP(BC%IIG,BC%JJG,BC%KKG)
    ENDDO BOUNDARY_LOOP
 
 ELSE K_DNS_OR_LES
@@ -1401,12 +1472,12 @@ PREDICT_NORMALS: IF (PREDICTOR) THEN
          ! Special Cases
          NEUMANN_IF: IF (SF%SPECIFIED_NORMAL_GRADIENT) THEN
             SELECT CASE(BC%IOR)
-               CASE( 1); B1%U_NORMAL_S =-(U(BC%IIG,BC%JJG,BC%KKG)   + SF%VEL_GRAD*B1%RDN)
-               CASE(-1); B1%U_NORMAL_S = (U(BC%IIG-1,BC%JJG,BC%KKG) + SF%VEL_GRAD*B1%RDN)
-               CASE( 2); B1%U_NORMAL_S =-(V(BC%IIG,BC%JJG,BC%KKG)   + SF%VEL_GRAD*B1%RDN)
-               CASE(-2); B1%U_NORMAL_S = (V(BC%IIG,BC%JJG-1,BC%KKG) + SF%VEL_GRAD*B1%RDN)
-               CASE( 3); B1%U_NORMAL_S =-(W(BC%IIG,BC%JJG,BC%KKG)   + SF%VEL_GRAD*B1%RDN)
-               CASE(-3); B1%U_NORMAL_S = (W(BC%IIG,BC%JJG,BC%KKG-1) + SF%VEL_GRAD*B1%RDN)
+               CASE( 1); B1%U_NORMAL_S =-(U(BC%IIG,BC%JJG,BC%KKG)   + SF%VEL_GRAD/B1%RDN)
+               CASE(-1); B1%U_NORMAL_S = (U(BC%IIG-1,BC%JJG,BC%KKG) + SF%VEL_GRAD/B1%RDN)
+               CASE( 2); B1%U_NORMAL_S =-(V(BC%IIG,BC%JJG,BC%KKG)   + SF%VEL_GRAD/B1%RDN)
+               CASE(-2); B1%U_NORMAL_S = (V(BC%IIG,BC%JJG-1,BC%KKG) + SF%VEL_GRAD/B1%RDN)
+               CASE( 3); B1%U_NORMAL_S =-(W(BC%IIG,BC%JJG,BC%KKG)   + SF%VEL_GRAD/B1%RDN)
+               CASE(-3); B1%U_NORMAL_S = (W(BC%IIG,BC%JJG,BC%KKG-1) + SF%VEL_GRAD/B1%RDN)
             END SELECT
          ENDIF NEUMANN_IF
          IF (ABS(SURFACE(WC%SURF_INDEX)%MASS_FLUX_TOTAL)>=TWENTY_EPSILON_EB) B1%U_NORMAL_S = &
@@ -1530,7 +1601,7 @@ DO IPZ=1,N_ZONE
    IF (OPEN_ZONE) THEN
       P_EQ          = P_0(1)
       USUM_ADD(IPZ) = PSUM(IPZ)*(PBAR_P(1,IPZ)-P_EQ)/PRESSURE_RELAX_TIME + DSUM(IPZ) - USUM(IPZ)
-   ELSE
+   ELSEIF (ABS(SUM_PSUM)>TWENTY_EPSILON_EB) THEN
       P_EQ          = SUM_P_PSUM/SUM_PSUM
       USUM_ADD(IPZ) = PSUM(IPZ)*(PBAR_P(1,IPZ)-P_EQ)/PRESSURE_RELAX_TIME + DSUM(IPZ) - USUM(IPZ) - &
                       PSUM(IPZ)*(SUM_DSUM-SUM_USUM)/SUM_PSUM

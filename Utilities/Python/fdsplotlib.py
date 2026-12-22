@@ -229,6 +229,7 @@ def _compute_metrics_block(
 
 
 def dataplot(config_filename, **kwargs):
+    """Generate plots and metrics, reporting row errors and continuing with later rows."""
 
     import os
     import matplotlib.pyplot as plt
@@ -288,6 +289,13 @@ def dataplot(config_filename, **kwargs):
     Save_Predicted_Quantity = []
     Save_csv_rownum = []
 
+    saved_data = [
+        Save_Quantity, Save_Group_Style, Save_Fill_Color, Save_Group_Key_Label,
+        Save_Measured_Metric, Save_Predicted_Metric, Save_Dataname, Save_Plot_Filename,
+        Save_Dep_Title, Save_Error_Tolerance, Save_Metric_Type,
+        Save_Measured_Quantity, Save_Predicted_Quantity, Save_csv_rownum,
+    ]
+
     default_na = {
         '', '#N/A', '#N/A N/A', '#NA', '-1.#IND', '-1.#QNAN',
         '1.#IND', '1.#QNAN', '<NA>', 'NA', 'NULL', 'NaN',
@@ -345,438 +353,192 @@ def dataplot(config_filename, **kwargs):
 
     usecols_by_path = {}
     for pos in range(len(C)):
-        pp = define_plot_parameters(C, pos, lightweight=fast_mode)
-        if pp.switch_id == 's':
-            continue
-        if otest_active and pp.switch_id != 'o':
-            continue
-        if pp.switch_id not in ['d', 'f', 'g', 'o']:
-            continue
+        try:
+            pp = define_plot_parameters(C, pos, lightweight=fast_mode)
+            if pp.switch_id == 's':
+                continue
+            if otest_active and pp.switch_id != 'o':
+                continue
+            if pp.switch_id not in ['d', 'f', 'g', 'o']:
+                continue
 
-        exp_path = expdir + pp.d1_Filename
-        cmp_path = cmpdir + pp.d2_Filename
-        usecols_by_path.setdefault(exp_path, set()).update(
-            data_columns_from_specs(pp.d1_Ind_Col_Name, pp.d1_Dep_Col_Name)
-        )
-        usecols_by_path.setdefault(cmp_path, set()).update(
-            data_columns_from_specs(pp.d2_Ind_Col_Name, pp.d2_Dep_Col_Name)
-        )
+            exp_path = expdir + pp.d1_Filename
+            cmp_path = cmpdir + pp.d2_Filename
+            usecols_by_path.setdefault(exp_path, set()).update(
+                data_columns_from_specs(pp.d1_Ind_Col_Name, pp.d1_Dep_Col_Name)
+            )
+            usecols_by_path.setdefault(cmp_path, set()).update(
+                data_columns_from_specs(pp.d2_Ind_Col_Name, pp.d2_Dep_Col_Name)
+            )
+        except Exception:
+            # Report row errors in the processing loop, in CSV order.
+            continue
 
     for pos, row in enumerate(C.itertuples(index=False, name=None)):
 
         csv_rownum = int(row[col_orig_idx]) + header_rows + 1
-        pp = define_plot_parameters(C, pos, lightweight=fast_mode)
+        saved_count = len(drange)
+        try:
+            pp = define_plot_parameters(C, pos, lightweight=fast_mode)
 
-        if pp.switch_id == 's':
-            continue
-        if otest_active and pp.switch_id != 'o':
-            continue
+            if pp.switch_id == 's':
+                continue
+            if otest_active and pp.switch_id != 'o':
+                continue
 
-        gtest = (pp.switch_id == 'g')
-        dtest = (pp.switch_id == 'd')
-        ftest = (pp.switch_id == 'f')
+            gtest = (pp.switch_id == 'g')
+            dtest = (pp.switch_id == 'd')
+            ftest = (pp.switch_id == 'f')
 
-        if not (dtest or ftest or gtest or pp.switch_id == 'o'):
-            if verbose:
-                print(f"[dataplot] Skipping unrecognized switch_id '{pp.switch_id}' on line {csv_rownum}")
-            continue
+            if not (dtest or ftest or gtest or pp.switch_id == 'o'):
+                if verbose:
+                    print(f"[dataplot] Skipping unrecognized switch_id '{pp.switch_id}' on line {csv_rownum}")
+                continue
 
-        if not gtest:
-            drange.append(int(row[col_orig_idx]) + 2)
-            Save_Dataname.append(pp.Dataname)
-            Save_Plot_Filename.append(pp.Plot_Filename)
-            Save_Dep_Title.append(pp.Dep_Title)
-            Save_Error_Tolerance.append(pp.Error_Tolerance)
-            Save_Metric_Type.append(pp.Metric)
-            Save_Group_Key_Label.append(pp.Group_Key_Label)
-            Save_Quantity.append(pp.Quantity)
-            Save_Group_Style.append(pp.Group_Style)
-            Save_Fill_Color.append(pp.Fill_Color)
-            Save_Measured_Metric.append(np.nan)
-            Save_Predicted_Metric.append(np.nan)
-            Save_Measured_Quantity.append(None)
-            Save_Predicted_Quantity.append(None)
-            Save_csv_rownum.append(None)
+            if not gtest:
+                drange.append(int(row[col_orig_idx]) + 2)
+                Save_Dataname.append(pp.Dataname)
+                Save_Plot_Filename.append(pp.Plot_Filename)
+                Save_Dep_Title.append(pp.Dep_Title)
+                Save_Error_Tolerance.append(pp.Error_Tolerance)
+                Save_Metric_Type.append(pp.Metric)
+                Save_Group_Key_Label.append(pp.Group_Key_Label)
+                Save_Quantity.append(pp.Quantity)
+                Save_Group_Style.append(pp.Group_Style)
+                Save_Fill_Color.append(pp.Fill_Color)
+                Save_Measured_Metric.append(np.nan)
+                Save_Predicted_Metric.append(np.nan)
+                Save_Measured_Quantity.append(None)
+                Save_Predicted_Quantity.append(None)
+                Save_csv_rownum.append(None)
 
-        # ---------------------- LOAD EXP ----------------------
-        exp_path = expdir + pp.d1_Filename
-        cmp_path = cmpdir + pp.d2_Filename
-        E = read_csv_cached(exp_path,
-                            usecols=usecols_by_path.get(exp_path),
-                            header=int(pp.d1_Col_Name_Row - 1),
-                            sep=',', engine='python', quotechar='"',
-                            skip_blank_lines=True).dropna(how='all')
-        E = E.loc[:E.dropna(how='all').last_valid_index()]
-        E.columns = E.columns.str.strip()
-        start_idx = int(pp.d1_Data_Row - pp.d1_Col_Name_Row - 1)
-        x, _ = get_data(E, pp.d1_Ind_Col_Name, start_idx)
-        y, _ = get_data(E, pp.d1_Dep_Col_Name, start_idx)
+            # ---------------------- LOAD EXP ----------------------
+            exp_path = expdir + pp.d1_Filename
+            cmp_path = cmpdir + pp.d2_Filename
+            E = read_csv_cached(exp_path,
+                                usecols=usecols_by_path.get(exp_path),
+                                header=int(pp.d1_Col_Name_Row - 1),
+                                sep=',', engine='python', quotechar='"',
+                                skip_blank_lines=True).dropna(how='all')
+            E = E.loc[:E.dropna(how='all').last_valid_index()]
+            E.columns = E.columns.str.strip()
+            start_idx = int(pp.d1_Data_Row - pp.d1_Col_Name_Row - 1)
+            x, _ = get_data(E, pp.d1_Ind_Col_Name, start_idx)
+            y, _ = get_data(E, pp.d1_Dep_Col_Name, start_idx)
 
-        flip_axis = str(pp.Flip_Axis).strip().lower() in ['yes', 'true', '1']
+            flip_axis = str(pp.Flip_Axis).strip().lower() in ['yes', 'true', '1']
 
-        x_scaled = np.asarray(x, dtype=float).copy()+pp.d1_Ind_Offset
-        y_scaled = np.asarray(y, dtype=float).copy()
+            x_scaled = np.asarray(x, dtype=float).copy()+pp.d1_Ind_Offset
+            y_scaled = np.asarray(y, dtype=float).copy()
 
-        # ------------------------------------------------------------
-        # Apply d1_Start / d1_End to PLOTTED DATA (not just stats)
-        # ------------------------------------------------------------
-        if pp.d1_Start is not None or pp.d1_End is not None:
-            x0 = float(pp.d1_Start) if pp.d1_Start is not None else -np.inf
-            x1 = float(pp.d1_End)   if pp.d1_End   is not None else  np.inf
+            # ------------------------------------------------------------
+            # Apply d1_Start / d1_End to PLOTTED DATA (not just stats)
+            # ------------------------------------------------------------
+            if pp.d1_Start is not None or pp.d1_End is not None:
+                x0 = float(pp.d1_Start) if pp.d1_Start is not None else -np.inf
+                x1 = float(pp.d1_End)   if pp.d1_End   is not None else  np.inf
 
-            mask = (x_scaled >= x0) & (x_scaled <= x1)
+                mask = (x_scaled >= x0) & (x_scaled <= x1)
 
-            # Preserve shape for multi-column data
-            if x_scaled.ndim == 2:
-                for j in range(x_scaled.shape[1]):
-                    mj = mask[:, j]
-                    x_scaled[:, j] = np.where(mj, x_scaled[:, j], np.nan)
-                    y_scaled[:, j] = np.where(mj, y_scaled[:, j], np.nan)
-            else:
-                x_scaled = np.where(mask, x_scaled, np.nan)
-                y_scaled = np.where(mask, y_scaled, np.nan)
-
-        x_scale = float(pp.Scale_Ind or 1.0)
-        y_scale = float(pp.Scale_Dep or 1.0)
-        x_scaled = x_scaled / x_scale
-        y_scaled = y_scaled / y_scale
-
-        if x_scaled.ndim == 2 and y_scaled.ndim == 2 and x_scaled.shape[1] == y_scaled.shape[1]:
-            x_plot_list = [x_scaled[:, i] for i in range(x_scaled.shape[1])]
-            y_plot_list = [y_scaled[:, i] for i in range(y_scaled.shape[1])]
-        elif y_scaled.ndim == 2 and y_scaled.shape[1] > 1:
-            x_plot_list = [x_scaled for _ in range(y_scaled.shape[1])]
-            y_plot_list = [y_scaled[:, i] for i in range(y_scaled.shape[1])]
-        else:
-            x_plot_list = [np.ravel(x_scaled)]
-            y_plot_list = [np.ravel(y_scaled)]
-
-        for xi, yi in zip(x_plot_list, y_plot_list):
-            if len(xi) != len(yi):
-                print(f"[dataplot] Pair length mismatch in {pp.Dataname}: x={len(xi)}, y={len(yi)}")
-
-        plot_type = str(pp.Plot_Type or '').strip().lower()
-        if plot_type not in ['linear', 'loglog', 'semilogx', 'semilogy']:
-            plot_type = 'linear'
-
-        raw_styles = [c.strip() for c in (pp.d1_Style or '').split('|')] if pp.d1_Style else []
-        styles = (raw_styles + [None] * len(y_plot_list))[:len(y_plot_list)]
-        raw_keys = [c.strip() for c in (pp.d1_Key or '').split('|')] if pp.d1_Key else []
-        key_labels = (raw_keys + [None] * len(y_plot_list))[:len(y_plot_list)]
-
-        if dtest or gtest:
-            if verbose:
-                print(f"Generating plot {csv_rownum} {pltdir}{pp.Plot_Filename}...")
-            if close_figs:
-                plt.close('all')
-            first_plot = True
-        elif ftest:
-            if verbose:
-                print(f"Generating plot {csv_rownum} {pltdir}{pp.Plot_Filename}...")
-            f = f_Last
-            first_plot = False
-        else:
-            continue
-
-        # --- Styles and keys (EXP d1) ---
-        d1_raw_styles = [c.strip() for c in (pp.d1_Style or '').split('|')] if pp.d1_Style else []
-        d1_styles = (d1_raw_styles + [None] * len(y_plot_list))[:len(y_plot_list)]
-        d1_raw_keys = [c.strip() for c in (pp.d1_Key or '').split('|')] if pp.d1_Key else []
-        d1_key_labels = (d1_raw_keys + [None] * len(y_plot_list))[:len(y_plot_list)]
-
-        # --- Plot Exp curves ---
-        for i, (x_i, y_i) in enumerate(zip(x_plot_list, y_plot_list)):
-            f = plot_to_fig(
-                x_data=y_i if flip_axis else x_i,
-                y_data=x_i if flip_axis else y_i,
-                figure_handle=None if (first_plot and i == 0) else f,
-                data_label=d1_key_labels[i],
-                x_label=pp.Dep_Title if flip_axis else pp.Ind_Title,
-                y_label=pp.Ind_Title if flip_axis else pp.Dep_Title,
-                marker_style=d1_styles[i],
-                x_min=pp.Min_Dep if flip_axis else pp.Min_Ind,
-                x_max=pp.Max_Dep if flip_axis else pp.Max_Ind,
-                y_min=pp.Min_Ind if flip_axis else pp.Min_Dep,
-                y_max=pp.Max_Ind if flip_axis else pp.Max_Dep,
-                legend_location=matlab_legend_to_matplotlib(pp.Key_Position),
-                legend_expand=pp.Paper_Width_Factor,
-                plot_type=plot_type,
-                plot_title=pp.Plot_Title,
-            )
-
-        # --- Save measured (experimental) ---
-        if not gtest:
-            try:
-                metric_raw = str(pp.Metric or '').strip()
-                metric_str = metric_raw.lower()
-                # For 'all_2_3', treat EXP metric as 'all' (per-column) here.
-                metric_for_exp_block = "all" if metric_str.startswith("all") else metric_raw
-
-                vals_meas_list = []
-                qty_meas_list = []
-                if y.ndim == 2 and x.ndim == 2 and y.shape[1] == x.shape[1]:
-                    for j in range(y.shape[1]):
-                        xj = np.ravel(x[:, j])
-                        yj = np.ravel(y[:, j])
-                        mask = np.isfinite(xj) & np.isfinite(yj)
-                        xj, yj = xj[mask], yj[mask]
-                        if len(xj) > 0 and len(yj) > 0:
-                            vals_meas, qty_meas, _ = _compute_metrics_block(
-                                x=xj, Y=yj, metric=metric_for_exp_block,
-                                initial_value=float(pp.d1_Initial_Value or 0.0),
-                                comp_start=float(pp.d1_Comp_Start or np.nan),
-                                comp_end=float(pp.d1_Comp_End or np.nan),
-                                dep_comp_start=float(pp.d1_Dep_Comp_Start or np.nan),
-                                dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
-                                variant_side="d1",
-                            )
-                            vals_meas_list.append(vals_meas)
-                            qty_meas_list.append(qty_meas)
+                # Preserve shape for multi-column data
+                if x_scaled.ndim == 2:
+                    for j in range(x_scaled.shape[1]):
+                        mj = mask[:, j]
+                        x_scaled[:, j] = np.where(mj, x_scaled[:, j], np.nan)
+                        y_scaled[:, j] = np.where(mj, y_scaled[:, j], np.nan)
                 else:
-                    vals_meas, qty_meas, _ = _compute_metrics_block(
-                        x=x, Y=y, metric=metric_for_exp_block,
-                        initial_value=float(pp.d1_Initial_Value or 0.0),
-                        comp_start=float(pp.d1_Comp_Start or np.nan),
-                        comp_end=float(pp.d1_Comp_End or np.nan),
-                        dep_comp_start=float(pp.d1_Dep_Comp_Start or np.nan),
-                        dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
-                        variant_side="d1",
-                    )
-                    vals_meas_list = [vals_meas]
-                    qty_meas_list = [qty_meas]
+                    x_scaled = np.where(mask, x_scaled, np.nan)
+                    y_scaled = np.where(mask, y_scaled, np.nan)
 
-                # Replace placeholder "curve#" labels with actual dependent column name
-                qty_label = str(pp.d1_Dep_Col_Name).strip() or "Unknown"
+            x_scale = float(pp.Scale_Ind or 1.0)
+            y_scale = float(pp.Scale_Dep or 1.0)
+            x_scaled = x_scaled / x_scale
+            y_scaled = y_scaled / y_scale
 
-                Save_Measured_Metric[-1] = np.array(vals_meas_list, dtype=object)
-                Save_Measured_Quantity[-1] = np.array([qty_label] * len(vals_meas_list), dtype=object)
-                Save_csv_rownum[-1] = csv_rownum
-
-            except Exception as e:
-                print(f"[dataplot] Error computing measured metric for {pp.Dataname}: {e}")
-                Save_Measured_Metric[-1] = np.array([])
-                Save_Measured_Quantity[-1] = []
-                Save_Measured_Quantity[-1] = []
-
-        # ---------------------- LOAD MODEL ----------------------
-        M = read_csv_cached(cmp_path,
-                            usecols=usecols_by_path.get(cmp_path),
-                            header=int(pp.d2_Col_Name_Row - 1),
-                            sep=',', engine='python', quotechar='"',
-                            skip_blank_lines=True).dropna(how='all')
-        M = M.loc[:M.dropna(how='all').last_valid_index()]
-        M.columns = M.columns.str.strip()
-        start_idx = int(pp.d2_Data_Row - pp.d2_Col_Name_Row - 1)
-
-        version_string = revision
-        version_filename = safe_strip(pp.VerStr_Filename)
-        if version_filename and version_filename.lower() != 'null':
-            try:
-                with open(cmpdir + version_filename, "r") as fver:
-                    Lines = fver.readlines()
-                    if Lines:
-                        version_string = Lines[0].strip()
-            except Exception as e:
-                print(f"[dataplot] Warning: could not read version string: {e}")
-
-        x, _ = get_data(M, pp.d2_Ind_Col_Name, start_idx)
-        y, _ = get_data(M, pp.d2_Dep_Col_Name, start_idx)
-
-        x_scaled = np.asarray(x, dtype=float).copy()+pp.d2_Ind_Offset
-        y_scaled = np.asarray(y, dtype=float).copy()
-
-        # ------------------------------------------------------------
-        # Apply d2_Start / d2_End to PLOTTED DATA (model curves)
-        # ------------------------------------------------------------
-        if pp.d2_Start is not None or pp.d2_End is not None:
-            x0 = float(pp.d2_Start) if pp.d2_Start is not None else -np.inf
-            x1 = float(pp.d2_End)   if pp.d2_End   is not None else  np.inf
-
-            mask = (x_scaled >= x0) & (x_scaled <= x1)
-
-            # Preserve shape for multi-column data
-            if x_scaled.ndim == 2:
-                for j in range(x_scaled.shape[1]):
-                    mj = mask[:, j]
-                    x_scaled[:, j] = np.where(mj, x_scaled[:, j], np.nan)
-                    y_scaled[:, j] = np.where(mj, y_scaled[:, j], np.nan)
+            if x_scaled.ndim == 2 and y_scaled.ndim == 2 and x_scaled.shape[1] == y_scaled.shape[1]:
+                x_plot_list = [x_scaled[:, i] for i in range(x_scaled.shape[1])]
+                y_plot_list = [y_scaled[:, i] for i in range(y_scaled.shape[1])]
+            elif y_scaled.ndim == 2 and y_scaled.shape[1] > 1:
+                x_plot_list = [x_scaled for _ in range(y_scaled.shape[1])]
+                y_plot_list = [y_scaled[:, i] for i in range(y_scaled.shape[1])]
             else:
-                x_scaled = np.where(mask, x_scaled, np.nan)
-                y_scaled = np.where(mask, y_scaled, np.nan)
+                x_plot_list = [np.ravel(x_scaled)]
+                y_plot_list = [np.ravel(y_scaled)]
 
-        x_scale = float(pp.Scale_Ind or 1.0)
-        y_scale = float(pp.Scale_Dep or 1.0)
-        x_scaled = x_scaled / x_scale
-        y_scaled = y_scaled / y_scale
+            for xi, yi in zip(x_plot_list, y_plot_list):
+                if len(xi) != len(yi):
+                    print(f"[dataplot] Pair length mismatch in {pp.Dataname}: x={len(xi)}, y={len(yi)}")
 
-        if x_scaled.ndim == 2 and y_scaled.ndim == 2 and x_scaled.shape[1] == y_scaled.shape[1]:
-            x_plot_list = [x_scaled[:, i] for i in range(x_scaled.shape[1])]
-            y_plot_list = [y_scaled[:, i] for i in range(y_scaled.shape[1])]
-        elif y_scaled.ndim == 2 and y_scaled.shape[1] > 1:
-            x_plot_list = [x_scaled for _ in range(y_scaled.shape[1])]
-            y_plot_list = [y_scaled[:, i] for i in range(y_scaled.shape[1])]
-        else:
-            x_plot_list = [np.ravel(x_scaled)]
-            y_plot_list = [np.ravel(y_scaled)]
+            plot_type = str(pp.Plot_Type or '').strip().lower()
+            if plot_type not in ['linear', 'loglog', 'semilogx', 'semilogy']:
+                plot_type = 'linear'
 
-        for xi, yi in zip(x_plot_list, y_plot_list):
-            if len(xi) != len(yi):
-                print(f"[dataplot] Pair length mismatch in {pp.Dataname}: x={len(xi)}, y={len(yi)}")
+            raw_styles = [c.strip() for c in (pp.d1_Style or '').split('|')] if pp.d1_Style else []
+            styles = (raw_styles + [None] * len(y_plot_list))[:len(y_plot_list)]
+            raw_keys = [c.strip() for c in (pp.d1_Key or '').split('|')] if pp.d1_Key else []
+            key_labels = (raw_keys + [None] * len(y_plot_list))[:len(y_plot_list)]
 
-        # --- Styles and keys (MODEL d2) ---
-        d2_raw_styles = [c.strip() for c in (pp.d2_Style or '').split('|')] if pp.d2_Style else []
-        d2_styles = (d2_raw_styles + [None] * len(y_plot_list))[:len(y_plot_list)]
-        d2_raw_keys = [c.strip() for c in (pp.d2_Key or '').split('|')] if pp.d2_Key else []
-        d2_key_labels = (d2_raw_keys + [None] * len(y_plot_list))[:len(y_plot_list)]
+            if dtest or gtest:
+                if verbose:
+                    print(f"Generating plot {csv_rownum} {pltdir}{pp.Plot_Filename}...")
+                if close_figs:
+                    plt.close('all')
+                first_plot = True
+            elif ftest:
+                if verbose:
+                    print(f"Generating plot {csv_rownum} {pltdir}{pp.Plot_Filename}...")
+                if f_Last is None:
+                    raise ValueError("No previous plot available for switch_id 'f'")
+                f = f_Last
+                first_plot = False
+            else:
+                continue
 
-        # --- Plot model curves ---
-        for i, (x_i, y_i) in enumerate(zip(x_plot_list, y_plot_list)):
-            f = plot_to_fig(
-                x_data=y_i if flip_axis else x_i,
-                y_data=x_i if flip_axis else y_i,
-                revision_label=version_string if dtest else None,
-                figure_handle=f,
-                data_label=d2_key_labels[i],
-                line_style=d2_styles[i],
-            )
+            # --- Styles and keys (EXP d1) ---
+            d1_raw_styles = [c.strip() for c in (pp.d1_Style or '').split('|')] if pp.d1_Style else []
+            d1_styles = (d1_raw_styles + [None] * len(y_plot_list))[:len(y_plot_list)]
+            d1_raw_keys = [c.strip() for c in (pp.d1_Key or '').split('|')] if pp.d1_Key else []
+            d1_key_labels = (d1_raw_keys + [None] * len(y_plot_list))[:len(y_plot_list)]
 
-        # --- Interpolated, metric-aware model logic ---
-        if not gtest:
-            try:
-                metric_raw = str(pp.Metric or '').strip()
-                metric_str = metric_raw.lower()
-                meas_list, pred_list, qty_pred_list = [], [], []
+            # --- Plot Exp curves ---
+            for i, (x_i, y_i) in enumerate(zip(x_plot_list, y_plot_list)):
+                f = plot_to_fig(
+                    x_data=y_i if flip_axis else x_i,
+                    y_data=x_i if flip_axis else y_i,
+                    figure_handle=None if (first_plot and i == 0) else f,
+                    data_label=d1_key_labels[i],
+                    x_label=pp.Dep_Title if flip_axis else pp.Ind_Title,
+                    y_label=pp.Ind_Title if flip_axis else pp.Dep_Title,
+                    marker_style=d1_styles[i],
+                    x_min=pp.Min_Dep if flip_axis else pp.Min_Ind,
+                    x_max=pp.Max_Dep if flip_axis else pp.Max_Ind,
+                    y_min=pp.Min_Ind if flip_axis else pp.Min_Dep,
+                    y_max=pp.Max_Ind if flip_axis else pp.Max_Dep,
+                    legend_location=matlab_legend_to_matplotlib(pp.Key_Position),
+                    legend_expand=pp.Paper_Width_Factor,
+                    plot_type=plot_type,
+                    plot_title=pp.Plot_Title,
+                )
 
-                # Local parser for stat_x_y patterns (max_2_3, mean_1_4, end_3_2)
-                def _parse_stat_xy_local(m):
-                    m = m.lower().strip()
-                    for base in ("max", "mean", "end"):
-                        pref = base + "_"
-                        if m.startswith(pref):
-                            try:
-                                a, b = m[len(pref):].split("_", 1)
-                                return base, int(a), int(b)
-                            except Exception:
-                                pass
-                    return m, None, None
+            # --- Save measured (experimental) ---
+            if not gtest:
+                try:
+                    metric_raw = str(pp.Metric or '').strip()
+                    metric_str = metric_raw.lower()
+                    # For 'all_2_3', treat EXP metric as 'all' (per-column) here.
+                    metric_for_exp_block = "all" if metric_str.startswith("all") else metric_raw
 
-                base_stat, idx_first_stat, idx_second_stat = _parse_stat_xy_local(metric_str)
-
-                # Load experimental again for alignment (safe; cached)
-                E = read_csv_cached(exp_path,
-                                    usecols=usecols_by_path.get(exp_path),
-                                    header=int(pp.d1_Col_Name_Row - 1),
-                                    sep=',', engine='python', quotechar='"',
-                                    skip_blank_lines=True).dropna(how='all')
-                E.columns = E.columns.str.strip()
-                start_idx_exp = int(pp.d1_Data_Row - pp.d1_Col_Name_Row - 1)
-                x_exp_raw, _ = get_data(E, pp.d1_Ind_Col_Name, start_idx_exp)
-                y_exp_raw, _ = get_data(E, pp.d1_Dep_Col_Name, start_idx_exp)
-
-                x_mod_raw = x
-                y_mod_raw = y
-
-                # --- CASE 1: stat pair metrics (max_2_3, mean_2_3, end_2_3) ---
-                if base_stat in ("max", "mean", "end") and idx_first_stat is not None:
-                    v_meas, _, _ = _compute_metrics_block(
-                        x=x_exp_raw, Y=y_exp_raw, metric=metric_raw,
-                        initial_value=float(pp.d1_Initial_Value or 0.0),
-                        comp_start=float(pp.d1_Comp_Start or np.nan),
-                        comp_end=float(pp.d1_Comp_End or np.nan),
-                        dep_comp_start=float(pp.d1_Dep_Comp_Start or np.nan),
-                        dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
-                        variant_side="d1",
-                    )
-                    v_pred, qty_pred, _ = _compute_metrics_block(
-                        x=x_mod_raw, Y=y_mod_raw, metric=metric_raw,
-                        initial_value=float(pp.d2_Initial_Value or 0.0),
-                        comp_start=float(pp.d2_Comp_Start or np.nan),
-                        comp_end=float(pp.d2_Comp_End or np.nan),
-                        dep_comp_start=float(pp.d2_Dep_Comp_Start or np.nan),
-                        dep_comp_end=float(pp.d2_Dep_Comp_End or np.nan),
-                        variant_side="d2",
-                    )
-
-                    flat_meas = np.atleast_1d(v_meas)
-                    flat_pred = np.atleast_1d(v_pred)
-
-                    if pp.Quantity != "0":
-                        nmin = min(flat_meas.size, flat_pred.size)
-                        if nmin == 0:
-                            print(f"[dataplot] Warning: no valid data pairs for {pp.Dataname}")
-                        else:
-                            if flat_meas.size != flat_pred.size:
-                                print(f"[dataplot] Truncated unequal vectors for {pp.Dataname}: "
-                                      f"Measured={flat_meas.size}, Predicted={flat_pred.size} → {nmin}")
-                                flat_meas = flat_meas[:nmin]
-                                flat_pred = flat_pred[:nmin]
-
-                            Save_Measured_Metric[-1] = flat_meas
-                            Save_Predicted_Metric[-1] = flat_pred
-
-                            qty_label = str(pp.d2_Dep_Col_Name).strip() or "Unknown"
-                            Save_Predicted_Quantity[-1] = np.array([qty_label] * len(flat_pred), dtype=object)
-
-                    plt.figure(f.number)
-                    os.makedirs(pltdir, exist_ok=True)
-                    plt.savefig(pltdir + pp.Plot_Filename + '.pdf', backend='pdf')
-                    f_Last = f
-                    continue  # move to next config row
-
-                # --- CASE 2: "all" with explicit pairing (all_2_3) ---
-                is_all_pair = False
-                idx_first_all = idx_second_all = None
-                if metric_str.startswith("all_"):
-                    try:
-                        rest = metric_str[len("all_"):]
-                        a, b = rest.split("_", 1)
-                        idx_first_all = int(a)
-                        idx_second_all = int(b)
-                        is_all_pair = True
-                    except Exception:
-                        is_all_pair = False
-
-                # Normalize shapes to 2D (col-major semantics)
-                x_exp = np.atleast_2d(x_exp_raw)
-                y_exp = np.atleast_2d(y_exp_raw)
-                x_mod = np.atleast_2d(x_mod_raw)
-                y_mod = np.atleast_2d(y_mod_raw)
-
-                # Special "all_2_3" handling: one EXP column vs one MODEL column
-                if is_all_pair and idx_first_all is not None and idx_second_all is not None:
-                    j_e = idx_first_all - 1
-                    j_m = idx_second_all - 1
-                    if j_e < 0 or j_m < 0 or j_e >= y_exp.shape[1] or j_m >= y_mod.shape[1]:
-                        print(f"[dataplot] all-pair index out of range for {pp.Dataname}")
-                        flat_meas = np.array([])
-                        flat_pred = np.array([])
-                    else:
-                        xj_e = np.ravel(x_exp[:, j_e] if x_exp.shape[1] > 1 else x_exp)
-                        yj_e = np.ravel(y_exp[:, j_e])
-                        m_e = np.isfinite(xj_e) & np.isfinite(yj_e)
-                        xj_e, yj_e = xj_e[m_e], yj_e[m_e]
-
-                        xj_m = np.ravel(x_mod[:, j_m] if x_mod.shape[1] > 1 else x_mod)
-                        yj_m = np.ravel(y_mod[:, j_m])
-                        m_m = np.isfinite(xj_m) & np.isfinite(yj_m)
-                        xj_m, yj_m = xj_m[m_m], yj_m[m_m]
-
-                        if xj_m.size < 2 or xj_e.size == 0:
-                            flat_meas = np.array([])
-                            flat_pred = np.array([])
-                        else:
-                            yj_m_i = np.interp(xj_e, xj_m, yj_m, left=np.nan, right=np.nan)
-                            mask_pair = np.isfinite(yj_m_i) & np.isfinite(yj_e)
-                            if not np.any(mask_pair):
-                                flat_meas = np.array([])
-                                flat_pred = np.array([])
-                            else:
-                                x_use = xj_e[mask_pair]
-                                y_exp_use = yj_e[mask_pair]
-                                y_mod_use = yj_m_i[mask_pair]
-
-                                v_meas, _, _ = _compute_metrics_block(
-                                    x=x_use, Y=y_exp_use, metric="all",
+                    vals_meas_list = []
+                    qty_meas_list = []
+                    if y.ndim == 2 and x.ndim == 2 and y.shape[1] == x.shape[1]:
+                        for j in range(y.shape[1]):
+                            xj = np.ravel(x[:, j])
+                            yj = np.ravel(y[:, j])
+                            mask = np.isfinite(xj) & np.isfinite(yj)
+                            xj, yj = xj[mask], yj[mask]
+                            if len(xj) > 0 and len(yj) > 0:
+                                vals_meas, qty_meas, _ = _compute_metrics_block(
+                                    x=xj, Y=yj, metric=metric_for_exp_block,
                                     initial_value=float(pp.d1_Initial_Value or 0.0),
                                     comp_start=float(pp.d1_Comp_Start or np.nan),
                                     comp_end=float(pp.d1_Comp_End or np.nan),
@@ -784,154 +546,412 @@ def dataplot(config_filename, **kwargs):
                                     dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
                                     variant_side="d1",
                                 )
-                                v_pred, qty_pred, _ = _compute_metrics_block(
-                                    x=x_use, Y=y_mod_use, metric="all",
-                                    initial_value=float(pp.d2_Initial_Value or 0.0),
-                                    comp_start=float(pp.d2_Comp_Start or np.nan),
-                                    comp_end=float(pp.d2_Comp_End or np.nan),
-                                    dep_comp_start=float(pp.d2_Dep_Comp_Start or np.nan),
-                                    dep_comp_end=float(pp.d2_Dep_Comp_End or np.nan),
-                                    variant_side="d2",
-                                )
+                                vals_meas_list.append(vals_meas)
+                                qty_meas_list.append(qty_meas)
+                    else:
+                        vals_meas, qty_meas, _ = _compute_metrics_block(
+                            x=x, Y=y, metric=metric_for_exp_block,
+                            initial_value=float(pp.d1_Initial_Value or 0.0),
+                            comp_start=float(pp.d1_Comp_Start or np.nan),
+                            comp_end=float(pp.d1_Comp_End or np.nan),
+                            dep_comp_start=float(pp.d1_Dep_Comp_Start or np.nan),
+                            dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
+                            variant_side="d1",
+                        )
+                        vals_meas_list = [vals_meas]
+                        qty_meas_list = [qty_meas]
 
-                                flat_meas = np.atleast_1d(v_meas)
-                                flat_pred = np.atleast_1d(v_pred)
+                    # Replace placeholder "curve#" labels with actual dependent column name
+                    qty_label = str(pp.d1_Dep_Col_Name).strip() or "Unknown"
+
+                    Save_Measured_Metric[-1] = np.array(vals_meas_list, dtype=object)
+                    Save_Measured_Quantity[-1] = np.array([qty_label] * len(vals_meas_list), dtype=object)
+                    Save_csv_rownum[-1] = csv_rownum
+
+                except Exception as e:
+                    print(f"Error [dataplot] computing measured metric for {pp.Dataname}: {e}")
+                    Save_Measured_Metric[-1] = np.array([])
+                    Save_Measured_Quantity[-1] = []
+                    Save_Measured_Quantity[-1] = []
+
+            # ---------------------- LOAD MODEL ----------------------
+            M = read_csv_cached(cmp_path,
+                                usecols=usecols_by_path.get(cmp_path),
+                                header=int(pp.d2_Col_Name_Row - 1),
+                                sep=',', engine='python', quotechar='"',
+                                skip_blank_lines=True).dropna(how='all')
+            M = M.loc[:M.dropna(how='all').last_valid_index()]
+            M.columns = M.columns.str.strip()
+            start_idx = int(pp.d2_Data_Row - pp.d2_Col_Name_Row - 1)
+
+            version_string = revision
+            version_filename = safe_strip(pp.VerStr_Filename)
+            if version_filename and version_filename.lower() != 'null':
+                try:
+                    with open(cmpdir + version_filename, "r") as fver:
+                        Lines = fver.readlines()
+                        if Lines:
+                            version_string = Lines[0].strip()
+                except Exception as e:
+                    print(f"[dataplot] Warning: could not read version string: {e}")
+
+            x, _ = get_data(M, pp.d2_Ind_Col_Name, start_idx)
+            y, _ = get_data(M, pp.d2_Dep_Col_Name, start_idx)
+
+            x_scaled = np.asarray(x, dtype=float).copy()+pp.d2_Ind_Offset
+            y_scaled = np.asarray(y, dtype=float).copy()
+
+            # ------------------------------------------------------------
+            # Apply d2_Start / d2_End to PLOTTED DATA (model curves)
+            # ------------------------------------------------------------
+            if pp.d2_Start is not None or pp.d2_End is not None:
+                x0 = float(pp.d2_Start) if pp.d2_Start is not None else -np.inf
+                x1 = float(pp.d2_End)   if pp.d2_End   is not None else  np.inf
+
+                mask = (x_scaled >= x0) & (x_scaled <= x1)
+
+                # Preserve shape for multi-column data
+                if x_scaled.ndim == 2:
+                    for j in range(x_scaled.shape[1]):
+                        mj = mask[:, j]
+                        x_scaled[:, j] = np.where(mj, x_scaled[:, j], np.nan)
+                        y_scaled[:, j] = np.where(mj, y_scaled[:, j], np.nan)
+                else:
+                    x_scaled = np.where(mask, x_scaled, np.nan)
+                    y_scaled = np.where(mask, y_scaled, np.nan)
+
+            x_scale = float(pp.Scale_Ind or 1.0)
+            y_scale = float(pp.Scale_Dep or 1.0)
+            x_scaled = x_scaled / x_scale
+            y_scaled = y_scaled / y_scale
+
+            if x_scaled.ndim == 2 and y_scaled.ndim == 2 and x_scaled.shape[1] == y_scaled.shape[1]:
+                x_plot_list = [x_scaled[:, i] for i in range(x_scaled.shape[1])]
+                y_plot_list = [y_scaled[:, i] for i in range(y_scaled.shape[1])]
+            elif y_scaled.ndim == 2 and y_scaled.shape[1] > 1:
+                x_plot_list = [x_scaled for _ in range(y_scaled.shape[1])]
+                y_plot_list = [y_scaled[:, i] for i in range(y_scaled.shape[1])]
+            else:
+                x_plot_list = [np.ravel(x_scaled)]
+                y_plot_list = [np.ravel(y_scaled)]
+
+            for xi, yi in zip(x_plot_list, y_plot_list):
+                if len(xi) != len(yi):
+                    print(f"[dataplot] Pair length mismatch in {pp.Dataname}: x={len(xi)}, y={len(yi)}")
+
+            # --- Styles and keys (MODEL d2) ---
+            d2_raw_styles = [c.strip() for c in (pp.d2_Style or '').split('|')] if pp.d2_Style else []
+            d2_styles = (d2_raw_styles + [None] * len(y_plot_list))[:len(y_plot_list)]
+            d2_raw_keys = [c.strip() for c in (pp.d2_Key or '').split('|')] if pp.d2_Key else []
+            d2_key_labels = (d2_raw_keys + [None] * len(y_plot_list))[:len(y_plot_list)]
+
+            # --- Plot model curves ---
+            for i, (x_i, y_i) in enumerate(zip(x_plot_list, y_plot_list)):
+                f = plot_to_fig(
+                    x_data=y_i if flip_axis else x_i,
+                    y_data=x_i if flip_axis else y_i,
+                    revision_label=version_string if dtest else None,
+                    figure_handle=f,
+                    data_label=d2_key_labels[i],
+                    line_style=d2_styles[i],
+                )
+
+            # --- Interpolated, metric-aware model logic ---
+            if not gtest:
+                try:
+                    metric_raw = str(pp.Metric or '').strip()
+                    metric_str = metric_raw.lower()
+                    meas_list, pred_list, qty_pred_list = [], [], []
+
+                    # Local parser for stat_x_y patterns (max_2_3, mean_1_4, end_3_2)
+                    def _parse_stat_xy_local(m):
+                        m = m.lower().strip()
+                        for base in ("max", "mean", "end"):
+                            pref = base + "_"
+                            if m.startswith(pref):
+                                try:
+                                    a, b = m[len(pref):].split("_", 1)
+                                    return base, int(a), int(b)
+                                except Exception:
+                                    pass
+                        return m, None, None
+
+                    base_stat, idx_first_stat, idx_second_stat = _parse_stat_xy_local(metric_str)
+
+                    # Load experimental again for alignment (safe; cached)
+                    E = read_csv_cached(exp_path,
+                                        usecols=usecols_by_path.get(exp_path),
+                                        header=int(pp.d1_Col_Name_Row - 1),
+                                        sep=',', engine='python', quotechar='"',
+                                        skip_blank_lines=True).dropna(how='all')
+                    E.columns = E.columns.str.strip()
+                    start_idx_exp = int(pp.d1_Data_Row - pp.d1_Col_Name_Row - 1)
+                    x_exp_raw, _ = get_data(E, pp.d1_Ind_Col_Name, start_idx_exp)
+                    y_exp_raw, _ = get_data(E, pp.d1_Dep_Col_Name, start_idx_exp)
+
+                    x_mod_raw = x
+                    y_mod_raw = y
+
+                    # --- CASE 1: stat pair metrics (max_2_3, mean_2_3, end_2_3) ---
+                    if base_stat in ("max", "mean", "end") and idx_first_stat is not None:
+                        v_meas, _, _ = _compute_metrics_block(
+                            x=x_exp_raw, Y=y_exp_raw, metric=metric_raw,
+                            initial_value=float(pp.d1_Initial_Value or 0.0),
+                            comp_start=float(pp.d1_Comp_Start or np.nan),
+                            comp_end=float(pp.d1_Comp_End or np.nan),
+                            dep_comp_start=float(pp.d1_Dep_Comp_Start or np.nan),
+                            dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
+                            variant_side="d1",
+                        )
+                        v_pred, qty_pred, _ = _compute_metrics_block(
+                            x=x_mod_raw, Y=y_mod_raw, metric=metric_raw,
+                            initial_value=float(pp.d2_Initial_Value or 0.0),
+                            comp_start=float(pp.d2_Comp_Start or np.nan),
+                            comp_end=float(pp.d2_Comp_End or np.nan),
+                            dep_comp_start=float(pp.d2_Dep_Comp_Start or np.nan),
+                            dep_comp_end=float(pp.d2_Dep_Comp_End or np.nan),
+                            variant_side="d2",
+                        )
+
+                        flat_meas = np.atleast_1d(v_meas)
+                        flat_pred = np.atleast_1d(v_pred)
+
+                        if pp.Quantity != "0":
+                            nmin = min(flat_meas.size, flat_pred.size)
+                            if nmin == 0:
+                                print(f"[dataplot] Warning: no valid data pairs for {pp.Dataname}")
+                            else:
+                                if flat_meas.size != flat_pred.size:
+                                    print(f"[dataplot] Truncated unequal vectors for {pp.Dataname}: "
+                                          f"Measured={flat_meas.size}, Predicted={flat_pred.size} → {nmin}")
+                                    flat_meas = flat_meas[:nmin]
+                                    flat_pred = flat_pred[:nmin]
+
+                                Save_Measured_Metric[-1] = flat_meas
+                                Save_Predicted_Metric[-1] = flat_pred
+
+                                qty_label = str(pp.d2_Dep_Col_Name).strip() or "Unknown"
+                                Save_Predicted_Quantity[-1] = np.array([qty_label] * len(flat_pred), dtype=object)
+
+                        plt.figure(f.number)
+                        os.makedirs(pltdir, exist_ok=True)
+                        plt.savefig(pltdir + pp.Plot_Filename + '.pdf', backend='pdf')
+                        f_Last = f
+                        continue  # move to next config row
+
+                    # --- CASE 2: "all" with explicit pairing (all_2_3) ---
+                    is_all_pair = False
+                    idx_first_all = idx_second_all = None
+                    if metric_str.startswith("all_"):
+                        try:
+                            rest = metric_str[len("all_"):]
+                            a, b = rest.split("_", 1)
+                            idx_first_all = int(a)
+                            idx_second_all = int(b)
+                            is_all_pair = True
+                        except Exception:
+                            is_all_pair = False
+
+                    # Normalize shapes to 2D (col-major semantics)
+                    x_exp = np.atleast_2d(x_exp_raw)
+                    y_exp = np.atleast_2d(y_exp_raw)
+                    x_mod = np.atleast_2d(x_mod_raw)
+                    y_mod = np.atleast_2d(y_mod_raw)
+
+                    # Special "all_2_3" handling: one EXP column vs one MODEL column
+                    if is_all_pair and idx_first_all is not None and idx_second_all is not None:
+                        j_e = idx_first_all - 1
+                        j_m = idx_second_all - 1
+                        if j_e < 0 or j_m < 0 or j_e >= y_exp.shape[1] or j_m >= y_mod.shape[1]:
+                            print(f"[dataplot] all-pair index out of range for {pp.Dataname}")
+                            flat_meas = np.array([])
+                            flat_pred = np.array([])
+                        else:
+                            xj_e = np.ravel(x_exp[:, j_e] if x_exp.shape[1] > 1 else x_exp)
+                            yj_e = np.ravel(y_exp[:, j_e])
+                            m_e = np.isfinite(xj_e) & np.isfinite(yj_e)
+                            xj_e, yj_e = xj_e[m_e], yj_e[m_e]
+
+                            xj_m = np.ravel(x_mod[:, j_m] if x_mod.shape[1] > 1 else x_mod)
+                            yj_m = np.ravel(y_mod[:, j_m])
+                            m_m = np.isfinite(xj_m) & np.isfinite(yj_m)
+                            xj_m, yj_m = xj_m[m_m], yj_m[m_m]
+
+                            if xj_m.size < 2 or xj_e.size == 0:
+                                flat_meas = np.array([])
+                                flat_pred = np.array([])
+                            else:
+                                yj_m_i = np.interp(xj_e, xj_m, yj_m, left=np.nan, right=np.nan)
+                                mask_pair = np.isfinite(yj_m_i) & np.isfinite(yj_e)
+                                if not np.any(mask_pair):
+                                    flat_meas = np.array([])
+                                    flat_pred = np.array([])
+                                else:
+                                    x_use = xj_e[mask_pair]
+                                    y_exp_use = yj_e[mask_pair]
+                                    y_mod_use = yj_m_i[mask_pair]
+
+                                    v_meas, _, _ = _compute_metrics_block(
+                                        x=x_use, Y=y_exp_use, metric="all",
+                                        initial_value=float(pp.d1_Initial_Value or 0.0),
+                                        comp_start=float(pp.d1_Comp_Start or np.nan),
+                                        comp_end=float(pp.d1_Comp_End or np.nan),
+                                        dep_comp_start=float(pp.d1_Dep_Comp_Start or np.nan),
+                                        dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
+                                        variant_side="d1",
+                                    )
+                                    v_pred, qty_pred, _ = _compute_metrics_block(
+                                        x=x_use, Y=y_mod_use, metric="all",
+                                        initial_value=float(pp.d2_Initial_Value or 0.0),
+                                        comp_start=float(pp.d2_Comp_Start or np.nan),
+                                        comp_end=float(pp.d2_Comp_End or np.nan),
+                                        dep_comp_start=float(pp.d2_Dep_Comp_Start or np.nan),
+                                        dep_comp_end=float(pp.d2_Dep_Comp_End or np.nan),
+                                        variant_side="d2",
+                                    )
+
+                                    flat_meas = np.atleast_1d(v_meas)
+                                    flat_pred = np.atleast_1d(v_pred)
+
+                        if pp.Quantity != "0":
+                            nmin = min(flat_meas.size, flat_pred.size)
+                            if nmin == 0:
+                                print(f"[dataplot] Warning: no valid data pairs for {pp.Dataname}")
+                            else:
+                                if flat_meas.size != flat_pred.size:
+                                    print(f"[dataplot] Truncated unequal vectors for {pp.Dataname}: "
+                                          f"Measured={flat_meas.size}, Predicted={flat_pred.size} → {nmin}")
+                                    flat_meas = flat_meas[:nmin]
+                                    flat_pred = flat_pred[:nmin]
+
+                                Save_Measured_Metric[-1] = flat_meas
+                                Save_Predicted_Metric[-1] = flat_pred
+
+                                qty_label = str(pp.d2_Dep_Col_Name).strip() or "Unknown"
+                                Save_Predicted_Quantity[-1] = np.array([qty_label] * len(flat_pred), dtype=object)
+
+                        plt.figure(f.number)
+                        os.makedirs(pltdir, exist_ok=True)
+                        plt.savefig(pltdir + pp.Plot_Filename + '.pdf', backend='pdf')
+                        f_Last = f
+                        continue  # move to next config row
+
+                    # --- CASE 3: general metrics (including plain 'all') ---
+                    metric_for_block = "all" if metric_str.startswith("all") else metric_raw
+
+                    ncols = min(y_exp.shape[1], y_mod.shape[1])
+
+                    for j in range(ncols):
+                        # Cull NaNs per series keeping pairs aligned
+                        xj_e = np.ravel(x_exp[:, j] if x_exp.shape[1] > 1 else x_exp)
+                        yj_e = np.ravel(y_exp[:, j])
+                        m_e = np.isfinite(xj_e) & np.isfinite(yj_e)
+                        xj_e, yj_e = xj_e[m_e], yj_e[m_e]
+
+                        xj_m = np.ravel(x_mod[:, j] if x_mod.shape[1] > 1 else x_mod)
+                        yj_m = np.ravel(y_mod[:, j])
+                        m_m = np.isfinite(xj_m) & np.isfinite(yj_m)
+                        xj_m, yj_m = xj_m[m_m], yj_m[m_m]
+
+                        if metric_for_block == 'all':
+                            # align by interpolating model to exp x
+                            if xj_m.size < 2 or xj_e.size == 0:
+                                continue
+                            yj_m_i = np.interp(xj_e, xj_m, yj_m, left=np.nan, right=np.nan)
+                            mask_pair = np.isfinite(yj_m_i) & np.isfinite(yj_e)
+                            if not np.any(mask_pair):
+                                continue
+                            x_use = xj_e[mask_pair]
+                            y_exp_use = yj_e[mask_pair]
+                            y_mod_use = yj_m_i[mask_pair]
+                            # compute both on the same x grid
+                            v_meas, _, _ = _compute_metrics_block(
+                                x=x_use, Y=y_exp_use, metric="all",
+                                initial_value=float(pp.d1_Initial_Value or 0.0),
+                                comp_start=float(pp.d1_Comp_Start or np.nan),
+                                comp_end=float(pp.d1_Comp_End or np.nan),
+                                dep_comp_start=float(pp.d1_Dep_Comp_Start or np.nan),
+                                dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
+                                variant_side="d1",
+                            )
+                            v_pred, qty_pred, _ = _compute_metrics_block(
+                                x=x_use, Y=y_mod_use, metric="all",
+                                initial_value=float(pp.d2_Initial_Value or 0.0),
+                                comp_start=float(pp.d2_Comp_Start or np.nan),
+                                comp_end=float(pp.d2_Comp_End or np.nan),
+                                dep_comp_start=float(pp.d2_Dep_Comp_Start or np.nan),
+                                dep_comp_end=float(pp.d2_Dep_Comp_End or np.nan),
+                                variant_side="d2",
+                            )
+                        else:
+                            # aggregate metrics: NO interpolation; operate independently
+                            if yj_e.size == 0 or yj_m.size == 0:
+                                continue
+                            v_meas, _, _ = _compute_metrics_block(
+                                x=xj_e, Y=yj_e, metric=metric_for_block,
+                                initial_value=float(pp.d1_Initial_Value or 0.0),
+                                comp_start=float(pp.d1_Comp_Start or np.nan),
+                                comp_end=float(pp.d1_Comp_End or np.nan),
+                                dep_comp_start=float(pp.d1_Dep_Comp_Start or np.nan),
+                                dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
+                                variant_side="d1",
+                            )
+                            v_pred, qty_pred, _ = _compute_metrics_block(
+                                x=xj_m, Y=yj_m, metric=metric_for_block,
+                                initial_value=float(pp.d2_Initial_Value or 0.0),
+                                comp_start=float(pp.d2_Comp_Start or np.nan),
+                                comp_end=float(pp.d2_Comp_End or np.nan),
+                                dep_comp_start=float(pp.d2_Dep_Comp_Start or np.nan),
+                                dep_comp_end=float(pp.d2_Dep_Comp_End or np.nan),
+                                variant_side="d2",
+                            )
+
+                        meas_list.append(np.atleast_1d(v_meas))
+                        pred_list.append(np.atleast_1d(v_pred))
+                        qty_pred_list.append(qty_pred)
+
+                    flat_meas = np.concatenate(meas_list) if meas_list else np.array([])
+                    flat_pred = np.concatenate(pred_list) if pred_list else np.array([])
 
                     if pp.Quantity != "0":
                         nmin = min(flat_meas.size, flat_pred.size)
                         if nmin == 0:
                             print(f"[dataplot] Warning: no valid data pairs for {pp.Dataname}")
                         else:
-                            if flat_meas.size != flat_pred.size:
+                            if flat_meas.size != flat_pred.size :
                                 print(f"[dataplot] Truncated unequal vectors for {pp.Dataname}: "
                                       f"Measured={flat_meas.size}, Predicted={flat_pred.size} → {nmin}")
+                                # Truncate both sides to maintain one-to-one correspondence
                                 flat_meas = flat_meas[:nmin]
                                 flat_pred = flat_pred[:nmin]
 
+                            # Save truncated paired arrays
                             Save_Measured_Metric[-1] = flat_meas
                             Save_Predicted_Metric[-1] = flat_pred
 
                             qty_label = str(pp.d2_Dep_Col_Name).strip() or "Unknown"
                             Save_Predicted_Quantity[-1] = np.array([qty_label] * len(flat_pred), dtype=object)
 
-                    plt.figure(f.number)
-                    os.makedirs(pltdir, exist_ok=True)
-                    plt.savefig(pltdir + pp.Plot_Filename + '.pdf', backend='pdf')
-                    f_Last = f
-                    continue  # move to next config row
+                except Exception as e:
+                    print(f"Error [dataplot] computing predicted metric for {pp.Dataname}: {e}")
+                    Save_Predicted_Metric[-1] = np.array([])
+                    Save_Predicted_Quantity[-1] = []
 
-                # --- CASE 3: general metrics (including plain 'all') ---
-                metric_for_block = "all" if metric_str.startswith("all") else metric_raw
-
-                ncols = min(y_exp.shape[1], y_mod.shape[1])
-
-                for j in range(ncols):
-                    # Cull NaNs per series keeping pairs aligned
-                    xj_e = np.ravel(x_exp[:, j] if x_exp.shape[1] > 1 else x_exp)
-                    yj_e = np.ravel(y_exp[:, j])
-                    m_e = np.isfinite(xj_e) & np.isfinite(yj_e)
-                    xj_e, yj_e = xj_e[m_e], yj_e[m_e]
-
-                    xj_m = np.ravel(x_mod[:, j] if x_mod.shape[1] > 1 else x_mod)
-                    yj_m = np.ravel(y_mod[:, j])
-                    m_m = np.isfinite(xj_m) & np.isfinite(yj_m)
-                    xj_m, yj_m = xj_m[m_m], yj_m[m_m]
-
-                    if metric_for_block == 'all':
-                        # align by interpolating model to exp x
-                        if xj_m.size < 2 or xj_e.size == 0:
-                            continue
-                        yj_m_i = np.interp(xj_e, xj_m, yj_m, left=np.nan, right=np.nan)
-                        mask_pair = np.isfinite(yj_m_i) & np.isfinite(yj_e)
-                        if not np.any(mask_pair):
-                            continue
-                        x_use = xj_e[mask_pair]
-                        y_exp_use = yj_e[mask_pair]
-                        y_mod_use = yj_m_i[mask_pair]
-                        # compute both on the same x grid
-                        v_meas, _, _ = _compute_metrics_block(
-                            x=x_use, Y=y_exp_use, metric="all",
-                            initial_value=float(pp.d1_Initial_Value or 0.0),
-                            comp_start=float(pp.d1_Comp_Start or np.nan),
-                            comp_end=float(pp.d1_Comp_End or np.nan),
-                            dep_comp_start=float(pp.d1_Dep_Comp_Start or np.nan),
-                            dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
-                            variant_side="d1",
-                        )
-                        v_pred, qty_pred, _ = _compute_metrics_block(
-                            x=x_use, Y=y_mod_use, metric="all",
-                            initial_value=float(pp.d2_Initial_Value or 0.0),
-                            comp_start=float(pp.d2_Comp_Start or np.nan),
-                            comp_end=float(pp.d2_Comp_End or np.nan),
-                            dep_comp_start=float(pp.d2_Dep_Comp_Start or np.nan),
-                            dep_comp_end=float(pp.d2_Dep_Comp_End or np.nan),
-                            variant_side="d2",
-                        )
-                    else:
-                        # aggregate metrics: NO interpolation; operate independently
-                        if yj_e.size == 0 or yj_m.size == 0:
-                            continue
-                        v_meas, _, _ = _compute_metrics_block(
-                            x=xj_e, Y=yj_e, metric=metric_for_block,
-                            initial_value=float(pp.d1_Initial_Value or 0.0),
-                            comp_start=float(pp.d1_Comp_Start or np.nan),
-                            comp_end=float(pp.d1_Comp_End or np.nan),
-                            dep_comp_start=float(pp.d1_Dep_Comp_Start or np.nan),
-                            dep_comp_end=float(pp.d1_Dep_Comp_End or np.nan),
-                            variant_side="d1",
-                        )
-                        v_pred, qty_pred, _ = _compute_metrics_block(
-                            x=xj_m, Y=yj_m, metric=metric_for_block,
-                            initial_value=float(pp.d2_Initial_Value or 0.0),
-                            comp_start=float(pp.d2_Comp_Start or np.nan),
-                            comp_end=float(pp.d2_Comp_End or np.nan),
-                            dep_comp_start=float(pp.d2_Dep_Comp_Start or np.nan),
-                            dep_comp_end=float(pp.d2_Dep_Comp_End or np.nan),
-                            variant_side="d2",
-                        )
-
-                    meas_list.append(np.atleast_1d(v_meas))
-                    pred_list.append(np.atleast_1d(v_pred))
-                    qty_pred_list.append(qty_pred)
-
-                flat_meas = np.concatenate(meas_list) if meas_list else np.array([])
-                flat_pred = np.concatenate(pred_list) if pred_list else np.array([])
-
-                if pp.Quantity != "0":
-                    nmin = min(flat_meas.size, flat_pred.size)
-                    if nmin == 0:
-                        print(f"[dataplot] Warning: no valid data pairs for {pp.Dataname}")
-                    else:
-                        if flat_meas.size != flat_pred.size :
-                            print(f"[dataplot] Truncated unequal vectors for {pp.Dataname}: "
-                                  f"Measured={flat_meas.size}, Predicted={flat_pred.size} → {nmin}")
-                            # Truncate both sides to maintain one-to-one correspondence
-                            flat_meas = flat_meas[:nmin]
-                            flat_pred = flat_pred[:nmin]
-
-                        # Save truncated paired arrays
-                        Save_Measured_Metric[-1] = flat_meas
-                        Save_Predicted_Metric[-1] = flat_pred
-
-                        qty_label = str(pp.d2_Dep_Col_Name).strip() or "Unknown"
-                        Save_Predicted_Quantity[-1] = np.array([qty_label] * len(flat_pred), dtype=object)
-
-            except Exception as e:
-                print(f"[dataplot] Error computing predicted metric for {pp.Dataname}: {e}")
-                Save_Predicted_Metric[-1] = np.array([])
-                Save_Predicted_Quantity[-1] = []
-
-        plt.figure(f.number)
-        os.makedirs(pltdir, exist_ok=True)
-        plt.savefig(pltdir + pp.Plot_Filename + '.pdf', backend='pdf')
-        f_Last = f
-
-    saved_data = [
-        Save_Quantity, Save_Group_Style, Save_Fill_Color, Save_Group_Key_Label,
-        Save_Measured_Metric, Save_Predicted_Metric, Save_Dataname, Save_Plot_Filename,
-        Save_Dep_Title, Save_Error_Tolerance, Save_Metric_Type,
-        Save_Measured_Quantity, Save_Predicted_Quantity, Save_csv_rownum,
-    ]
+            plt.figure(f.number)
+            os.makedirs(pltdir, exist_ok=True)
+            plt.savefig(pltdir + pp.Plot_Filename + '.pdf', backend='pdf')
+            f_Last = f
+        except Exception as e:
+            # Discard incomplete statistics and figures before the next row.
+            del drange[saved_count:]
+            for values in saved_data:
+                del values[saved_count:]
+            plt.close('all')
+            f_Last = None
+            dataname = row[col_idx['Dataname']] if 'Dataname' in col_idx else ''
+            message = ' '.join(str(e).splitlines())
+            print(f"Error [dataplot] in CSV row {csv_rownum} ({dataname}): {message}")
+            continue
 
     for i, (m, p, name, qty) in enumerate(zip(
         Save_Measured_Metric, Save_Predicted_Metric, Save_Dataname, Save_Quantity

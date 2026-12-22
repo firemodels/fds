@@ -311,6 +311,8 @@ TYPE BOUNDARY_PROP1_TYPE
    REAL(EB) :: Q_CON_F=0._EB         !< Convective heat flux at surface (W/m2)
    REAL(EB) :: Q_RAD_IN=0._EB        !< Incoming radiative flux (W/m2)
    REAL(EB) :: Q_RAD_OUT=0._EB       !< Outgoing radiative flux (W/m2)
+   REAL(EB) :: Q_RAD_IN_RAW=0._EB,Q_RAD_IN_MEAN=0._EB,RAD_AVG_DURATION=0._EB,RAD_AVG_TIME=-1.E20_EB
+   LOGICAL :: RAD_AVG_APPLIED=.FALSE. !< Q_RAD_IN holds the applied mean (radiation running average)
    REAL(EB) :: EMISSIVITY=1._EB      !< Surface emissivity
    REAL(EB) :: AREA_ADJUST=1._EB     !< Ratio of actual surface area to grid cell face area
    REAL(EB) :: T_IGN=0._EB           !< Ignition time (s)
@@ -476,7 +478,7 @@ TYPE EXTERNAL_WALL_TYPE
    INTEGER :: PRESSURE_BC_TYPE                        !< Poisson boundary condition, NEUMANN or DIRICHLET
    INTEGER :: BOUNDARY_TYPE_PREVIOUS=0                !< Boundary type at previous time step
    INTEGER :: SURF_INDEX_ORIG=0                       !< Original SURFace index for this cell
-   REAL(EB) :: AREA_RATIO                             !< Ratio of face areas of adjoining cells
+   REAL(EB) :: AREA_RATIO=0._EB                       !< Ratio of face areas of adjoining cells
    REAL(EB) :: DUNDT=0._EB                            !< \f$ \partial u_n / \partial t \f$
    REAL(EB), ALLOCATABLE, DIMENSION(:) :: FVN         !< Flux-limited \f$ \int \rho Y_\alpha u_n \f$
    REAL(EB), ALLOCATABLE, DIMENSION(:) :: FVNS        !< Estimated value of FVN at next time step
@@ -1640,7 +1642,7 @@ TYPE VENTS_TYPE
    INTEGER :: N_EDDY=0
    REAL(EB) :: TURBULENCE_INTENSITY=0._EB !< I=u'/U=v'/U=w'/U; U=local mean at eddy; R~I^2 U^2 via amplitudes
    REAL(EB) :: R_IJ(3,3)=0._EB,EDDY_BOX_VOLUME=0._EB, &
-              L_EDDY(3)=0._EB,EDDY_C1=0._EB,EDDY_C2=1._EB,DFSEM_ROT(3,3)=0._EB, &
+               L_EDDY(3)=0._EB,EDDY_C1=0._EB,EDDY_GAMMA2=1._EB,DFSEM_ROT(3,3)=0._EB, &
                X_EDDY_MIN=0._EB,X_EDDY_MAX=0._EB, &
                Y_EDDY_MIN=0._EB,Y_EDDY_MAX=0._EB, &
                Z_EDDY_MIN=0._EB,Z_EDDY_MAX=0._EB

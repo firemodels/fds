@@ -13,9 +13,56 @@ REAL(EB), POINTER, DIMENSION(:,:) :: PBAR_P
 REAL(EB), POINTER, DIMENSION(:,:,:) :: RHOP,UU,VV,WW
 REAL(EB), POINTER, DIMENSION(:,:,:,:) :: ZZP
 
-PUBLIC WALL_BC,TGA_ANALYSIS,HT3D_TEMPERATURE_EXCHANGE
+PUBLIC WALL_BC,TGA_ANALYSIS,HT3D_TEMPERATURE_EXCHANGE,OPEN_BOUNDARY_ADVECTION
 
 CONTAINS
+
+
+!> \brief Set OPEN boundary scalars using the velocity field that advects them.
+!> \param T Time (s)
+!> \param NM Mesh index
+
+SUBROUTINE OPEN_BOUNDARY_ADVECTION(T,NM)
+
+REAL(EB), INTENT(IN) :: T
+INTEGER, INTENT(IN) :: NM
+INTEGER :: IW
+TYPE(WALL_TYPE), POINTER :: WC
+TYPE(SURFACE_TYPE), POINTER :: SF
+TYPE(BOUNDARY_COORD_TYPE), POINTER :: BC
+TYPE(BOUNDARY_PROP1_TYPE), POINTER :: B1
+
+IF (SOLID_PHASE_ONLY) RETURN
+CALL POINT_TO_MESH(NM)
+IF (PREDICTOR) THEN
+   UU => U
+   VV => V
+   WW => W
+   RHOP => RHO
+   ZZP => ZZ
+   PBAR_P => PBAR
+ELSE
+   UU => US
+   VV => VS
+   WW => WS
+   RHOP => RHOS
+   ZZP => ZZS
+   PBAR_P => PBAR_S
+ENDIF
+!$OMP PARALLEL DO PRIVATE(IW,WC,SF,BC,B1) SCHEDULE(STATIC)
+DO IW=1,N_EXTERNAL_WALL_CELLS
+   WC => WALL(IW)
+   IF (WC%BOUNDARY_TYPE/=OPEN_BOUNDARY) CYCLE
+   SF => SURFACE(WC%SURF_INDEX)
+   BC => BOUNDARY_COORD(WC%BC_INDEX)
+   B1 => BOUNDARY_PROP1(WC%B1_INDEX)
+   CALL NEAR_SURFACE_GAS_VARIABLES(T,SF,BC,B1,WALL_INDEX=IW)
+   CALL SURFACE_HEAT_TRANSFER(NM,T,SF,BC,B1,WALL_INDEX=IW)
+   CALL CALCULATE_RHO_F(BC,B1,WALL_INDEX=IW)
+ENDDO
+!$OMP END PARALLEL DO
+
+END SUBROUTINE OPEN_BOUNDARY_ADVECTION
 
 
 !> \brief Main control routine for applying boundary conditions.
@@ -55,28 +102,21 @@ CALL POINT_TO_MESH(NM)
 ! At the PREDICTOR stage of the time step, RHOS and ZZS are the estimated density and species fields, and PBAR_S is the
 ! estimated background pressure. At the CORRECTOR stage, RHO, ZZ, and PBAR are the corrected (final) values.
 ! This routine, WALL_BC, assigns boundary values for these fields.
-! However, at this point in the PREDICTOR stage, (US,VS,WS) has NOT been calculated, nor has (U,V,W) in the CORRECTOR. 
-! So why point to them?
-! The reason is that it is not unusual for the components of velocity to change sign from the PREDICTOR to the CORRECTOR stage.
-! If that happens, the INFLOW/OUTFLOW condition at an OPEN boundary becomes inconsistent. That is, what is thought to be an 
-! OUFLOW boundary during the PREDICTOR stage, say, might actually be treated as INFLOW during the next advection calculation in the 
-! CORRECTOR stage because the velocity field to be used in the advection calculation is not yet known. 
-! The pointers used here assume that a velocity component, say US, is less likely to change sign from
-! one time step to the next, especially when U and US have different signs. Thus, the US computed at the end of the PREDICTOR 
-! stage of the previous time step is more likely to have the same sign as the US that is to be computed at the end of the 
-! PREDICTOR stage of the current time step and used in the advection of the energy/species in the CORRECTOR stage.
+! Boundary calculations use U,V,W in the predictor and US,VS,WS in the corrector, matching the
+! velocity in scalar transport and the divergence calculation. OPEN_BOUNDARY_ADVECTION refreshes the boundary scalars after
+! the velocity update, before the next scalar transport calculation.
 
 IF (PREDICTOR) THEN
-   UU => US
-   VV => VS
-   WW => WS
+   UU => U
+   VV => V
+   WW => W
    RHOP => RHOS
    ZZP  => ZZS
    PBAR_P => PBAR_S
 ELSE
-   UU => U
-   VV => V
-   WW => W
+   UU => US
+   VV => VS
+   WW => WS
    RHOP => RHO
    ZZP  => ZZ
    PBAR_P => PBAR
@@ -468,7 +508,7 @@ IF (PRESENT(WALL_INDEX)) THEN
 
    IF (SF%TMP_GAS_FRONT > 0._EB) THEN
       B1%TMP_G = TMPA + EVALUATE_RAMP(T-T_BEGIN,SF%RAMP(TIME_TGF)%INDEX)*(SF%TMP_GAS_FRONT-TMPA)
-      IF (SF%EXTERNAL_FLUX<TWENTY_EPSILON_EB) B1%Q_RAD_IN = B1%EMISSIVITY*SIGMA*B1%TMP_G**4
+      IF (SF%EXTERNAL_FLUX<=TWENTY_EPSILON_EB) B1%Q_RAD_IN = B1%EMISSIVITY*SIGMA*B1%TMP_G**4
    ELSE
       B1%TMP_G =  TMP(BC%IIG,BC%JJG,BC%KKG)
    ENDIF
@@ -481,7 +521,7 @@ ELSEIF (PRESENT(PARTICLE_INDEX)) THEN
    
    IF (SF%TMP_GAS_FRONT > 0._EB) THEN
       B1%TMP_G = TMPA + EVALUATE_RAMP(T-T_BEGIN,SF%RAMP(TIME_TGF)%INDEX)*(SF%TMP_GAS_FRONT-TMPA)
-      IF (SF%EXTERNAL_FLUX<TWENTY_EPSILON_EB) B1%Q_RAD_IN = B1%EMISSIVITY*SIGMA*B1%TMP_G**4
+      IF (SF%EXTERNAL_FLUX<=TWENTY_EPSILON_EB) B1%Q_RAD_IN = B1%EMISSIVITY*SIGMA*B1%TMP_G**4
    ENDIF
    
    ! For thermally thick particles, interpolate near-surface quantities. B1%U_TANG interpolation is in part.f90
@@ -702,8 +742,6 @@ METHOD_OF_HEAT_TRANSFER: SELECT CASE(SF%THERMAL_BC_INDEX)
 
    CASE (INFLOW_OUTFLOW) METHOD_OF_HEAT_TRANSFER  ! Only for WALL cells
 
-      ! Base inflow/outflow decision on velocity component with same predictor/corrector attribute
-
       SELECT CASE(BC%IOR)
          CASE( 1); UN =  UU(BC%II  ,BC%JJ  ,BC%KK  )
          CASE(-1); UN = -UU(BC%II-1,BC%JJ  ,BC%KK  )
@@ -814,7 +852,13 @@ METHOD_OF_HEAT_TRANSFER: SELECT CASE(SF%THERMAL_BC_INDEX)
          ENDIF
 
          IF (ABS(SF%H_FIXED) < TWENTY_EPSILON_EB) THEN
-            IF (RADIATION) B1%TMP_F = ((-QNET + B1%Q_RAD_IN)/(B1%EMISSIVITY * SIGMA))**0.25_EB
+            IF (RADIATION) THEN
+               IF (B1%EMISSIVITY > TWENTY_EPSILON_EB) THEN
+                  B1%TMP_F = MAX(TMPMIN,(MAX(0._EB,-QNET + B1%Q_RAD_IN)/(B1%EMISSIVITY * SIGMA))**0.25_EB)
+               ELSE
+                  B1%TMP_F = B1%TMP_G
+               ENDIF
+            ENDIF
             B1%HEAT_TRANS_COEF = 0._EB
             B1%Q_CON_F = 0._EB
          ELSE
@@ -832,30 +876,38 @@ METHOD_OF_HEAT_TRANSFER: SELECT CASE(SF%THERMAL_BC_INDEX)
                ENDIF
                HTC_F = B1%AREA_ADJUST*B1%HEAT_TRANS_COEF  ! Per cell face, as QNET
                ! Use Ferrari's method
-               IF (.NOT. RADIATION) THEN
+               IF (.NOT. RADIATION .OR. B1%EMISSIVITY <= TWENTY_EPSILON_EB) THEN
                   IF (ABS(QNET) < TWENTY_EPSILON_EB) THEN
                      HTC_OLD = 0._EB
                      B1%TMP_F = B1%TMP_G
                   ELSE
                      HTC_OLD = B1%HEAT_TRANS_COEF
                      IF (ABS(B1%HEAT_TRANS_COEF) < TWENTY_EPSILON_EB) EXIT ADLOOP
-                     B1%TMP_F = (-QNET + HTC_F * B1%TMP_G)/HTC_F
+                     B1%TMP_F = MAX(TMPMIN,(-QNET + HTC_F * B1%TMP_G)/HTC_F)
                   ENDIF
                   EXIT ADLOOP
                ENDIF
                BBB = HTC_F / (B1%EMISSIVITY * SIGMA)
                CCC = -(B1%Q_RAD_IN+HTC_F*B1%TMP_G-QNET)/(B1%EMISSIVITY * SIGMA)
-               PPP = -CCC
-               QQQ = -0.125_EB*BBB**2
-               RRR = -0.5_EB*QQQ+SQRT(0.25_EB*QQQ**2+PPP**3/27._EB)
-               UUU = RRR**ONTH
-               IF (UUU < TWENTY_EPSILON_EB) THEN
-                  YYY = -QQQ**ONTH
+               IF (CCC >= 0._EB) THEN
+                  B1%TMP_F = TMPMIN
                ELSE
-                  YYY = UUU-ONTH*PPP/UUU
+                  PPP = -CCC
+                  QQQ = -0.125_EB*BBB**2
+                  RRR = -0.5_EB*QQQ+SQRT(MAX(0._EB,0.25_EB*QQQ**2+PPP**3/27._EB))
+                  UUU = RRR**ONTH
+                  IF (UUU < TWENTY_EPSILON_EB) THEN
+                     YYY = (-QQQ)**ONTH
+                  ELSE
+                     YYY = UUU-ONTH*PPP/UUU
+                  ENDIF
+                  WWW = SQRT(MAX(0._EB,2._EB*YYY))
+                  IF (WWW > TWENTY_EPSILON_EB) THEN
+                     B1%TMP_F = MAX(TMPMIN,0.5_EB*(-WWW+SQRT(MAX(0._EB,-2._EB*(YYY-BBB/WWW)))))
+                  ELSE
+                     B1%TMP_F = MAX(TMPMIN,(-CCC)**0.25_EB)
+                  ENDIF
                ENDIF
-               WWW = SQRT(2._EB*YYY)
-               B1%TMP_F = 0.5_EB*(-WWW+SQRT(-2._EB*(YYY-BBB/WWW)))
                HTC_OLD = 0.2_EB*HTC_OLD+0.8_EB*B1%HEAT_TRANS_COEF
                IF (ABS(HTC_OLD-B1%HEAT_TRANS_COEF) < 1.E-6_EB .OR. ADCOUNT > 20) EXIT ADLOOP
             ENDDO ADLOOP
@@ -951,12 +1003,12 @@ METHOD_OF_HEAT_TRANSFER: SELECT CASE(SF%THERMAL_BC_INDEX)
             IF (SIM_MODE==DNS_MODE .OR. SIM_MODE==LES_MODE) THEN
                ALLOCATE(ZZ_GET(1:N_TRACKED_SPECIES))
                ZZ_GET(1:N_TRACKED_SPECIES) = B1%ZZ_F(1:N_TRACKED_SPECIES)
+               IF (SIM_MODE==LES_MODE) CALL GET_VISCOSITY(ZZ_GET,MU_DNS_G,B1%TMP_G)
             ENDIF
             SPECIES_LOOP_2: DO N=1,N_TOTAL_SCALARS
                SELECT CASE(SIM_MODE)
                   CASE(DNS_MODE,LES_MODE)
                      CALL INTERPOLATE1D_UNIFORM(LBOUND(D_Z,1),D_Z(:,N),B1%TMP_G,D_Z_G)
-                     IF (SIM_MODE==LES_MODE) CALL GET_VISCOSITY(ZZ_GET,MU_DNS_G,B1%TMP_G)
                END SELECT
                RHO_D_DZDN_OTHER = 0._EB
                KKO_LOOP: DO KKO=EWC%KKO_MIN,EWC%KKO_MAX
@@ -1063,7 +1115,7 @@ INTEGER :: N,ITMP
 REAL(EB) :: RSC_LOC
 
 IF (PRESENT(WALL_INDEX)) THEN
-   B1%RHO_G = RHO(BC%IIG,BC%JJG,BC%KKG)
+   B1%RHO_G = RHOP(BC%IIG,BC%JJG,BC%KKG)
    MU_G = MU(BC%IIG,BC%JJG,BC%KKG)
 ELSEIF (PRESENT(CFACE_INDEX)) THEN
    MU_G  = CFACE(CFACE_INDEX)%MU_G
@@ -1075,14 +1127,14 @@ SELECT CASE(SIM_MODE)
          B1%RHO_D_F(N) = MU_G*RSC_T*B1%RHO_F/B1%RHO_G
       ENDDO
    CASE (LES_MODE)
-      ITMP = MIN(I_MAX_TEMP-1,NINT(B1%TMP_F))
+      ITMP = MAX(0,MIN(I_MAX_TEMP-1,NINT(B1%TMP_F)))
       DO N=1,N_TRACKED_SPECIES
          RSC_LOC = RSC_T
          IF (SPECIES_MIXTURE(N)%SC_T_USER>TWENTY_EPSILON_EB) RSC_LOC=1._EB/SPECIES_MIXTURE(N)%SC_T_USER
          B1%RHO_D_F(N) = B1%RHO_F*( D_Z(ITMP,N) + (MU_G-MU_DNS(BC%IIG,BC%JJG,BC%KKG))/B1%RHO_G*RSC_LOC )
       ENDDO
    CASE (DNS_MODE)
-      ITMP = MIN(I_MAX_TEMP-1,NINT(B1%TMP_F))
+      ITMP = MAX(0,MIN(I_MAX_TEMP-1,NINT(B1%TMP_F)))
       DO N=1,N_TRACKED_SPECIES
          B1%RHO_D_F(N) = B1%RHO_F*D_Z(ITMP,N)
       ENDDO
@@ -1287,6 +1339,14 @@ METHOD_OF_MASS_TRANSFER: SELECT CASE(SPECIES_BC_INDEX)
          B1%M_DOT_G_PP_ADJUST(1:N_TRACKED_SPECIES) = 0._EB
          B1%M_DOT_G_PP_ACTUAL(1:N_TRACKED_SPECIES) = 0._EB
          B1%M_DOT_PART_ACTUAL = 0._EB
+         IF (PRESENT(WALL_INDEX)) THEN
+            IF (WALL_INDEX<=N_EXTERNAL_WALL_CELLS) THEN
+               DO N=1,N_TRACKED_SPECIES
+                  ZZP(BC%II,BC%JJ,BC%KK,N)    = B1%ZZ_F(N)
+                  ZZP(BC%II2,BC%JJ2,BC%KK2,N) = B1%ZZ_F(N)
+               ENDDO
+            ENDIF
+         ENDIF
          RETURN
       ENDIF
 
@@ -1931,7 +1991,7 @@ REAL(EB), DIMENSION(0:NWP_MAX) :: X_S_NEW,RDXN_S,R_S,R_S_NEW,DX_WGT_S
 REAL(EB), DIMENSION(MAX_LAYERS) :: LAYER_MASS
 INTEGER, DIMENSION(0:NWP_MAX+1) :: LAYER_INDEX
 INTEGER, DIMENSION(MAX_LAYERS_HT3D) :: N_LAYER_CELLS_NEW
-INTEGER  :: NWP_NEW,IZERO,SURF_INDEX,BACKING,NWP,I,NL,N,NN,OBST_INDEX,&
+INTEGER  :: NWP_NEW,IZERO,SURF_INDEX,BACKING,NWP,I,NL,N,NN,N_OLD,OBST_INDEX,&
             N_CELLS,ITMP,ITER,BACK_MESH,BACK_INDEX,BACK_WALL_INDEX,FIRST_CELL,LAST_CELL,BACK_RAMP_INDEX
 CHARACTER(MESSAGE_LENGTH) :: MESSAGE
 LOGICAL :: ISOLATED_THIN_WALL,ISOLATED_THIN_WALL_BACK,REMESH_LAYER(MAX_LAYERS_HT3D),REMESH_CHECK,DIRICHLET_BACK,&
@@ -2168,7 +2228,7 @@ SUB_TIMESTEP_LOOP: DO
       ONE_D%RHO_C_S = 0._EB
       POINT_LOOP0: DO I=1,NWP
          VOLSUM = 0._EB
-         ITMP = MIN(I_MAX_TEMP-1,INT(ONE_D%TMP(I)))
+         ITMP = MAX(0,MIN(I_MAX_TEMP-1,INT(ONE_D%TMP(I))))
          MATERIAL_LOOP0: DO N=1,ONE_D%N_MATL
             IF (ONE_D%MATL_COMP(N)%RHO(I)<=TWENTY_EPSILON_EB) CYCLE MATERIAL_LOOP0
             ML  => MATERIAL(ONE_D%MATL_INDEX(N))
@@ -2351,13 +2411,14 @@ SUB_TIMESTEP_LOOP: DO
          B1%HEAT_TRANS_COEF = B1%HEAT_TRANS_COEF + HTCF
          N = N + 1
       ENDDO
-      B1%HEAT_TRANS_COEF = B1%HEAT_TRANS_COEF/REAL(N,EB)
+      IF (N > 0) B1%HEAT_TRANS_COEF = B1%HEAT_TRANS_COEF/REAL(N,EB)
       HTCF = 0._EB
    ENDIF
 
    ! Calculate internal radiation for Cartesian geometry only
 
    IF (ONE_D%INTERNAL_RADIATION) THEN
+      TWO_DX_KAPPA_S(1:NWP) = 0._EB
       DO I=1,NWP
          IF (SF%KAPPA_S(LAYER_INDEX(I))<0._EB) THEN
             VOLSUM = 0._EB
@@ -2477,7 +2538,7 @@ SUB_TIMESTEP_LOOP: DO
             REGRID_FACTOR(I) = 1._EB   
             DO N=1,ONE_D%N_MATL
                LAYER_MASS(LAYER_INDEX(I)) = LAYER_MASS(LAYER_INDEX(I)) + ONE_D%MATL_COMP(N)%RHO(I) * &
-                                            (R_S(I-1)**SF%I_GRAD-R_S(I)**SF%I_GRAD)
+                                            ABS(R_S(I-1)**SF%I_GRAD-R_S(I)**SF%I_GRAD)
             ENDDO
             CYCLE POINT_LOOP2 
          ELSE
@@ -2489,7 +2550,7 @@ SUB_TIMESTEP_LOOP: DO
          MATERIAL_LOOP1a: DO N=1,ONE_D%N_MATL
             ONE_D%MATL_COMP(N)%RHO(I) = MAX( 0._EB , ONE_D%MATL_COMP(N)%RHO(I) - DT_BC_SUB*RHO_DOT(N,I) )
             LAYER_MASS(LAYER_INDEX(I)) = LAYER_MASS(LAYER_INDEX(I)) + ONE_D%MATL_COMP(N)%RHO(I) * &
-                                         (R_S(I-1)**SF%I_GRAD-R_S(I)**SF%I_GRAD)
+                                         ABS(R_S(I-1)**SF%I_GRAD-R_S(I)**SF%I_GRAD)
             IF (RHO_DOT(N,I) > TWENTY_EPSILON_EB) NODE_RDT(I) = MIN(NODE_RDT(I),MATERIAL(ONE_D%MATL_INDEX(N))%RENODE_DELTA_T)
             REGRID_FACTOR(I) = REGRID_FACTOR(I) + ONE_D%MATL_COMP(N)%RHO(I)/RHO_ADJUSTED(LAYER_INDEX(I),N)
          ENDDO MATERIAL_LOOP1a
@@ -2529,18 +2590,30 @@ SUB_TIMESTEP_LOOP: DO
       ! Compute new coordinates if the solid changes thickness. Save new coordinates in X_S_NEW.
       ! Remesh layer if any node goes to zero thickness
 
-      R_S_NEW(NWP) = 0._EB
-      DO I=NWP-1,0,-1
-         R_S_NEW(I) = ( R_S_NEW(I+1)**SF%I_GRAD + (R_S(I)**SF%I_GRAD-R_S(I+1)**SF%I_GRAD)*REGRID_FACTOR(I+1) )**&
-                      (1./REAL(SF%I_GRAD,EB))
-      ENDDO
+      IF (SF%GEOMETRY==SURF_INNER_CYLINDRICAL) THEN
+         R_S_NEW(0) = SF%INNER_RADIUS
+         DO I=1,NWP
+            R_S_NEW(I) = ( R_S_NEW(I-1)**SF%I_GRAD + ABS(R_S(I)**SF%I_GRAD-R_S(I-1)**SF%I_GRAD)*REGRID_FACTOR(I) )**&
+                         (1._EB/REAL(SF%I_GRAD,EB))
+         ENDDO
+      ELSE
+         R_S_NEW(NWP) = SF%INNER_RADIUS
+         DO I=NWP-1,0,-1
+            R_S_NEW(I) = ( R_S_NEW(I+1)**SF%I_GRAD + ABS(R_S(I)**SF%I_GRAD-R_S(I+1)**SF%I_GRAD)*REGRID_FACTOR(I+1) )**&
+                         (1._EB/REAL(SF%I_GRAD,EB))
+         ENDDO
+      ENDIF
 
       X_S_NEW(0) = 0._EB
       CELL_ZERO(1:ONE_D%N_LAYERS) = .FALSE.
       CELL_ZERO_CELL(1:NWP) = .FALSE.
 
       RDT_CHECK: DO I=1,NWP
-         X_S_NEW(I) = R_S_NEW(0) - R_S_NEW(I)
+         IF (SF%GEOMETRY==SURF_INNER_CYLINDRICAL) THEN
+            X_S_NEW(I) = R_S_NEW(I) - R_S_NEW(0)
+         ELSE
+            X_S_NEW(I) = R_S_NEW(0) - R_S_NEW(I)
+         ENDIF
          ! If Cell disappears we must remesh
          IF ((X_S_NEW(I)-X_S_NEW(I-1)) < TWENTY_EPSILON_EB) THEN
             IF (ONE_D%N_LAYER_CELLS(LAYER_INDEX(I))>1) REMESH_LAYER(LAYER_INDEX(I)) = .TRUE.
@@ -2612,76 +2685,94 @@ SUB_TIMESTEP_LOOP: DO
       I = 0
       CELL_ZERO_CELL(1:NWP) = .FALSE.
       LAYER_THICKNESS_CHECK: DO NL=1,ONE_D%N_LAYERS
-         ONE_D%LAYER_THICKNESS(NL) = X_S_NEW(I+ONE_D%N_LAYER_CELLS(NL)) - X_S_NEW(I)
-         IF (ONE_D%N_LAYER_CELLS(NL) == 0) CYCLE LAYER_THICKNESS_CHECK
+         N_OLD = ONE_D%N_LAYER_CELLS(NL)
+         ONE_D%LAYER_THICKNESS(NL) = X_S_NEW(I+N_OLD) - X_S_NEW(I)
+         IF (N_OLD == 0) CYCLE LAYER_THICKNESS_CHECK
          IF (ONE_D%LAYER_THICKNESS(NL) <= ONE_D%MIN_LAYER_THICKNESS(NL) .OR. LAYER_MASS(NL) <= ONE_D%MIN_LAYER_MASS(NL)) THEN
-            CELL_ZERO_CELL(I+1:I+ONE_D%N_LAYER_CELLS(NL)) = .TRUE.
+            CELL_ZERO_CELL(I+1:I+N_OLD) = .TRUE.
             ONE_D%N_LAYER_CELLS(NL)=0
             ONE_D%LAYER_THICKNESS(NL) = 0._EB
             REMESH_LAYER(NL) = .FALSE.
             REMESH_CHECK = .TRUE.
             B1%M_DOT_LAYER_PP = B1%M_DOT_LAYER_PP + LAYER_MASS(NL)
+            I = I + N_OLD
             CYCLE LAYER_THICKNESS_CHECK
          ENDIF
 
          ! Delamination layer fall-off
 
-         IF (ONE_D%TMP(I+ONE_D%N_LAYER_CELLS(NL)) > SF%DELAMINATION_TMP(NL) .OR. &
-             RHO_S(I+ONE_D%N_LAYER_CELLS(NL)) < SF%DELAMINATION_DENSITY(NL)) THEN
-            CELL_ZERO_CELL(I+1:I+ONE_D%N_LAYER_CELLS(NL)) = .TRUE.
+         IF (ONE_D%TMP(I+N_OLD) > SF%DELAMINATION_TMP(NL) .OR. &
+             RHO_S(I+N_OLD) < SF%DELAMINATION_DENSITY(NL)) THEN
+            CELL_ZERO_CELL(I+1:I+N_OLD) = .TRUE.
             ONE_D%N_LAYER_CELLS(NL)=0
             ONE_D%LAYER_THICKNESS(NL) = 0._EB
             REMESH_LAYER(NL) = .FALSE.
             REMESH_CHECK = .TRUE.
             B1%M_DOT_LAYER_PP = B1%M_DOT_LAYER_PP + LAYER_MASS(NL)
+            I = I + N_OLD
             CYCLE LAYER_THICKNESS_CHECK
          ENDIF
 
          ! Overall layer thickness drops significantly compared to smallest cell or prior renoding stopped at one
          ! wall cell removal for the layer
          IF (.NOT. TMP_CHECK(NL) .AND. ONE_D%LAYER_THICKNESS_OLD(NL)-ONE_D%LAYER_THICKNESS(NL) > &
-            1.5_EB*MINVAL(ONE_D%DX_OLD(I+1:I+ONE_D%N_LAYER_CELLS(NL)))) THEN
+            1.5_EB*MINVAL(ONE_D%DX_OLD(I+1:I+N_OLD))) THEN
                REMESH_LAYER(NL) = .TRUE.
          ELSE
-            IF (.NOT. TMP_CHECK(NL) .AND. ONE_D%REMESH_NWP(NL) > ONE_D%N_LAYER_CELLS(NL)) REMESH_LAYER(NL) = .TRUE.
+            IF (.NOT. TMP_CHECK(NL) .AND. ONE_D%REMESH_NWP(NL) > N_OLD) REMESH_LAYER(NL) = .TRUE.
          ENDIF
-         I = I + ONE_D%N_LAYER_CELLS(NL)
+         I = I + N_OLD
       ENDDO LAYER_THICKNESS_CHECK
 
       LAYER_REMOVE: IF (ANY(CELL_ZERO_CELL(1:NWP))) THEN
+         DO I=1,NWP
+            DX_S_NEW(I) = X_S_NEW(I) - X_S_NEW(I-1)
+         ENDDO
          N = 0
          FIRST_CELL = -1
-         X_S_NEW(0) = 0._EB
+         LAST_CELL = 0
          DO I=1,NWP
             IF (CELL_ZERO_CELL(I)) CYCLE
             IF (FIRST_CELL < 0) FIRST_CELL = I
             LAST_CELL = I
             N = N + 1
-            DX_S_NEW(N) = DX_S(I)
-            X_S_NEW(N) = X_S_NEW(N-1) + DX_S(I)
+         ENDDO
+         IF (N==0) EXIT LAYER_REMOVE
+         IF (FIRST_CELL > 1) THEN
+            B1%TMP_F = ONE_D%TMP(FIRST_CELL-1) + &
+                       DX_S_NEW(FIRST_CELL-1)/MAX(DX_S_NEW(FIRST_CELL-1)+DX_S_NEW(FIRST_CELL),TINY_EB) * &
+                       (ONE_D%TMP(FIRST_CELL)-ONE_D%TMP(FIRST_CELL-1))
+            ONE_D%TMP(0) = 2._EB*B1%TMP_F - ONE_D%TMP(FIRST_CELL)
+         ENDIF
+         IF (LAST_CELL < NWP) THEN
+            B1%TMP_B = ONE_D%TMP(LAST_CELL) + &
+                       DX_S_NEW(LAST_CELL)/MAX(DX_S_NEW(LAST_CELL)+DX_S_NEW(LAST_CELL+1),TINY_EB) * &
+                       (ONE_D%TMP(LAST_CELL+1)-ONE_D%TMP(LAST_CELL))
+            ONE_D%TMP(N+1) = 2._EB*B1%TMP_B - ONE_D%TMP(LAST_CELL)
+         ELSE
+            ONE_D%TMP(N+1) = ONE_D%TMP(NWP+1)
+         ENDIF
+         N = 0
+         X_S_NEW(0) = 0._EB
+         DO I=1,NWP
+            IF (CELL_ZERO_CELL(I)) CYCLE
+            N = N + 1
+            DX_S_NEW(N) = DX_S_NEW(I)
+            X_S_NEW(N) = X_S_NEW(N-1) + DX_S_NEW(N)
             TMP_NEW(N) = ONE_D%TMP(I)
             Q_S(N) = Q_S(I)
+            REGRID_FACTOR(N) = REGRID_FACTOR(I)
+            ONE_D%DX_OLD(N) = ONE_D%DX_OLD(I)
             DO NN=1,ONE_D%N_MATL
                ONE_D%MATL_COMP(NN)%RHO(N) = ONE_D%MATL_COMP(NN)%RHO(I)
             ENDDO
          ENDDO
-         IF (N==0) EXIT LAYER_REMOVE
-         IF (FIRST_CELL > 1) THEN
-            B1%TMP_F = ONE_D%TMP(FIRST_CELL-1) + DX_S(FIRST_CELL-1)/(DX_S(FIRST_CELL-1)+DX_S(FIRST_CELL)) * &
-                       (ONE_D%TMP(FIRST_CELL)-ONE_D%TMP(FIRST_CELL-1))
-            ONE_D%TMP(0) = 2*B1%TMP_F - ONE_D%TMP(FIRST_CELL)
-         ENDIF
-         IF (LAST_CELL < NWP) THEN
-            B1%TMP_B = ONE_D%TMP(LAST_CELL) + DX_S(LAST_CELL)/(DX_S(LAST_CELL)+DX_S(LAST_CELL+1)) * &
-                       (ONE_D%TMP(LAST_CELL+1)-ONE_D%TMP(LAST_CELL))
-            ONE_D%TMP(N+1) = 2*B1%TMP_B - ONE_D%TMP(LAST_CELL)
-         ENDIF
          ONE_D%X(1:N) = X_S_NEW(1:N)
          ONE_D%X(N+1:NWP) = 0._EB
          DX_S(1:N) = DX_S_NEW(1:N)
          DX_S(N+1:NWP) = 0._EB
          ONE_D%TMP(1:N) = TMP_NEW(1:N)
-         ONE_D%TMP(N+2:NWP) = 0._EB
+         ONE_D%TMP(N+2:NWP+1) = 0._EB
          Q_S(N+1:NWP) = 0._EB
          DO NN=1,ONE_D%N_MATL
             ONE_D%MATL_COMP(NN)%RHO(N+1:NWP) = 0._EB
@@ -2737,7 +2828,7 @@ SUB_TIMESTEP_LOOP: DO
                ONE_D%REMESH_NWP(NL) = N_LAYER_CELLS_NEW(NL)
                NWP_NEW = NWP_NEW + N_LAYER_CELLS_NEW(NL)
                DO N = I,I+ONE_D%N_LAYER_CELLS(NL)-1
-                  IF (ONE_D%X(I+1)-ONE_D%X(I) < ONE_D%SMALLEST_CELL_SIZE(NL)) ONE_D%SMALLEST_CELL_SIZE(NL) = ONE_D%X(I+1)-ONE_D%X(I)
+                  IF (ONE_D%X(N+1)-ONE_D%X(N) < ONE_D%SMALLEST_CELL_SIZE(NL)) ONE_D%SMALLEST_CELL_SIZE(NL) = ONE_D%X(N+1)-ONE_D%X(N)
                ENDDO
                THICKNESS = THICKNESS + ONE_D%LAYER_THICKNESS(NL)
                I = I + ONE_D%N_LAYER_CELLS(NL)
@@ -2770,7 +2861,7 @@ SUB_TIMESTEP_LOOP: DO
             ENDIF LAYER_CELL_CHECK
             
             THICKNESS = THICKNESS + ONE_D%LAYER_THICKNESS(NL)
-            I = I + N_LAYER_CELLS_NEW(NL)       
+            I = I + ONE_D%N_LAYER_CELLS(NL)
             NWP_NEW = NWP_NEW + N_LAYER_CELLS_NEW(NL)
 
          ENDDO LAYER_LOOP
@@ -2816,11 +2907,15 @@ SUB_TIMESTEP_LOOP: DO
          ! Store wall enthalpy for later temperature extraction.
 
          DO I=1,NWP
-            VOL = (THICKNESS+SF%INNER_RADIUS-ONE_D%X(I-1))**SF%I_GRAD-(THICKNESS+SF%INNER_RADIUS-ONE_D%X(I))**SF%I_GRAD
+            IF (SF%GEOMETRY==SURF_INNER_CYLINDRICAL) THEN
+               VOL = (SF%INNER_RADIUS+ONE_D%X(I))**SF%I_GRAD-(SF%INNER_RADIUS+ONE_D%X(I-1))**SF%I_GRAD
+            ELSE
+               VOL = (THICKNESS+SF%INNER_RADIUS-ONE_D%X(I-1))**SF%I_GRAD-(THICKNESS+SF%INNER_RADIUS-ONE_D%X(I))**SF%I_GRAD
+            ENDIF
             MATL_REMESH: DO N=1,ONE_D%N_MATL
                IF (ONE_D%MATL_COMP(N)%RHO(I)<=TWENTY_EPSILON_EB) CYCLE MATL_REMESH
                ML  => MATERIAL(ONE_D%MATL_INDEX(N))
-               ITMP = MIN(I_MAX_TEMP-1,INT(ONE_D%TMP(I)))
+               ITMP = MAX(0,MIN(I_MAX_TEMP-1,INT(ONE_D%TMP(I))))
                H_S = ML%H(ITMP)+(ONE_D%TMP(I)-REAL(ITMP,EB))*(ML%H(ITMP+1)-ML%H(ITMP))
                RHO_H_S(I) = RHO_H_S(I) + ONE_D%MATL_COMP(N)%RHO(I) * H_S
             ENDDO MATL_REMESH
@@ -2852,7 +2947,11 @@ SUB_TIMESTEP_LOOP: DO
          CALL INTERPOLATE_WALL_ARRAY(N_CELLS,NWP,NWP_NEW,INT_WGT,RHO_H_S(1:N_CELLS))
          CALL INTERPOLATE_WALL_ARRAY(N_CELLS,NWP,NWP_NEW,INT_WGT,TMP_S(1:N_CELLS))
          DO I=1,NWP_NEW
-            VOL = (THICKNESS+SF%INNER_RADIUS-X_S_NEW(I-1))**SF%I_GRAD-(THICKNESS+SF%INNER_RADIUS-X_S_NEW(I))**SF%I_GRAD
+            IF (SF%GEOMETRY==SURF_INNER_CYLINDRICAL) THEN
+               VOL = (SF%INNER_RADIUS+X_S_NEW(I))**SF%I_GRAD-(SF%INNER_RADIUS+X_S_NEW(I-1))**SF%I_GRAD
+            ELSE
+               VOL = (THICKNESS+SF%INNER_RADIUS-X_S_NEW(I-1))**SF%I_GRAD-(THICKNESS+SF%INNER_RADIUS-X_S_NEW(I))**SF%I_GRAD
+            ENDIF
             TMP_S(I) = TMP_S(I) / VOL
          ENDDO
 
@@ -2875,7 +2974,7 @@ SUB_TIMESTEP_LOOP: DO
                H_S = 0._EB
                CP1 = 0
                CP2 = 0
-               ITMP = MIN(I_MAX_TEMP-1,INT(T_NODE))
+               ITMP = MAX(1,MIN(I_MAX_TEMP-1,INT(T_NODE)))
                H_S = 0._EB
                T_S: DO N=1,ONE_D%N_MATL
                   IF (ONE_D%MATL_COMP(N)%RHO(I)<=0._EB) CYCLE T_S
@@ -2884,7 +2983,7 @@ SUB_TIMESTEP_LOOP: DO
                   CP1 = CP1 + ML%H(ITMP)/REAL(ITMP,EB)*ONE_D%MATL_COMP(N)%RHO(I)
                   CP2 = CP2 + ML%H(ITMP+1)/REAL(ITMP+1,EB)*ONE_D%MATL_COMP(N)%RHO(I)
                ENDDO T_S
-               C_S = H_S/T_NODE
+               C_S = H_S/MAX(T_NODE,1._EB)
                DENOM = C_S+T_NODE*(CP2-CP1)
                IF (ABS(DENOM) < TWENTY_EPSILON_EB) THEN
                   ONE_D%TMP(I) = T_NODE
@@ -2896,12 +2995,16 @@ SUB_TIMESTEP_LOOP: DO
                   ONE_D%TMP(I) = 0.5_EB*(ONE_D%TMP(I)+T_NODE)
                   EXIT T_SEARCH
                ENDIF
-               T_NODE = ONE_D%TMP(I)
+               T_NODE = MAX(1._EB,ONE_D%TMP(I))
             ENDDO T_SEARCH
+            IF (SF%GEOMETRY==SURF_INNER_CYLINDRICAL) THEN
+               VOL = (SF%INNER_RADIUS+X_S_NEW(I))**SF%I_GRAD - (SF%INNER_RADIUS+X_S_NEW(I-1))**SF%I_GRAD
+            ELSE
+               VOL = (SF%INNER_RADIUS+X_S_NEW(NWP_NEW)-X_S_NEW(I-1))**SF%I_GRAD - &
+                     (SF%INNER_RADIUS+X_S_NEW(NWP_NEW)-X_S_NEW(I))**SF%I_GRAD
+            ENDIF
             DO N=1,ONE_D%N_MATL
-               ONE_D%MATL_COMP(N)%RHO(I) = ONE_D%MATL_COMP(N)%RHO(I) / &
-                  ((SF%INNER_RADIUS+X_S_NEW(NWP_NEW)-X_S_NEW(I-1))**SF%I_GRAD - &
-                  (SF%INNER_RADIUS+X_S_NEW(NWP_NEW)-X_S_NEW(I))**SF%I_GRAD)
+               ONE_D%MATL_COMP(N)%RHO(I) = ONE_D%MATL_COMP(N)%RHO(I) / VOL
             ENDDO
          ENDDO
 
@@ -2916,8 +3019,13 @@ SUB_TIMESTEP_LOOP: DO
       ! Convert Q_S back to kW/m^3
 
       DO I=1,NWP
-         Q_S(I) = Q_S(I)/((SF%INNER_RADIUS+ONE_D%X(NWP)-ONE_D%X(I-1))**SF%I_GRAD - &
-                  (SF%INNER_RADIUS+ONE_D%X(NWP)-ONE_D%X(I))**SF%I_GRAD)
+         IF (SF%GEOMETRY==SURF_INNER_CYLINDRICAL) THEN
+            VOL = (SF%INNER_RADIUS+ONE_D%X(I))**SF%I_GRAD - (SF%INNER_RADIUS+ONE_D%X(I-1))**SF%I_GRAD
+         ELSE
+            VOL = (SF%INNER_RADIUS+ONE_D%X(NWP)-ONE_D%X(I-1))**SF%I_GRAD - &
+                  (SF%INNER_RADIUS+ONE_D%X(NWP)-ONE_D%X(I))**SF%I_GRAD
+         ENDIF
+         Q_S(I) = Q_S(I)/VOL
       ENDDO
 
    ENDIF PYROLYSIS_PREDICTED_IF_2
@@ -2930,7 +3038,7 @@ SUB_TIMESTEP_LOOP: DO
 
    POINT_LOOP3: DO I=1,NWP
       VOLSUM = 0._EB
-      ITMP = MIN(I_MAX_TEMP-1,INT(ONE_D%TMP(I)))
+      ITMP = MAX(0,MIN(I_MAX_TEMP-1,INT(ONE_D%TMP(I))))
       MATERIAL_LOOP3: DO N=1,ONE_D%N_MATL
          IF (ONE_D%MATL_COMP(N)%RHO(I)<=TWENTY_EPSILON_EB) CYCLE MATERIAL_LOOP3
          ML  => MATERIAL(ONE_D%MATL_INDEX(N))
@@ -3204,9 +3312,12 @@ O2_LOOP: DO ITER=1,MAX_ITER
       IF (ONE_D%N_LAYERS==1 .AND. REMOVE_LAYER) MF_FRAC(I) = 1._EB
 
       IF (PRESENT(PARTICLE_INDEX)) THEN
-         GEOM_FACTOR = MF_FRAC(I)*(R_S(I-1)**SF%I_GRAD-R_S(I)**SF%I_GRAD)/(SF%I_GRAD*R_S(0)**(SF%I_GRAD-1))
+         GEOM_FACTOR = MF_FRAC(I)*ABS(R_S(I-1)**SF%I_GRAD-R_S(I)**SF%I_GRAD)/(SF%I_GRAD*R_S(0)**(SF%I_GRAD-1))
+      ELSEIF (SF%GEOMETRY==SURF_INNER_CYLINDRICAL .AND. SF%INNER_RADIUS>TWENTY_EPSILON_EB) THEN
+         GEOM_FACTOR = MF_FRAC(I)*ABS(R_S(I-1)**SF%I_GRAD-R_S(I)**SF%I_GRAD)/(SF%I_GRAD*SF%INNER_RADIUS**(SF%I_GRAD-1))
       ELSE
-         GEOM_FACTOR = MF_FRAC(I)*(R_S(I-1)**SF%I_GRAD-R_S(I)**SF%I_GRAD)/(SF%I_GRAD*(SF%THICKNESS+SF%INNER_RADIUS)**(SF%I_GRAD-1))
+         GEOM_FACTOR = MF_FRAC(I)*ABS(R_S(I-1)**SF%I_GRAD-R_S(I)**SF%I_GRAD) / &
+                       (SF%I_GRAD*(SF%THICKNESS+SF%INNER_RADIUS)**(SF%I_GRAD-1))
       ENDIF
 
       Q_DOT_G_PP  = Q_DOT_G_PP  + Q_DOT_G_PPP *GEOM_FACTOR
@@ -3528,7 +3639,8 @@ MATERIAL_LOOP: DO N=1,N_MATS  ! Loop over all materials in the cell (alpha subsc
 
             ! Limit the burning rate to (200 kW/m2) / h_g
 
-             MFLUX_MAX = 200.E3_EB/ML%H_R(J,INT(TMP_F))
+             ITMP = MAX(0,MIN(I_MAX_TEMP,INT(TMP_F)))
+             MFLUX_MAX = 200.E3_EB/MAX(ML%H_R(J,ITMP),TWENTY_EPSILON_EB)
 
             ! Calculate the mass flux of liquid component N at the surface if this is a surface cell.
 
@@ -3550,13 +3662,14 @@ MATERIAL_LOOP: DO N=1,N_MATS  ! Loop over all materials in the cell (alpha subsc
 
                RHO_DOT_EXTRA = 0._EB
                IF (TMP_S>T_BOIL_EFF(N)) THEN
-                  ITMP = MIN(I_MAX_TEMP,INT(TMP_S))
+                  ITMP = MAX(0,MIN(I_MAX_TEMP-1,INT(TMP_S)))
                   H_S = ML%H(ITMP) + (TMP_S-REAL(ITMP,EB))*(ML%H(ITMP+1)-ML%H(ITMP))
-                  ITMP = INT(T_BOIL_EFF(N))
+                  ITMP = MAX(0,MIN(I_MAX_TEMP-1,INT(T_BOIL_EFF(N))))
                   H_S = H_S - (ML%H(ITMP) + (T_BOIL_EFF(N)-REAL(ITMP,EB))*(ML%H(ITMP+1)-ML%H(ITMP)))
                   H_S = H_S * RHO_S(N)
-                  H_R = ML%H_R(1,NINT(T_BOIL_EFF(N)))
-                  RHO_DOT_EXTRA = H_S/(H_R*DT_BC)  ! kg/m3/s
+                  ITMP = MAX(0,MIN(I_MAX_TEMP,NINT(T_BOIL_EFF(N))))
+                  H_R = ML%H_R(J,ITMP)
+                  IF (H_R > TWENTY_EPSILON_EB) RHO_DOT_EXTRA = H_S/(H_R*DT_BC)  ! kg/m3/s
                ENDIF
 
                ! Calculate the mass loss rate per unit volume of this liquid component (RHO_DOT)
@@ -3615,7 +3728,7 @@ MATERIAL_LOOP: DO N=1,N_MATS  ! Loop over all materials in the cell (alpha subsc
             NU_O2_CHAR = ML%NU_GAS_M(O2_INDEX,J)
             Y_O2_S = 0._EB
             IF (H_MASS>0._EB) THEN
-               Y_O2_S = (SQRT(4._EB*REACTION_RATE/H_MASS*Y_O2+(REACTION_RATE*NU_O2_CHAR/H_MASS)**2._EB + &
+               Y_O2_S = (SQRT(4._EB*REACTION_RATE/H_MASS*Y_O2+(REACTION_RATE*NU_O2_CHAR/H_MASS)**2 + &
                   2._EB*REACTION_RATE*NU_O2_CHAR/H_MASS+1._EB)-REACTION_RATE*NU_O2_CHAR/H_MASS-1) / &
                   (2._EB*REACTION_RATE/H_MASS)
             ENDIF
@@ -3644,9 +3757,13 @@ MATERIAL_LOOP: DO N=1,N_MATS  ! Loop over all materials in the cell (alpha subsc
    IF (RHO_DOT_REAC_SUM < TWENTY_EPSILON_EB .AND. .NOT. REMOVE_LAYER) CYCLE MATERIAL_LOOP
 
    IF (REMOVE_LAYER) THEN
+      IF (ML%N_REACTIONS == 0) CYCLE MATERIAL_LOOP
       RHO_DOT = RHO_S(N)/DT_BC
       ! If layer is being removed but zero reaction rate, apportion mass loss equally over reactions
-      IF (RHO_DOT_REAC_SUM < TWENTY_EPSILON_EB) RHO_DOT_REAC_SUM = RHO_DOT/ML%N_REACTIONS
+      IF (RHO_DOT_REAC_SUM < TWENTY_EPSILON_EB) THEN
+         RHO_DOT_REAC(1:ML%N_REACTIONS) = RHO_DOT/REAL(ML%N_REACTIONS,EB)
+         RHO_DOT_REAC_SUM = RHO_DOT
+      ENDIF
    ELSE
       RHO_DOT = MIN(RHO_DOT_REAC_SUM,RHO_S(N)/DT_BC)
    ENDIF
@@ -3671,7 +3788,7 @@ MATERIAL_LOOP: DO N=1,N_MATS  ! Loop over all materials in the cell (alpha subsc
 
       ! Optional variable heat of reaction
 
-      ITMP = MIN(I_MAX_TEMP,NINT(TMP_S))
+      ITMP = MAX(0,MIN(I_MAX_TEMP,NINT(TMP_S)))
       H_R = ML%H_R(J,ITMP)
 
       ! Calculate various energy and mass source terms
@@ -3697,10 +3814,13 @@ MATERIAL_LOOP: DO N=1,N_MATS  ! Loop over all materials in the cell (alpha subsc
          DO NP=1,ML%N_LPC(J)
             IF (ML%NU_LPC(NP,J)<=0._EB) CYCLE
             NP2 = ML%LPC_INDEX(NP,J)
-            IF (SF%MATL_PART_INDEX(NP2)==NP) THEN
-               M_DOT_PART(NP2)=ML%NU_LPC(NP,J)*RHO_DOT_REAC(J)
-               Q_DOT_PART(NP2)=GET_PARTICLE_ENTHALPY(NP,TMP_S)*M_DOT_PART(NP2)
-            ENDIF
+            DO NS=1,SF%N_LPC
+               IF (SF%MATL_PART_INDEX(NS)==NP2) THEN
+                  M_DOT_PART(NS) = M_DOT_PART(NS) + ML%NU_LPC(NP,J)*RHO_DOT_REAC(J)
+                  Q_DOT_PART(NS) = Q_DOT_PART(NS) + GET_PARTICLE_ENTHALPY(NP2,TMP_S)*ML%NU_LPC(NP,J)*RHO_DOT_REAC(J)
+                  EXIT
+               ENDIF
+            ENDDO
          ENDDO
       ENDIF
 

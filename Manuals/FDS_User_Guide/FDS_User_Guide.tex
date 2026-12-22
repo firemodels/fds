@@ -594,7 +594,17 @@ Since calculations can extend to hours or days, there is a restart feature in FD
 
 It is also possible to control the stop time and the time restart files are dumped by using control functions as described in Sec.~\ref{info:CTRL}.
 
+\section{Adjusting Simulation Time and Output Intervals}
 
+To stop the simulation at a specific timestep number, create a \ct{CHID.stop} (or \ct{CHID_cat.stop} if \ct{CATF} was used) with an integer value as the first line. FDS will stop execution at that timestep nmumber.
+
+To change the simulation time use \ct{TIME} with \ct{T_END=new end time} in the \ct{.stop} file (see Sec.~\ref{info:TIME}). If the new end time is less than the current end time, no changes to output timings will be made; you will just get fewer lines or frames output. If the new end time is larger, changes to output timings will be made based on the \ct{DUMP} inputs (see Sec.~\ref{info:DT_DUMP}). For outputs using \ct{NFRAMES}, new output timings will be made as if that \ct{T_END} value was originally used. For example, if the end time was doubled, new outputs would occur at twice the time intervals.  For outputs using any of the \ct{DT_file type} inputs on \ct{DUMP}, those timings would be preserved.  Specifying a \ct{T_END} will override any timestep stopping point.
+
+Output intervals can be changed by having a \ct{DUMP} input in the \ct{.stop} file with some combination of the available \ct{NFRAMES} and \ct{DT_file type} inputs for \ct{DUMP}.  
+
+Both \ct{TIME} and \ct{DUMP} can be specified.  
+
+Adjustments can be done more than once; however, this requires deleting the old \ct{.stop} file and waiting at least on timestep before creating the new \ct{CHID.stop} file. Output interval adjustments in this case would be based on the current end time and output specifications rather than those from the original input file.
 
 
 \chapter{User Support}
@@ -848,7 +858,17 @@ Between job stops and restarts, major changes cannot be made in the calculation 
 
 Since the restart capability has been used infrequently by the developers, it should be considered a fragile construct. Examine the output to ensure that no sudden or unexpected events occur during the stop and restart.
 
+\section{Adjusting Simulation Time and Output Intervals}
 
+To stop the simulation at a specific time step, create a \ct{CHID.stop} (or \ct{CHID_cat.stop} if \ct{CATF} was used) with an integer value as the first line. FDS will stop execution at that timestep.
+
+To change the simulation time use \ct{TIME} with \ct{T_END} in the \ct{.stop} file (see Sec.~\ref{info:TIME}). If the \ct{T_END} is less than the current \ct{T_END}, no changes to output timings will be made; you will just get fewer lines or frames output. If the new \ct{T_END} is larger, changes to output timings will be made based on the \ct{DUMP} inputs (see Sec.~\ref{info:DT_DUMP}). For outputs using \ct{NFRAMES}, new output timings will be made as if that \ct{T_END} value was originally used. For example, if the end time was doubled, new outputs would now occur at twice the current time intervals. For outputs using any of the \ct{DT_file type} inputs on \ct{DUMP}, those timings will be preserved. Specifying a \ct{T_END} will override any timestep stopping point.
+
+Output intervals can be changed by having a \ct{DUMP} input in the \ct{.stop} file with some combination of \ct{NFRAMES} and the \ct{DT_file type} inputs for \ct{DUMP}.  
+
+Both \ct{TIME} and \ct{DUMP} can be specified in the \ct{.stop} file.  
+
+Adjustments can be done more than once; however, this requires deleting the old \ct{.stop} file and waiting at least on timestep before creating the new \ct{CHID.stop} file. Output interval adjustments in this case would be based on the current end time and output specifications rather than those from the original input file.
 
 
 \chapter{Setting the Bounds of Time and Space}
@@ -3615,6 +3635,8 @@ where $\rho$ is the density, $Z_\alpha$ is the mass fraction of $\alpha$, $u$ is
 
 The no-slip condition implies that the continuum tangential gas velocity at a surface is zero. In turbulent flow the velocity increases rapidly through a boundary layer that is only a few millimeters thick to its ``free-stream'' value. In most practical simulations, it is not possible to resolve this boundary layer directly; thus, an empirical model is used to represent its effect on the overall flow field. For a DNS (Direct Numerical Simulation), the velocity gradient at the wall is computed directly from the resolved velocity near the wall (\ct{NO_SLIP=T} by default). For an LES (Large Eddy Simulation), a ``log law'' wall model is applied. The ``sand grain'' surface roughness\footnote{Note the \emph{sand grain} roughness, $s$, is different than the \emph{aerodynamic} roughness, $z_0$, used in atmospheric flows (see Sec.~\ref{aerodynamic_roughness}).} (in meters) is set by \ct{ROUGHNESS} on \ct{SURF}. See the FDS Technical Reference Guide~\cite{FDS_Math_Guide} for wall model details. To force a solid boundary to have a free-slip condition, set \ct{FREE_SLIP=T} on the \ct{SURF} line. In LES, to override the wall model and force a no-slip boundary condition, set \ct{NO_SLIP=T} on the \ct{SURF} line.
 
+The rough-wall model is used when the sand-grain roughness $s$ does not exceed the wall-normal distance to the velocity sample, $\Delta n/2$. For Cartesian walls, $\Delta n$ is the wall-normal cell width; for cut faces, it is twice the local wall-to-velocity sampling distance. When $s>\Delta n/2$, FDS applies a no-slip boundary condition.
+
 
 \subsection{Synthetic Turbulence Inflow Boundary Conditions}
 \label{info:synthetic_turbulence}
@@ -3626,13 +3648,31 @@ In brief, a set of synthetic ``eddies'' is maintained in a box that extends one 
 DFSEM is invoked on a \ct{VENT} by setting \ct{N_EDDY}~$>0$ together with a length scale and a stress specification:\footnote{The Synthetic Eddy Method may not be used for HVAC vents, which are strict mass flux boundaries.}
 \begin{itemize}
 \item \ct{N_EDDY} is the number of synthetic eddies. Larger values improve statistical uniformity of the inlet fluctuations at greater cost.
-\item \ct{L_EDDY} is the characteristic eddy length scale (m). This is the length scale in the major principal-stress direction; the two minor scales are set from \ct{EDDY_GAMMA2} as described below.
-\item \ct{EDDY_GAMMA2} is an integer from 1 to 8 (default 1) controlling anisotropy of the eddy length scales. With $\gamma^2=\hbox{\tt EDDY\_GAMMA2}$, the minor length scales are $\sigma_2=\sigma_3=\hbox{\tt L\_EDDY}/\gamma$. The default $\gamma^2=1$ gives isotropic length scales. Larger values produce more elongated eddies aligned with the major principal-stress direction.
+\item \ct{L_EDDY} is the characteristic eddy length scale (m). It is the major semi-axis of the ellipsoidal region over which an eddy contributes velocity, aligned with the major principal-stress direction; the two minor semi-axes are set from \ct{EDDY_GAMMA2} as described below.
+\item \ct{EDDY_GAMMA2} controls the eddy shape and is the square of the ratio of the major to minor eddy lengths. The default is 1, corresponding to spherical eddies. If spherical eddies cannot realize the prescribed Reynolds stress tensor, FDS automatically calculates the smallest compatible real value greater than 1. This automatic adjustment also applies when 1 is specified explicitly. Larger values give elongated eddies aligned with the major principal-stress direction. With $\gamma^2=\hbox{\tt EDDY\_GAMMA2}$, the lengths are $\sigma_1=\hbox{\tt L\_EDDY}$ and $\sigma_2=\sigma_3=\hbox{\tt L\_EDDY}/\gamma$. Specify a real value greater than 1 to prescribe an elongated shape explicitly; the value must satisfy the stress-compatibility condition below. FDS reports the selected value and the three principal eddy lengths for each turbulent vent section in the \ct{CHID.out} file.
 \item \ct{TURBULENCE_INTENSITY} is the dimensionless intensity $I=u^\prime/U=v^\prime/U=w^\prime/U$, where $U$ is the \emph{local} mean speed at the eddy center. This produces isotropic fluctuations which are scaled by any velocity profiles on the \ct{VENT} face.
-\item \ct{REYNOLDS_STRESS(3,3)} is the dimensional Reynolds stress tensor (\unit{m^2/s^2}). Use this instead of \ct{TURBULENCE_INTENSITY} when the fluctuations are anisotropic. The tensor is symmetric; only the lower triangular part needs to be specified. The absolute stresses will be reproduced over the whole \ct{VENT}, regardless of velocity profiles.
+\item \ct{REYNOLDS_STRESS(3,3)} is the dimensional covariance tensor $R_{ij}=\langle u'_i u'_j\rangle$ (\unit{m^2/s^2}) in global Cartesian coordinates. Use this instead of \ct{TURBULENCE_INTENSITY} when the fluctuations are anisotropic. Specify the lower triangular part; FDS copies it to the upper triangle, ignoring any upper triangular entries. Off-diagonal components may be positive, negative, or zero. The tensor must be positive semidefinite. The prescribed stresses are uniform over the \ct{VENT}, regardless of velocity profiles.
 \end{itemize}
 
+All eddies on a given vent have the same semi-axis lengths and orientation. This single-size synthetic eddy population is a model assumption; the resolved downstream flow can contain many spatial scales. The principal axes are the eigenvectors of the prescribed Reynolds stress tensor and remain fixed in global coordinates as the eddy centers are advected. The centers and the signs of the eddy-intensity components are randomized; the ellipsoid orientation is not randomized. The ellipsoid describes the support of the velocity kernel, whose circulation depends on the random intensity components. Its major axis therefore need not be the direction of circulation. These synthetic eddies impose velocity fluctuations on the inlet plane and are recycled within the eddy box; the downstream flow evolves through the LES equations.
+
+A distribution of synthetic eddy sizes would be a logical extension for representing a range of inlet length scales. Such an extension would require a specified size distribution and consistent eddy-intensity weighting and normalization so that the combined contributions reproduce the prescribed Reynolds stresses. The current implementation does not sample an eddy-size distribution.
+
 Either \ct{TURBULENCE_INTENSITY} or \ct{REYNOLDS_STRESS} must be provided (not both). Only \ct{XB} or \ct{DB} may be used to locate a DFSEM vent; \ct{MB}, \ct{PBX}, \ct{PBY}, and \ct{PBZ} are not permitted, so that the eddy-box extents are unambiguous on multi-mesh cases.
+
+The stress tensor and eddy length scales must also satisfy the DFSEM realizability condition~\cite{Poletto:2013}. If $\lambda_i$ are the eigenvalues of the stress tensor, ordered from largest to smallest, and $\sigma_i$ are the corresponding eddy length scales, then
+\begin{equation}
+\sum_{j=1}^{3}\frac{\lambda_j}{\sigma_j^2}-2\frac{\lambda_i}{\sigma_i^2}\geq 0 \qquad i=1,2,3
+\label{eq:dfsem_realizability}
+\end{equation}
+This condition ensures that each eddy-intensity variance is nonnegative. For spherical eddies, it reduces to $\lambda_1\leq\lambda_2+\lambda_3$. Automatic selection chooses the least elongated compatible shape:
+\begin{equation}
+\gamma^2=\max\left(1,\frac{\lambda_1}{\lambda_2+\lambda_3}\right)
+\label{eq:dfsem_auto_shape}
+\end{equation}
+The ratio is continuous and has no prescribed upper limit. Isotropic stresses, including those specified with \ct{TURBULENCE_INTENSITY}, select spherical eddies. For an explicit value greater than 1, compatibility requires both $\gamma^2(\lambda_2+\lambda_3)\geq\lambda_1$ and $\gamma^2(\lambda_2-\lambda_3)\leq\lambda_1$, allowing for floating-point roundoff. Thus, increasing \ct{EDDY_GAMMA2} does not always improve compatibility. FDS stops with an input error if the stress tensor is not positive semidefinite, has nonzero variance in only one principal direction (no finite ellipsoid can realize it), or is incompatible with an explicitly prescribed shape. An incompatible shape diagnostic suggests omitting the parameter for automatic selection.
+
+The stresses alone do not uniquely determine spatial length scales; choosing the minimum compatible elongation is a modeling convention. All eddy intensities are normalized using the analytical integral of the velocity kernel to reproduce the prescribed stresses. Finite sampling, grid resolution, vent edges, and the correction enforcing the prescribed volume flow can affect the measured inlet statistics.
 
 Figure~\ref{fig:sem_profiles} shows examples for flat, parabolic, atmospheric, and ramp mean profiles with 10~\% turbulence intensity (see the \ct{sem_*} cases in the Turbulence verification subdirectory). The atmospheric case is:
 \begin{lstlisting}
@@ -3654,12 +3694,12 @@ Figure~\ref{fig:sem_profiles} shows examples for flat, parabolic, atmospheric, a
 
 An anisotropic example using dimensional Reynolds stresses and elongated eddies is:
 \begin{lstlisting}
-    &VENT XB=... , SURF_ID='WIND', N_EDDY=500, L_EDDY=6, EDDY_GAMMA2=4,
-          REYNOLDS_STRESS(1,1:3) =  2.16, 0.,   -0.47,
-          REYNOLDS_STRESS(2,1:3) =  0.,   1.53,  0.,
+    &VENT XB=... , SURF_ID='WIND', N_EDDY=500, L_EDDY=6,
+          REYNOLDS_STRESS(1,1)   =  2.16,
+          REYNOLDS_STRESS(2,1:2) =  0.,   1.53,
           REYNOLDS_STRESS(3,1:3) = -0.47, 0.,    4.259 /
 \end{lstlisting}
-For this stress tensor the principal values are approximately $\lambda=(4.36,\,2.06,\,1.53)$~\unit{m^2/s^2}. The value of \ct{EDDY_GAMMA2} gives an eddy length scale ratio of 2:1:1 between the major and minor principal components.
+For this stress tensor the principal values are approximately $\lambda=(4.36,\,2.06,\,1.53)$~\unit{m^2/s^2}. FDS automatically selects \ct{EDDY_GAMMA2}$\approx 1.21447$, giving principal eddy lengths of approximately 6~m, 5.44~m, and 5.44~m. Specifying \ct{EDDY_GAMMA2=4} instead gives lengths of 6~m, 3~m, and 3~m and is also compatible with this tensor.
 
 \subsubsection*{Synthetic Turbulence at OPEN Boundaries}
 \label{info:sem_open}
@@ -5859,7 +5899,7 @@ where $N_\Omega$ should be between 5 and 10.
 
 The frequency of calls to the radiation solver can be changed from every 3 time steps with an integer called \ct{TIME_STEP_INCREMENT}. The increment over which the angles are updated can be changed from 5 with the integer called \ct{ANGLE_INCREMENT}. If \ct{TIME_STEP_INCREMENT} and \ct{ANGLE_INCREMENT} are both set to 1, the radiation field is completely updated in a single time step, but the cost of the calculation increases significantly. By default, the radiation transport equation is fully updated every 15 time steps. Given the relatively small time steps typically dictated by the CFL constraint, 15 time steps is usually still a relatively short interval of time. Increasing the temporal resolution of the radiation solver rarely adds to the overall accuracy of the calculation. Spatial resolution is far more important.
 
-%Additionally, to mitigate ray effects in the wall radiative heat flux, the option \ct{RANDOM_ROTATION} randomly rotates the local meridian ($x$), azimuthal ($y$), and axial ($z$) coordinate system used to define the angular coordinates $\theta$ and $\phi$. If \ct{RANDOM_ROTATION} is true, this rotation is performed after each complete sweep of the angular directions.
+Additionally, to mitigate ray effects in the wall radiative heat flux, the option \ct{RANDOM_ROTATION} randomly rotates the local meridian ($x$), azimuthal ($y$), and axial ($z$) coordinate system used to define the angular coordinates $\theta$ and $\phi$. If \ct{RANDOM_ROTATION} is true, this rotation is performed after each complete sweep of the angular directions. Random rotation is the default for 3D Cartesian cases; it is not available for 2D and cylindrical cases. With random rotation, the radiation field is averaged over time (\ct{RADIATION_AVERAGE=T}), and the defaults are 24 angles, all updated together (\ct{ANGLE_INCREMENT=1}). With \ct{RANDOM_ROTATION=F}, the running average is off and the defaults given above apply. \ct{RADIATION_AVERAGE} can be set directly to override its default; when it is off, the parameters of the running average are ignored, with a warning.
 
 If you are using multiple meshes, the radiation solver cannot transfer energy from mesh to mesh within a single time step. If you notice an obvious delay in the propagation of radiative intensity from one mesh to another, you can increase the number of times the radiative intensity is updated within a single time step using \ct{RADIATION_ITERATIONS}, which is 1 by default. You rarely need to do this, unless it is obvious from the animation of various slice files.
 
@@ -6846,7 +6886,7 @@ The Obukhov length, $L$, can be chosen from Table~\ref{OL}. Suggested values of 
 
 \begin{warning}
     \centering
-    WARNING: It is not recommended to use MO theory in highly resolved LES where the grid resolution near the surface is smaller than the sand grain roughness \cite{Basu:2017}.  In this situation, FDS will fall back on using a \ct{NO_SLIP} boundary to compute the wall stress.
+    WARNING: It is not recommended to use MO theory in highly resolved LES where the wall-normal distance from the surface to the velocity sampling point is smaller than the sand grain roughness \cite{Basu:2017}.  In this situation, FDS will fall back on using a \ct{NO_SLIP} boundary to compute the wall stress.
 \end{warning}
 
 The scaling potential temperature, $\theta_*$, can be obtained from the relation:
@@ -7014,6 +7054,8 @@ Note that $\rho$ (\unit{kg/m^3}) is the density and $c_p$ (\unit{kJ/(kg.K)}) is 
 \subsection{Example}
 
 Figure~\ref{ABL_profiles} displays velocity and temperature profiles generated by FDS over a 1000~m square domain with periodic boundaries and a height of 400~m. The wind fields are generated using a pressure gradient force, $F$, of various values, and the ground is given several different values of \ct{CONVECTIVE_HEAT_FLUX} ($\dot{q}_{\rm c}''$) and surface \ct{ROUGHNESS} ($s$). Eqs.~(\ref{eq:roughness_conversion}) and (\ref{qdot_L}) are used to convert the specified $\dot{q}_{\rm c}''$ and $s$ to $L$ and $z_0$ that are then used to generate Monin-Obukhov velocity and temperature profiles with which to compare the simulations. Note that these simulations do not invoke the Monin-Obukhov profiles directly. Rather, the M-O profiles are used to test if the FDS simulations produce realistic vertical profiles from the specified pressure gradient force, $F$, surface roughness, $s$, and surface heat flux, $\dot{q}_{\rm c}''$. The simulations are initialized with a temperature lapse rate of -0.01~K/m, and the laterial boundary condition is \ct{'PERIODIC FLOW ONLY'}, meaning that the velocity field is periodic but the temperature field is not. The upper boundary is \ct{'OPEN'} with a specified \ct{SPEED} that is approximately the same as that which is predicted by M-O theory. In this regard, the profiles are not predicted based solely on the pressure gradient force and ground properties. Rather, lateral and ceiling conditions are needed to match the resulting profiles.
+
+Cases 1 and 2 use uniform 40~m vertical cells, with the first velocity sample and reference height at 20~m; cases 3 and 4 use uniform 20~m vertical cells, with the first velocity sample and reference height at 10~m. All four cases satisfy the tentative recommendation $z_1>50z_0$ of Basu and Lacser~\cite{Basu:2017}, with $z_1/z_0=80$, where $z_1$ is the height of the first velocity sample. Each case uses 16 meshes with 10~m horizontal cells. The streamwise-velocity reference and profile samples lie at velocity-face centers and do not use spatial interpolation. The temperature and velocity-magnitude devices use \ct{SPATIAL_STATISTIC='INTERPOLATION'} to evaluate their specified coordinates. The Monin-Obukhov comparison uses each case's reference height and the actual height of the uppermost profile sample.
 
 The purpose of this example is to demonstrate that you can establish a realistic temperature and velocity profile even when the ground surface is not flat. Simulations like those shown here can be used to test if a given pressure gradient force and a ground roughness and heat flux are appropriate for a simulation over complex terrain.
 
@@ -7648,16 +7690,20 @@ In this next example, ground vegetation with the same properties as the previous
 \subsection{Vegetation Radiation Absorption}
 \label{ground_vegetation_radi}
 
-In this next example, ground vegetation lines the floors of two unit cubes with hot ceilings and cold floors. The walls are \ct{MIRROR} boundaries so that the ceiling and floor can be taken as infinitely wide parallel plates. The height of the vegetation is $\delta=0.05$~m, and the grid size in the simulation is 5~cm.  Particles model the vegetation in one cube; the Boundary Fuel Model is applied in the other. The surface area to volume ratio of the vegetation, $\sigma_{\rm v}=3092$~\unit{\per\meter}, the packing ratio, $\beta=0.02$, and the shape factor, $C_{\rm s}$=0.25. The ceiling temperature, $T_{\rm c}=993$~K; the floor temperature, $T_{\rm f}=293$~K. The emissivity of both surfaces is 1. The radiation absorption coefficient is $\kappa \equiv C_{\rm s} \sigma_{\rm v} \beta=15.46$~\unit{\per\meter}. Using the third-order exponential integral function, $E_3$, the expected heat flux to the floor is~\cite{Siegel:1}:
+In this next example, ground vegetation lines the floors of two unit cubes with hot ceilings and cold floors. The walls are \ct{MIRROR} boundaries so that the ceiling and floor can be taken as infinitely wide parallel plates. The height of the vegetation is $\delta=0.05$~m, and the grid size in the simulation is 2.5~cm. Particles model the vegetation in one cube; the Boundary Fuel Model is applied in the other. The surface area to volume ratio of the vegetation is $\sigma_{\rm v}=3092$~\unit{\per\meter}, the packing ratio is $\beta=0.02$, and the shape factor is $C_{\rm s}=0.25$. The ceiling temperature is $T_{\rm c}=973.15$~K (700~\unit{\degreeCelsius}), and the floor temperature is $T_{\rm f}=293.15$~K. The vegetation is initially at $T_{\rm v}=293.15$~K, and its large specific heat limits its temperature change during the 1~s simulation. The emissivities of the ceiling, floor, and vegetation are 1. The radiation absorption coefficient is $\kappa \equiv C_{\rm s} \sigma_{\rm v} \beta=15.46$~\unit{\per\meter}.
+
+Taking the vegetation to be isothermal at its initial temperature, the expected incident radiative heat flux at the floor is~\cite{Siegel:1}:
 \be
-\dq'' = 2 \, \sigma T_{\rm c}^4 \, E_3(\kappa\delta) - \sigma T_{\rm f}^4 \left(1-2 \, E_3(\kappa\delta) \right) = 15.52 \; \unit{kW/m^2}
+\dq_{\rm inc}'' = 2 \, \sigma T_{\rm c}^4 \, E_3(\kappa\delta) + \sigma T_{\rm v}^4 \left(1-2 \, E_3(\kappa\delta) \right) \approx 15.54 \; \unit{kW/m^2}
 \ee
-The results are shown in Fig.~\ref{ground_vegetation_radi_fig}. The Lagrangian particles that represent the vegetation only occupy two layers of grid cells; thus, the radiation absorption calculation has some error. In the case of the Boundary Fuel Model the error originates from the use of the "two-flux" model for internal radiation in the fuel (see the FDS Technical Reference Guide~\cite{FDS_Math_Guide}).
+where $E_3$ is the third-order exponential integral function. The first term represents ceiling radiation transmitted through the vegetation, and the second represents radiation emitted by the vegetation toward the floor. The \ct{INCIDENT HEAT FLUX} devices report this incoming radiative flux, without subtracting emission from the floor or adding convection.
+
+The results are shown in Fig.~\ref{ground_vegetation_radi_fig}. The Lagrangian particles that represent the vegetation occupy two layers of grid cells. The Boundary Fuel Model uses a two-flux approximation for radiation within the vegetation (see the FDS Technical Reference Guide~\cite{FDS_Math_Guide}).
 
 \begin{figure}[ht]
     \centering
     \includegraphics[width=3.2in]{SCRIPT_FIGURES/ground_vegetation_radi_HF}
-    \caption[Results of the \ct{ground_vegetation_radi} test case]{Heat flux penetrating a patch of ground vegetation.}
+    \caption[Results of the \ct{ground_vegetation_radi} test case]{Incident radiative heat flux at the floor beneath a patch of ground vegetation.}
     \label{ground_vegetation_radi_fig}
 \end{figure}
 
@@ -7693,7 +7739,7 @@ To invoke the level set feature, you {\em must} set \ct{LEVEL_SET_MODE} on the \
     \item \ct{LEVEL_SET_MODE=3} The wind field follows the terrain, but there is no actual fire in the simulation. It is just front-tracking.
     \item \ct{LEVEL_SET_MODE=4} The wind and fire are fully-coupled. When the fire front arrives at a given surface cell, it burns for a finite duration and with a heat release per unit area provided as part of the fuel model.
 \end{itemize}
-For Modes 2 through 4, the wind speed and direction that are used in the level set equation are taken from the first grid cell above ground level.
+For Modes 2 through 4, the wind speed and direction that are used in the level set equation are sampled from the computed wind field at a reference height above the ground (Sec.~\ref{info:custom_wind}).
 
 Regardless of the mode, the front propagation is initiated by specifying a small area to be ignited at a particular time:
 \begin{lstlisting}
@@ -9878,8 +9924,9 @@ For a scalar quantity defined at the center of gas or solid phase cells, $\phi_{
 \ee
 Note also that you must specify a volume to sum over via the coordinate parameters, \ct{XB}, which can extend into multiple meshes.
 
-If you want to know where the specified \ct{QUANTITY} achieves its minimum or maximum value over the specified volume \ct{XB}, set \ct{SPATIAL_STATISTIC} to \ct{'MINLOC X'} or \ct{'MAXLOC X'} for the $x$ coordinate. Substitute \ct{Y} or \ct{Z} if you desire the $y$ or $z$ coordinate, in m.
+If you want to know where the specified \ct{QUANTITY} achieves its minimum or maximum value over the specified volume \ct{XB}, set \ct{SPATIAL_STATISTIC} to \ct{'MINLOC X'} or \ct{'MAXLOC X'} for the $x$ coordinate. Substitute \ct{Y} or \ct{Z} if you desire the $y$ or $z$ coordinate, in m. If a \ct{QUANTITY_RANGE} is given and no value exists inside the range, then the central point in the \ct{XB} (limited to the domain extents) is given.
 
+If you want to know the minimum or maximum location where the specified \ct{QUANTITY} exists within a specified \ct{QUANTITY_RANGE}, set \ct{SPATIAL_STATISTIC} to \ct{'MIN X'} or \ct{'MAX X'} for the $x$ coordinate. Substitute \ct{Y} or \ct{Z} if you desire the $y$ or $z$ coordinate, in m. If no value exists within the \ct{QUANTITY_RANGE}, then the output will return the minimum (for \ct{MAX X}) or maximum value (\ct{MIN X}) from the \ct{XB} (limited to the domain extents).
 
 \subsubsection{Average Value}
 
@@ -13275,7 +13322,7 @@ Keyword                            & Type         & Description                 
 \hline
 Keyword                            & Type         & Description                          & Units           & Default   \\ \hline  \hline
 \endhead
-\ct{ANGLE_INCREMENT}               & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 5              \\ \hline
+\ct{ANGLE_INCREMENT}               & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 1\,(rotation),5\,(3D),4\,(2D) \\ \hline
 \ct{BAND_LIMITS}                   & Real Array   & Section~\ref{info:RADI_Wide_Band}    & \unit{\micro m} &                \\ \hline
 \ct{C_MAX}                         & Real         & Section~\ref{info:RTE_Source_Correction} &                 & 100            \\ \hline
 \ct{C_MIN}                         & Real         & Section~\ref{info:RTE_Source_Correction} &                 & 0.1            \\ \hline
@@ -13285,14 +13332,15 @@ Keyword                            & Type         & Description                 
 \ct{MIE_MAXIMUM_DIAMETER}          & Real         & Section~\ref{info:RADI_Two_Phase}    & \unit{\micro m} & 1.5$\times D$  \\ \hline
 \ct{MIE_NDG}                       & Integer      & Section~\ref{info:RADI_Two_Phase}    &                 & 50             \\ \hline
 \ct{NMIEANG}                       & Integer      & Section~\ref{info:RADI_Two_Phase}    &                 & 15             \\ \hline
-\ct{NUMBER_RADIATION_ANGLES}       & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 100\,(3D),60\,(2D) \\ \hline
+\ct{NUMBER_RADIATION_ANGLES}       & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 24\,(rotation),100\,(3D),60\,(2D) \\ \hline
 \ct{OPTICALLY_THIN}                & Logical      & Section~\ref{info:OPTICALLY_THIN}    &                 & \ct{F}  \\ \hline
 \ct{PATH_LENGTH}                   & Real         & Section~\ref{info:RadCal}            &   m             & 0.1            \\ \hline
 \ct{QR_CLIP}                       & Real         & Section~\ref{info:RTE_Source_Correction} & \unit{kW/m^3}   & 1              \\ \hline
 \ct{RADIATION}                     & Logical      & Section~\ref{info:radiation_off}     &                 & \ct{T}   \\ \hline
+\ct{RADIATION_AVERAGE}             & Logical      & Section~\ref{info:RADI_Resolution}   &                 & \ct{RANDOM_ROTATION} \\ \hline
 \ct{RADIATION_ITERATIONS}          & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 1              \\ \hline
 \ct{RADTMP}                        & Real         & Section~\ref{info:RADI_Two_Phase}    & \unit{\degreeCelsius} & 900            \\ \hline
-%\ct{RANDOM_ROTATION}              & Logical      & Section~\ref{info:RADI_Resolution}   &                 & \ct{F}  \\ \hline
+\ct{RANDOM_ROTATION}               & Logical      & Section~\ref{info:RADI_Resolution}   &                 & \ct{T}\,(3D),\ct{F}\,(2D) \\ \hline
 \ct{TIME_STEP_INCREMENT}           & Integer      & Section~\ref{info:RADI_Resolution}   &                 & 3\,(3D),2\,(2D) \\ \hline
 \ct{WIDE_BAND_MODEL}               & Logical      & Section~\ref{info:RADI_Wide_Band}    &                 & \ct{F}  \\ \hline
 \ct{WSGG_MODEL}                    & Logical      & Section~\ref{info:RADI_WSGG}         &                 & \ct{F}  \\ \hline
@@ -13850,7 +13898,7 @@ Keyword                   & Type              & Description                     
 \ct{DB}                   & Character         & Section~\ref{info:VENT_Basics}                            &               &                     \\ \hline
 \ct{DEVC_ID}              & Character         & Section~\ref{info:activate_deactivate}                    &               &                     \\ \hline
 \ct{DYNAMIC_PRESSURE}     & Real              & Section~\ref{info:pressure_boundary}                      & Pa            & 0                   \\ \hline
-\ct{EDDY_GAMMA2}          & Integer           & Section~\ref{info:synthetic_turbulence}                   &               & 1                   \\ \hline
+\ct{EDDY_GAMMA2}          & Real              & Section~\ref{info:synthetic_turbulence}                   &               & 1                   \\ \hline
 \ct{GEOM}                 & Logical           & Section~\ref{info:level_set}                              &               &  \ct{F}            \\ \hline
 \ct{ID}                   & Character         & Section~\ref{info:VENT_Basics}                            &               &                     \\ \hline
 \ct{IOR}                  & Integer           & Section~\ref{info:VENT_Trouble}                           &               &                     \\ \hline
@@ -14466,7 +14514,7 @@ Keyword             & Type     & Description                      & Units       
 895 \> \ct{DEVC ... uses invalid gas phase SPATIAL_STATISTIC.} \> Section~\ref{info:statistics} \\
 896 \> \ct{DEVC ... requires XB for SPATIAL_STATISTIC.} \> Section~\ref{info:statistics} \\
 897 \> \ct{DEVC ... NODE 1 = NODE 2.} \> Section~\ref{info:hvacoutputquantities} \\
-898 \> \ct{DEVC ... should not use XYZ or XB for an HVAC output QUANTITY.} \> Section~\ref{info:hvacoutputquantities} \\
+898 \> \ct{DEVC ... do not use XYZ or XB for an HVAC or CONTROL output QUANTITY.} \> Section~\ref{info:hvacoutputquantities} \\
 899 \> \ct{DEVC ... ID should not contain a comma.} \> Section~\ref{info:DEVC} \\
 \>                                                                                \>                          \\
 901 \> \ct{CTRL ... must have a FUNCTION_TYPE.} \> Section~\ref{info:basic_control} \\

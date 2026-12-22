@@ -298,6 +298,7 @@ LOGICAL :: STORE_LS_SPREAD_RATE=.FALSE.             !< Flag for outputting local
 LOGICAL :: TEST_NEW_CHAR_MODEL=.FALSE.              !< Flag to envoke new char model
 LOGICAL :: FLUX_LIMITER_MW_CORRECTION=.TRUE.        !< Flag for MW correction ensure consistent equation of state at face
 LOGICAL :: TEST_NEW_KSGS_MODEL=.FALSE.              !< Flag for new subgrid kinetic energy model from Pope model spectrum
+LOGICAL :: STOP_FILE_READ=.FALSE.                    !< Flag indicating a stop file has been read in
 
 INTEGER, ALLOCATABLE, DIMENSION(:) :: CHANGE_TIME_STEP_INDEX      !< Flag to indicate if a mesh needs to change time step
 INTEGER, ALLOCATABLE, DIMENSION(:) :: SETUP_PRESSURE_ZONES_INDEX  !< Flag to indicate if a mesh needs to keep searching for ZONEs
@@ -500,13 +501,29 @@ CHARACTER(LABEL_LENGTH) :: EXTINCTION_MODEL='null'
 
 LOGICAL, ALLOCATABLE, DIMENSION(:) :: RADIATION_COMPLETED  !< Indicates that the radiation field is completely updated
 
-LOGICAL :: RANDOM_ROTATION=.FALSE.                         !< If TRUE, randomly rotate solid angles each full RTE solve
+LOGICAL :: RANDOM_ROTATION=.TRUE.                           !< If TRUE, randomly rotate solid angles each full RTE solve
+                                                            !< (default, except for 2D and cylindrical cases)
+LOGICAL :: RADIATION_AVERAGE=.FALSE.                        !< Apply filtered sources and matched boundary fluxes
+                                                            !< (default with RANDOM_ROTATION)
+CHARACTER(100) :: RADIATION_AVERAGE_OFF_REASON=''           !< Why the running average is off (written to the .out file)
+REAL(EB) :: RADIATION_SMOOTHING_FACTOR=0.99833_EB !< EXPONENTIAL filter: weight f of the previous mean, M=f*M+(1-f)*x
+REAL(EB) :: RADIATION_SMOOTHING_TIME=-1._EB       !< EXPONENTIAL filter: if >0, f=MAX(0,1-dt/time) (internal seconds)
+                                                   !< and overrides the factor
+LOGICAL :: DYNAMIC_RAD_AVERAGE=.FALSE.             !< EXPONENTIAL filter: keep the averaged total emission within DELTA of
+                                                   !< the current total emission (band), one weight for all meshes
+REAL(EB) :: DYNAMIC_RAD_AVERAGE_DELTA=0.05_EB      !< Allowed relative lag of the averaged total emission (band half-width)
+REAL(EB) :: RAD_DYNAMIC_WGT=-1._EB                 !< Weight of the current radiation update; <0: static weight only
+REAL(EB) :: RAD_DYNAMIC_E_MEAN=-1._EB              !< Averaged total emission (W, gas and solid surfaces); <0: not started
+REAL(EB) :: RAD_DYNAMIC_VAR=1._EB                  !< Sum of the squared sample weights of the average, 1/(effective
+                                                   !< number of radiation solves in the average)
 LOGICAL :: ALLOW_RANDOM_RADIATION_ROTATION=.FALSE.         !< A derived variable, to block random rotation fo cyl and 2d cases
 
 INTEGER :: NUMBER_SPECTRAL_BANDS=0                         !< Number of wavelength bands for rad solver (1 for gray gas)
 INTEGER :: NUMBER_RADIATION_ANGLES=0                       !< Number of solid angles over which radiation is solved
 INTEGER :: ANGLE_INCREMENT=0                               !< Indicates how many radiation angles are updated in one time step
 INTEGER :: RADIATION_ITERATIONS=1                          !< Number of times to repeat radiation solve in a single time step
+LOGICAL :: KBA_SWEEP=.TRUE.                                !< Pipeline each angle's sweep across meshes in upwind order (KBA)
+CHARACTER(100) :: KBA_SWEEP_OFF_REASON=''                  !< Why KBA_SWEEP is off (written to the .out file)
 INTEGER :: INITIAL_RADIATION_ITERATIONS                    !< Number of radiation solves before time stepping starts
 INTEGER :: RAD_DIFF_SCHEME=1                         !< FVM spatial differencing: 1=STEP, 2=DIAMOND, 3=EXPONENTIAL
 

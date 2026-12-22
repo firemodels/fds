@@ -27,8 +27,9 @@ for i in range(1, 5):  # Loop from 1 to 4 (inclusive)
     M1 = pd.read_csv(datafile + '_devc.csv', sep=',', skiprows=1)
     M2 = pd.read_csv(datafile + '_line.csv', sep=',', skiprows=1)
 
-    u_r = M1.iloc[-1, 1]
-    T_r = M1.iloc[-1, 2] + 273.15
+    z_r = {1: 20., 2: 20., 3: 10., 4: 10.}[i]
+    u_r = M1[f'u_{z_r:.0f}'].iloc[-1]
+    T_r = M1[f'T_{z_r:.0f}'].iloc[-1] + 273.15
 
     rho_0 = 1.2
     g = 9.81
@@ -44,7 +45,6 @@ for i in range(1, 5):  # Loop from 1 to 4 (inclusive)
     s = {1: 8.15, 2: 8.15, 3: 4.075, 4: 4.075}
 
     theta_0 = T_r
-    z_r = 10.
     p_r = p_0 - rho_0 * g * (z_r - z_0[i])
     theta_r = T_r * (p_0 / p_r) ** 0.285
     u_star = kappa * u_r / np.log(z_r / z_0[i])
@@ -52,7 +52,7 @@ for i in range(1, 5):  # Loop from 1 to 4 (inclusive)
     theta_star = u_star**2 * theta_0 / (g * kappa * L)
 
     z = np.array([10*z_0[i], 1, 2, 5, 10, 20, 40, 60, 80, 100, 150, 200, 250, 300, 350, 400])
-    z = np.sort(z)
+    z = np.unique(np.append(z, z_r))
 
     # Create figure 1 for velocity
 
@@ -68,9 +68,10 @@ for i in range(1, 5):  # Loop from 1 to 4 (inclusive)
     theta = theta_0 + (theta_star/kappa) * (np.log(z/z_0[i]) - psi_h)
     T = theta * (p_0 / (p_0 - rho_0*g*(z - z_0[i])))**(-0.285)
 
-    T = T + (theta_0 - T[4]) 
+    T = T + (theta_0 - np.interp(z_r, z, T))
 
-    ERROR = abs(u[-1] - M2.iloc[-1, 1])
+    z_top = M2.iloc[-1, 0]
+    ERROR = abs(np.interp(z_top, z, u) - M2.iloc[-1, 1])
     if ERROR > 3.:
         print(f'Python Warning: atmospheric_boundary_layer Case {i} velocity out of tolerance. ERROR = {ERROR} m/s')
 
@@ -104,7 +105,7 @@ for i in range(1, 5):  # Loop from 1 to 4 (inclusive)
 
     # Create figure 2 for temperature
 
-    ERROR = abs(T[-1] - 273.15 - M2.iloc[-1, 2])
+    ERROR = abs(np.interp(z_top, z, T) - 273.15 - M2.iloc[-1, 2])
     if ERROR > 1.0:
         print(f'Python Warning: atmospheric_boundary_layer Case {i} temperature out of tolerance. ERROR = {ERROR} K')
 

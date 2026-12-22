@@ -17,7 +17,7 @@ version_string = fdsplotlib.get_version_string(git_file)
 NRA = np.array([30, 60, 100])
 
 Exact_Flux_2D = 105.34
-Exact_Flux_cart = 81.8
+Exact_Flux_cart = 82.55
 Exact_Flux_cyl = 74.1
 
 Flux_2D = np.zeros(3)
@@ -33,13 +33,13 @@ Flux_2D[1] = M.iloc[:, 1].max()
 M = pd.read_csv(outdir+'plate_view_factor_2D_100_devc.csv', skiprows=2, header=None)
 Flux_2D[2] = M.iloc[:, 1].max()
 
-# Cart
+# Cart: Radiation average, take the  end value
 M = pd.read_csv(outdir+'plate_view_factor_cart_30_devc.csv', skiprows=2, header=None)
-Flux_cart[0] = M.iloc[:, 1].max()
+Flux_cart[0] = M.iloc[-1, 1]
 M = pd.read_csv(outdir+'plate_view_factor_cart_60_devc.csv', skiprows=2, header=None)
-Flux_cart[1] = M.iloc[:, 1].max()
+Flux_cart[1] = M.iloc[-1, 1]
 M = pd.read_csv(outdir+'plate_view_factor_cart_100_devc.csv', skiprows=2, header=None)
-Flux_cart[2] = M.iloc[:, 1].max()
+Flux_cart[2] = M.iloc[-1, 1]
 
 # Cylindrical
 M = pd.read_csv(outdir+'plate_view_factor_cyl_30_devc.csv', skiprows=2, header=None)

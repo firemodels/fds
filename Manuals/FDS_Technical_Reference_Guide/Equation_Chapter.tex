@@ -263,15 +263,15 @@ Water droplets can absorb and scatter thermal radiation. This is important in sc
 \section{Solution Procedure}
 \label{sec:solution_procedure}
 
-In a given grid cell at the $n$th time step, we have the density, $\rho^n$, lumped species mass fractions, $Z_\alpha^n$, velocity
-vector, $\bu^n$, and the Bernoulli integral, $\cH^n$.
-In addition, for each compartment in the computational domain, we have a background pressure, $\bp^n$. The temperature is
-found from the equation of state. These variables are advanced in time using an explicit second-order predictor/corrector scheme.
-The basic procedure is as follows:
+In a given grid cell at the $n$th time step, we have the density, $\rho^n$, lumped species mass fractions, $Z_\alpha^n$, velocity vector, $\bu^n$, and the pressure variable, $H^n$, which is the stagnation energy per unit mass. In addition, for each compartment in the computational domain, we have a background pressure, $\bp^n$. The temperature is found from the equation of state. These variables are advanced in time using an explicit second-order predictor/corrector scheme.
+Velocity-dependent wall and particle boundary calculations use $\bu^n$ in the predictor and $\bu^*$ in the corrector, together with the thermodynamic state updated by scalar transport.
+At \ct{OPEN} faces, the normal velocity selects exterior gas properties for inflow and adjacent interior gas properties for outflow. The predictor uses $\bu^n$ for both scalar advection and the thermodynamic divergence calculation; the corrector uses $\bu^*$. After scalar advection, boundary values for the divergence calculation use the updated thermodynamic state with that same velocity. The subsequent pressure solve updates the velocity and can reverse the flow. Before the next scalar advection, the boundary values are refreshed with the updated velocity, without advancing the interior scalars. The basic procedure is as follows:
 
 \paragraph{Predictor}
 
 \begin{enumerate}
+\item \emph{Boundary refresh for scalar transport}. Refresh the scalar boundary values at \ct{OPEN} faces using the normal component of $\bu^n$, the velocity that advects the scalars in this stage. Incoming flow uses the exterior temperature and composition; outgoing flow uses $T^n$ and $Z_\alpha^n$ from the adjacent gas cell. Recompute the boundary density from the equation of state and update the ghost cells before forming the advective fluxes.
+
 \item Estimate $\rho$, $Z_\alpha$, and $\bp$ at the next time step with an explicit Euler step. The species mass density is estimated by
 \be \frac{(\rho Z)_\alpha^*- \rho^n Z_\alpha^n}{\dt} + \nabla\!\cdot \rho^n \, Z_\alpha^n \, \bu^n = \nabla\!\cdot (\rho^n D_\alpha^n \nabla Z_\alpha^n) + (\dot{m}_\alpha''' + \dot{m}_{\rm b,\alpha}''')^n \ee
 The asterisk denotes a first order accurate estimate at the next time step. Note that the mass source terms are computed in the previous time step using the corrected value of the density and species mass fractions.
@@ -280,27 +280,28 @@ The asterisk denotes a first order accurate estimate at the next time step. Note
 
 \item Compute the temperature, $T^*$, from the equation of state.
 
+\item \emph{Boundary values for the divergence calculation}. At \ct{OPEN} faces, use the normal component of $\bu^n$ to select exterior temperature and composition for inflow, or $T^*$ and $Z_\alpha^*$ from the adjacent gas cell for outflow. Recompute boundary density using $\bp^*$. The velocity $\bu^n$ is also used in the divergence calculation below; $\bu^*$ is obtained after the pressure solve.
+
 \item \label{step_pred_div} Compute the divergence, $(\nabla\!\cdot \bu)^*$, from Eq.~(\ref{eqn_simplediv1}) using the estimated thermodynamic quantities. Note that we use the parentheses to emphasize that an estimate of the velocity field, $\bu^*$, at the next time step has not been computed yet, only its divergence.
 
-\item Solve the Poisson equation for the pressure term:
-\be \nabla^2 \cH^n = - \frac{ (\nabla\!\cdot \bu)^* - \nabla\!\cdot \bu^n }{\dt} - \nabla\!\cdot \bF^n  \ee
+\item Solve the Poisson equation for the pressure variable, $H^n$:
+\be \nabla^2 H^n = - \frac{ (\nabla\!\cdot \bu)^* - \nabla\!\cdot \bu^n }{\dt} - \nabla\!\cdot \bF^n  \ee
 
 \item Estimate the velocity at the next time step.
 \be
-\frac{\bu^* - \bu^n}{\dt} +  \bF^n + \nabla \cH^n  = 0
+\frac{\bu^* - \bu^n}{\dt} +  \bF^n + \nabla H^n  = 0
 \ee
 Note that this procedure guarantees that the divergence of the estimated velocity field, $\nabla\!\cdot \bu^*$, is identically
 equal to the divergence that is derived from the estimated thermodynamic quantities, $(\nabla\!\cdot \bu)^*$, in Step \ref{step_pred_div}.
 
-\item Check that the time step, $\dt$, satisfies the stability condition (see Sec.~\ref{stability}).
-If the time step is too large, it is reduced so that it satisfies
-the stability constraint and the procedure returns to the beginning of the time step.
-If the stability criterion is satisfied, the procedure continues to the corrector step.
+\item Check that the time step, $\dt$, satisfies the stability conditions (see Sec.~\ref{stability}). If the time step is too large, reduce it and repeat the predictor step. Once the predictor is accepted, proceed to the corrector.
 \end{enumerate}
 
 \paragraph{Corrector}
 
 \begin{enumerate}
+
+\item \label{step_cor_open_transport} \emph{Boundary refresh for scalar transport}. Use the normal component of $\bu^*$ to select the gas state at each \ct{OPEN} face: incoming flow uses exterior temperature and composition, and outgoing flow uses $T^*$ and $Z_\alpha^*$ from the adjacent gas cell. Recompute boundary density using $\bp^*$ and update the ghost cells. Both this donor selection and the following scalar advection use $\bu^*$, including any reversal produced by the predictor pressure solve.
 
 \item Correct the transported species mass densities at the next time step.
 \be
@@ -313,19 +314,21 @@ The background pressure is corrected similarly. Note that the mass source terms 
 
 \item Compute the temperature, $T^{n+1}$, from the equation of state.
 
-\item \emph{Time splitting for mass source terms}. After the corrector step for the transport scheme, source terms are computed and stored.  The source terms are evaluated using the results from the corrected scalar transport scheme. The source terms include the heat release rate per unit volume, $\dot{q}'''$, the net absorption/emittance of thermal radiation, $\nabla \cdot \dot{\bq}''$, and the mass species source terms, $\dot{m}_\alpha'''$. In addition, the terms in the divergence expression, Eq.~(\ref{eqn_div_1}), involving the source terms are computed and stored. All of these quantities are computed at this point in the time step and applied in both the predictor and corrector steps of the following time step.
+\item \label{step_cor_open_div} \emph{Boundary values for the divergence calculation}. At \ct{OPEN} faces, use the normal component of $\bu^*$ to select exterior temperature and composition for inflow, or $T^{n+1}$ and $Z_\alpha^{n+1}$ from the adjacent gas cell for outflow. Recompute boundary density using $\bp^{n+1}$. The flow-direction selection uses the same velocity as corrector scalar advection, now with the corrected thermodynamic state. These boundary values and $\bu^*$ enter the divergence calculation in Step~\ref{step_cor_div}; $\bu^{n+1}$ is obtained after the pressure solve.
 
-\item \label{step_cor_div} Compute the divergence, $(\nabla\!\cdot \bu)^{n+1}$, from the corrected thermodynamic quantities.
+\item \label{step_cor_sources} \emph{Time splitting for mass and energy source terms}. Evaluate and store the source terms using the corrected scalar state. These include chemical heat release, $\dot{q}'''$, net heat input, $-\nabla \cdot \dot{\bq}''$, and species mass sources, $\dot{m}_\alpha'''$, together with the associated energy transfer. The heat flux vector, $\dot{\bq}''$, includes conduction, radiation, and enthalpy transport by species diffusion. The divergence constraint serves as the surrogate for the sensible energy equation. The newly evaluated mass and energy source contributions enter the \emph{current corrector} divergence expression, Eq.~(\ref{eqn_div_1}), in Step~\ref{step_cor_div}, and thus affect the subsequent solution for $H^*$ and velocity correction. The sources are retained for the next predictor; the stored species mass source rates are used in both scalar transport stages of the next time step. Thus, the source contributions enter the sensible energy constraint before they enter the next species transport update.
 
-\item Compute the pressure using the estimated quantities.
+\item \label{step_cor_div} Compute the divergence, $(\nabla\!\cdot \bu)^{n+1}$, from the corrected thermodynamic quantities. Use $\bu^*$ in the velocity terms, the \ct{OPEN} boundary properties selected in Step~\ref{step_cor_open_div}, and the newly evaluated mass and energy source contributions from Step~\ref{step_cor_sources}.
+
+\item Solve the Poisson equation for the pressure variable, $H^*$, using the estimated quantities:
 \be
 \label{eqn_corrector_poisson2}
-\nabla^2\cH^* = - \left[ \frac{ (\nabla\cdot\bu)^{n+1} - \ha \left( \nabla\cdot \bu^* + \nabla\cdot \bu^n \right) }{\dt/2} \right] - \nabla\!\cdot \mathbf{F}^*
+\nabla^2H^* = - \left[ \frac{ (\nabla\cdot\bu)^{n+1} - \ha \left( \nabla\cdot \bu^* + \nabla\cdot \bu^n \right) }{\dt/2} \right] - \nabla\!\cdot \mathbf{F}^*
 \ee
 
 \item Correct the velocity at the next time step.
 \be
-\frac{ \bu^{n+1} - \ha \left( \bu^* + \bu^n \right)}{\dt/2} + \mathbf{F}^* + \nabla \cH^* = 0
+\frac{ \bu^{n+1} - \ha \left( \bu^* + \bu^n \right)}{\dt/2} + \mathbf{F}^* + \nabla H^* = 0
 \ee
 Note again that the divergence of the corrected velocity field is identically equal to the divergence that was computed in Step \ref{step_cor_div}.
 

@@ -432,11 +432,11 @@ REAL(EB) :: SVR, TVR, KRS, KRS2, E2, L12, L22, E(IAXIS:JAXIS), S1, S2, SMIN, SMA
 
 ! Test for segment-segment intersection:
 E(IAXIS:JAXIS) = P2(IAXIS:JAXIS) - P1(IAXIS:JAXIS)
-KRS = D1(IAXIS)*D2(JAXIS) - D1(JAXIS)*D2(IAXIS); KRS2=KRS**2._EB
-L12 = D1(IAXIS)**2._EB + D1(JAXIS)**2._EB
-L22 = D2(IAXIS)**2._EB + D2(JAXIS)**2._EB
+KRS = D1(IAXIS)*D2(JAXIS) - D1(JAXIS)*D2(IAXIS); KRS2=KRS**2
+L12 = D1(IAXIS)**2 + D1(JAXIS)**2
+L22 = D2(IAXIS)**2 + D2(JAXIS)**2
 ! Case of segments not parallel.
-IF ( KRS2 > GEOMEPS**2._EB*L12*L22) THEN
+IF ( KRS2 > GEOMEPS**2*L12*L22) THEN
     SVR = (E(IAXIS)*D2(JAXIS)-E(JAXIS)*D2(IAXIS))/ KRS
     IF ( (SVR<-GEOMEPS) .OR. ((SVR-1._EB)>GEOMEPS) ) THEN
         ! intersection not a point of segment SEG.
@@ -459,9 +459,9 @@ IF ( KRS2 > GEOMEPS**2._EB*L12*L22) THEN
 ENDIF
 
 ! Parallel Segments:
-E2 = E(IAXIS)**2._EB + E(JAXIS)**2._EB
-KRS= E(IAXIS)*D1(JAXIS) - E(JAXIS)*D1(IAXIS); KRS2=KRS**2._EB
-IF ( KRS2 > GEOMEPS**2._EB*L12*E2 ) THEN
+E2 = E(IAXIS)**2 + E(JAXIS)**2
+KRS= E(IAXIS)*D1(JAXIS) - E(JAXIS)*D1(IAXIS); KRS2=KRS**2
+IF ( KRS2 > GEOMEPS**2*L12*E2 ) THEN
     ! Segments are different.
     INT_FLG = 0
     RETURN
@@ -555,7 +555,7 @@ XYZ_INT(IAXIS:KAXIS) = 0._EB
 ! IF(.NOT.DO_QUAD_PRECISION_CUTCELLS) THEN
 ! Preliminary calculations:
 DVEC(IAXIS:KAXIS) = LNC(IAXIS:KAXIS,NOD2) - LNC(IAXIS:KAXIS,NOD1)
-NMDV = SQRT( DVEC(IAXIS)**2._EB + DVEC(JAXIS)**2._EB + DVEC(KAXIS)**2._EB )
+NMDV = SQRT( DVEC(IAXIS)**2 + DVEC(JAXIS)**2 + DVEC(KAXIS)**2 )
 DIRV = DVEC(IAXIS:KAXIS) * NMDV**(-1._EB)
 DENOM = DIRV(IAXIS)*PLNORMAL(IAXIS) +DIRV(JAXIS)*PLNORMAL(JAXIS) +DIRV(KAXIS)*PLNORMAL(KAXIS)
 PLNEQ = LNC(IAXIS,NOD1)*PLNORMAL(IAXIS) + &
@@ -637,7 +637,7 @@ ENDIF
 
 ! In this subroutine the quality of the GEOM lines is checked
 ! Calc local squared epsilon for GEOM quality check
-GEOMEPSSQ = (GEOMEPS * GEOMQUALITYFCT)**2._EB
+GEOMEPSSQ = (GEOMEPS * GEOMQUALITYFCT)**2
 
 ! Geometry loop:
 GEOMETRY_LOOP : DO IG=1,N_GEOMETRY
@@ -695,7 +695,7 @@ GEOMETRY_LOOP : DO IG=1,N_GEOMETRY
       V31(IAXIS:KAXIS) = XYZV(IAXIS:KAXIS,NOD1) - XYZV(IAXIS:KAXIS,NOD3)
 
       ! Check that face edges are not too small
-      IF ((V12(IAXIS)**2._EB + V12(JAXIS)**2._EB + V12(KAXIS)**2._EB ) < GEOMEPSSQ) THEN
+      IF ((V12(IAXIS)**2 + V12(JAXIS)**2 + V12(KAXIS)**2 ) < GEOMEPSSQ) THEN
         IF (MY_RANK==0) THEN
            IF (POSITIVE_ERROR_TEST) THEN
              WRITE(LU_ERR,'(A,A,A)')  "SUCCESS: GEOM ID='", TRIM(GEOMETRY(IG)%ID), "':"
@@ -707,7 +707,7 @@ GEOMETRY_LOOP : DO IG=1,N_GEOMETRY
         ENDIF
         CALL SHUTDOWN("") ; RETURN
       ENDIF
-      IF ((V23(IAXIS)**2._EB + V23(JAXIS)**2._EB + V23(KAXIS)**2._EB ) < GEOMEPSSQ) THEN
+      IF ((V23(IAXIS)**2 + V23(JAXIS)**2 + V23(KAXIS)**2 ) < GEOMEPSSQ) THEN
         IF (MY_RANK==0) THEN
            IF (POSITIVE_ERROR_TEST) THEN
              WRITE(LU_ERR,'(A,A,A)')  "SUCCESS: GEOM ID='", TRIM(GEOMETRY(IG)%ID), "':"
@@ -719,7 +719,7 @@ GEOMETRY_LOOP : DO IG=1,N_GEOMETRY
         END IF
         CALL SHUTDOWN("") ; RETURN
       ENDIF
-      IF ((V31(IAXIS)**2._EB + V31(JAXIS)**2._EB + V31(KAXIS)**2._EB ) < GEOMEPSSQ) THEN
+      IF ((V31(IAXIS)**2 + V31(JAXIS)**2 + V31(KAXIS)**2 ) < GEOMEPSSQ) THEN
         IF (MY_RANK==0) THEN
            IF (POSITIVE_ERROR_TEST) THEN
              WRITE(LU_ERR,'(A,A,A)')  "SUCCESS: GEOM ID='", TRIM(GEOMETRY(IG)%ID), "':"
@@ -737,7 +737,7 @@ GEOMETRY_LOOP : DO IG=1,N_GEOMETRY
       WSNORM(IAXIS) = V12(JAXIS)*V23(KAXIS) - V12(KAXIS)*V23(JAXIS)
       WSNORM(JAXIS) = V12(KAXIS)*V23(IAXIS) - V12(IAXIS)*V23(KAXIS)
       WSNORM(KAXIS) = V12(IAXIS)*V23(JAXIS) - V12(JAXIS)*V23(IAXIS)
-      MGNRM = SQRT( WSNORM(IAXIS)**2._EB + WSNORM(JAXIS)**2._EB + WSNORM(KAXIS)**2._EB )
+      MGNRM = SQRT( WSNORM(IAXIS)**2 + WSNORM(JAXIS)**2 + WSNORM(KAXIS)**2 )
       ! ELSE
       !    V12Q(IAXIS:KAXIS) = REAL(XYZV(IAXIS:KAXIS,NOD2),QB) - REAL(XYZV(IAXIS:KAXIS,NOD1),QB)
       !    V23Q(IAXIS:KAXIS) = REAL(XYZV(IAXIS:KAXIS,NOD3),QB) - REAL(XYZV(IAXIS:KAXIS,NOD2),QB)
@@ -785,7 +785,7 @@ GEOMETRY_LOOP : DO IG=1,N_GEOMETRY
       X31(IAXIS:KAXIS) = 0.5_EB*(XYZV(IAXIS:KAXIS,NOD3) + XYZV(IAXIS:KAXIS,NOD1))
       ! dot(i,nc) int(x^2)dA, dot(j,nc) int(y^2)dA, dot(k,nc) int(z^2)dA
       DO IX=IAXIS,KAXIS
-         INT2 = (X12(IX)**2._EB + X23(IX)**2._EB + X31(IX)**2._EB) / 3._EB
+         INT2 = (X12(IX)**2 + X23(IX)**2 + X31(IX)**2) / 3._EB
          SQAREA(IX) = SQAREA(IX) + GEOMETRY(IG)%FACES_NORMAL(IX,IWSEL)*INT2*GEOMETRY(IG)%FACES_AREA(IWSEL) ! Midpt rule.
       ENDDO
    ENDDO
@@ -966,13 +966,15 @@ INTEGER, ALLOCATABLE, DIMENSION(:,:):: EDGES2,EDGE_FACES2
 
 NWSEDG = 0
 
-! Populate NELVERT with the number of elements associated per node:
+! Populate NELVERT with the upper-bound number of unique edges whose larger endpoint is each node:
 ALLOCATE(NELVERT(NVERT));  NELVERT(:) = 0
 ALLOCATE(ISTVERT(NVERT));  ISTVERT(:) = 0
 DO IWSEL=1,NWSEL
-   NELVERT(FACES(NODS_WSEL*(IWSEL-1)+1:NODS_WSEL*IWSEL)) = NELVERT(FACES(NODS_WSEL*(IWSEL-1)+1:NODS_WSEL*IWSEL)) + 1
+   WSELEM(NOD1:NOD3) = FACES(NODS_WSEL*(IWSEL-1)+1:NODS_WSEL*IWSEL)
+   NELVERT(MAX(WSELEM(NOD1),WSELEM(NOD2))) = NELVERT(MAX(WSELEM(NOD1),WSELEM(NOD2))) + 1
+   NELVERT(MAX(WSELEM(NOD2),WSELEM(NOD3))) = NELVERT(MAX(WSELEM(NOD2),WSELEM(NOD3))) + 1
+   NELVERT(MAX(WSELEM(NOD3),WSELEM(NOD1))) = NELVERT(MAX(WSELEM(NOD3),WSELEM(NOD1))) + 1
 ENDDO
-NELVERT = NELVERT + 1 ! Add buffer.
 DO IVERT=2,NVERT
    ISTVERT(IVERT) = ISTVERT(IVERT-1) + NELVERT(IVERT-1)
 ENDDO
@@ -1828,8 +1830,8 @@ READ_GEOM_LOOP: DO N=1,N_GEOMETRY
             ! Search in B_IND vertices which is closest:
             DIST=1.E10_EB
             DO I=1,N_BEDGES
-               DISTI = SQRT( ( CORNER_PT(IAXIS,ICPT)-VERTS(3*B_IND(I)-2) )**2._EB + &
-                             ( CORNER_PT(JAXIS,ICPT)-VERTS(3*B_IND(I)-1) )**2._EB )
+               DISTI = SQRT( ( CORNER_PT(IAXIS,ICPT)-VERTS(3*B_IND(I)-2) )**2 + &
+                             ( CORNER_PT(JAXIS,ICPT)-VERTS(3*B_IND(I)-1) )**2 )
                IF(DISTI >= DIST) CYCLE
                CLOSE_PT(ICPT) = I
                DIST = DISTI
@@ -1850,8 +1852,8 @@ READ_GEOM_LOOP: DO N=1,N_GEOMETRY
                              ' same boundary vertex ',B_IND(CLOSE_PT(ICPT)),' closest to 2 domain corners.'
                CALL SHUTDOWN(MESSAGE); RETURN
             ENDIF
-            DISTI = SQRT( ( CORNER_PT(IAXIS,ICPT+1)-CORNER_PT(IAXIS,ICPT) )**2._EB + &
-                          ( CORNER_PT(JAXIS,ICPT+1)-CORNER_PT(JAXIS,ICPT) )**2._EB ) / REAL(IJE,EB)
+            DISTI = SQRT( ( CORNER_PT(IAXIS,ICPT+1)-CORNER_PT(IAXIS,ICPT) )**2 + &
+                          ( CORNER_PT(JAXIS,ICPT+1)-CORNER_PT(JAXIS,ICPT) )**2 ) / REAL(IJE,EB)
             ! Place points in extended domain:
             J = 0
             DO I=CLOSE_PT(ICPT),CLOSE_PT(ICPT+1)-1
@@ -2780,9 +2782,9 @@ IF(NORM2(NVEC) > TWENTY_EPSILON_EB) NVEC=NVEC/NORM2(NVEC)
 
 ! Test all segments are in plane normal to NVEC, tolerance for distance to plane given by XYZCEN, NVEC is
 ! 5% of the bounding box diagonal for the polygon:
-BBLEN = SQRT( (MINMAX_POS(HIGH_IND,IAXIS)-MINMAX_POS( LOW_IND,IAXIS))**2._EB + &
-              (MINMAX_POS(HIGH_IND,JAXIS)-MINMAX_POS( LOW_IND,JAXIS))**2._EB + &
-              (MINMAX_POS(HIGH_IND,KAXIS)-MINMAX_POS( LOW_IND,KAXIS))**2._EB )
+BBLEN = SQRT( (MINMAX_POS(HIGH_IND,IAXIS)-MINMAX_POS( LOW_IND,IAXIS))**2 + &
+              (MINMAX_POS(HIGH_IND,JAXIS)-MINMAX_POS( LOW_IND,JAXIS))**2 + &
+              (MINMAX_POS(HIGH_IND,KAXIS)-MINMAX_POS( LOW_IND,KAXIS))**2 )
 THLEN = 0.05_EB * BBLEN ! Threshold distance to polygon average plane.
 DO I=1,N_POLY_VERTS
    DV1(IAXIS:KAXIS) = PVERTS(3*I-2:3*I    ) - XYZCEN(IAXIS:KAXIS)
@@ -3039,12 +3041,12 @@ ELSEIF (ABS(CYLINDER_AXIS(IAXIS))<TWENTY_EPSILON_EB .AND.  ABS(CYLINDER_AXIS(JAX
 ELSE
    ! Cylinder axis not aligned with any Eulerian Axis. Define an orthogonal se of unit vectors:
    ! E1 in direction of cylinder axis:
-   LEN = SQRT(CYLINDER_AXIS(IAXIS)**2._EB + CYLINDER_AXIS(JAXIS)**2._EB + CYLINDER_AXIS(KAXIS)**2._EB)
+   LEN = SQRT(CYLINDER_AXIS(IAXIS)**2 + CYLINDER_AXIS(JAXIS)**2 + CYLINDER_AXIS(KAXIS)**2)
    E1(IAXIS:KAXIS) = 1/LEN * CYLINDER_AXIS(IAXIS:KAXIS)
 
    ! E2 in direction normal to plane EX x E1:
    CALL CROSS_PRODUCT(E2,EX,E1)
-   LEN = SQRT(E2(IAXIS)**2._EB + E2(JAXIS)**2._EB + E2(KAXIS)**2._EB)
+   LEN = SQRT(E2(IAXIS)**2 + E2(JAXIS)**2 + E2(KAXIS)**2)
    E2(IAXIS:KAXIS) = 1/LEN * E2(IAXIS:KAXIS)
 
    ! E3 in direction of E1 x E2
@@ -5350,19 +5352,18 @@ END FUNCTION IN_OBB_PT
 
 SUBROUTINE AVERAGE_FACE_VALUES(VERT_UNIQUE, VERT_VALS, NVERTS, FACES, FACE_VALS, NFACES)
 INTEGER, INTENT(IN) :: NVERTS, NFACES
-INTEGER, INTENT(IN), TARGET :: FACES(3*NFACES), VERT_UNIQUE(NVERTS)
+INTEGER, INTENT(IN) :: FACES(3*NFACES), VERT_UNIQUE(NVERTS)
 REAL(FB), INTENT(IN) :: FACE_VALS(NFACES)
 REAL(FB), INTENT(OUT) :: VERT_VALS(NVERTS)
 
-INTEGER, DIMENSION(:), POINTER :: V
-INTEGER :: I
-INTEGER :: COUNT(NVERTS)
+INTEGER :: V(3), I
+INTEGER, ALLOCATABLE :: COUNT(:)
 
 VERT_VALS(1:NVERTS) = 0.0_FB
+ALLOCATE(COUNT(NVERTS))
 COUNT(1:NVERTS) = 0
 DO I = 1, NFACES
-   V(1:3) => FACES(3*I-2:3*I)
-   V(1:3) = VERT_UNIQUE(V(1:3))
+   V(1:3) = VERT_UNIQUE(FACES(3*I-2:3*I))
    VERT_VALS(V(1)) = VERT_VALS(V(1)) + FACE_VALS(I)
    COUNT(V(1)) = COUNT(V(1)) + 1
    VERT_VALS(V(2)) = VERT_VALS(V(2)) + FACE_VALS(I)
@@ -5376,6 +5377,7 @@ ENDDO
 DO I = 1, NVERTS
    IF (VERT_UNIQUE(I) .NE. I) VERT_VALS(I) = VERT_VALS(VERT_UNIQUE(I))
 ENDDO
+DEALLOCATE(COUNT)
 
 END SUBROUTINE AVERAGE_FACE_VALUES
 
@@ -5389,19 +5391,21 @@ INTEGER, INTENT(IN) :: NVERTS
 REAL(FB), INTENT(IN) :: VERTS(3*NVERTS)
 INTEGER, INTENT(OUT) :: VERT_UNIQUE(NVERTS)
 
-INTEGER :: PERM(NVERTS)
+INTEGER, ALLOCATABLE :: PERM(:), PERM_COPY(:)
 INTEGER :: I, RESULT
 
+ALLOCATE(PERM(NVERTS), PERM_COPY(NVERTS))
 DO I = 1, NVERTS
    PERM(I) = I
    VERT_UNIQUE(I) = I
 ENDDO
-CALL MAKE_PERMUTATION_ARRAY(VERTS, PERM, NVERTS, 1, NVERTS)
+CALL MAKE_PERMUTATION_ARRAY(VERTS, PERM, PERM_COPY, NVERTS, 1, NVERTS)
 
 DO I = 1, NVERTS - 1
    CALL COMPARE_VERTS(VERTS, NVERTS, PERM(I), PERM(I+1), RESULT)
    IF (RESULT == 0) VERT_UNIQUE(PERM(I+1)) = VERT_UNIQUE(PERM(I))
 END DO
+DEALLOCATE(PERM, PERM_COPY)
 
 END SUBROUTINE MAKE_UNIQUE_VERT_ARRAY
 
@@ -5449,13 +5453,12 @@ END SUBROUTINE COMPARE_VERTS
 ! sort a vertex array in increasing order and store the order in a permutation array
 ! PERM(1) is the 1st vertex, PERM(2) is the 2nd and so on
 
-RECURSIVE SUBROUTINE MAKE_PERMUTATION_ARRAY(VERTS, PERM, NVERTS, FIRST, LAST)
+RECURSIVE SUBROUTINE MAKE_PERMUTATION_ARRAY(VERTS, PERM, PERM_COPY, NVERTS, FIRST, LAST)
 INTEGER, INTENT(IN) :: NVERTS
 REAL(FB), INTENT(IN) :: VERTS(3*NVERTS)
-INTEGER, INTENT(INOUT) :: PERM(NVERTS)
+INTEGER, INTENT(INOUT) :: PERM(NVERTS), PERM_COPY(NVERTS)
 INTEGER, INTENT(IN) :: FIRST, LAST
-INTEGER :: PERM_COPY(NVERTS)
-INTEGER RESULT
+INTEGER :: RESULT
 
 INTEGER :: MID, I, I1, I2, IP1, IP2, N, N1, N2
 
@@ -5467,8 +5470,8 @@ IF (FIRST .EQ. LAST)RETURN  ! only one element in list so don't need to sort
 
 MID = (FIRST + LAST)/2
 
-CALL MAKE_PERMUTATION_ARRAY(VERTS, PERM, NVERTS, FIRST,   MID)  ! sort first half of list
-CALL MAKE_PERMUTATION_ARRAY(VERTS, PERM, NVERTS, MID+1,   LAST) ! sort 2nd half of list
+CALL MAKE_PERMUTATION_ARRAY(VERTS, PERM, PERM_COPY, NVERTS, FIRST,   MID)  ! sort first half of list
+CALL MAKE_PERMUTATION_ARRAY(VERTS, PERM, PERM_COPY, NVERTS, MID+1,   LAST) ! sort 2nd half of list
 
 ! combine two lists into one
 I1 = 1
@@ -5590,6 +5593,8 @@ INTEGER  :: N_SPCELLS_TO_BLOCK
 
 ! Per-mesh pending flag for iterative refinement-interface blocking re-scan:
 LOGICAL, ALLOCATABLE, DIMENSION(:) :: FM_PENDING_BLOCK_SCAN
+! Cut-cells blocked in the current pass of the interface blocking, on the meshes and mesh copies of this process:
+INTEGER :: N_CC_BLOCKED_PASS
 
 ! Wet surface edges intersection with Cartesian cells data structure:
 TYPE BODINT_CELL_EDGE_TYPE
@@ -5894,7 +5899,7 @@ SUBROUTINE EXCHANGE_CC_BLOCKED_LISTS
    USE MPI_F08
 
    ! Local Variables:
-   INTEGER :: NM,NOM,N,IERR
+   INTEGER :: NM,NOM,N,IERR,RANK_SENT
    TYPE (MPI_REQUEST), ALLOCATABLE, DIMENSION(:) :: REQ0,REQ0DUM
    INTEGER :: N_REQ0
    LOGICAL :: PROCESS_SENDREC
@@ -5902,10 +5907,11 @@ SUBROUTINE EXCHANGE_CC_BLOCKED_LISTS
    ! MPI Exchange:
    IF (N_MPI_PROCESSES>1) THEN
       ALLOCATE(REQ0(NMESHES)); N_REQ0 = 0
-      ! Exchange number of cut-cells information to be exchanged between MESH and OMESHES:
+      ! Exchange number of cut-cells information to be exchanged between MESH and OMESHES. The data of a mesh is sent
+      ! once to each process that owns one or more of its neighbors.
       ! Receive from neighbors:
       DO NM=1,NMESHES
-         DO NOM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
+         LOCAL_MESH_LOOP_1: DO NOM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             PROCESS_SENDREC = .FALSE.
             DO N=1,MESHES(NM)%N_NEIGHBORING_MESHES
                IF (NOM==MESHES(NM)%NEIGHBORING_MESH(N)) PROCESS_SENDREC = .TRUE.
@@ -5913,12 +5919,15 @@ SUBROUTINE EXCHANGE_CC_BLOCKED_LISTS
             IF (N_MPI_PROCESSES>1 .AND. NM/=NOM .AND. PROCESS(NM)/=MY_RANK  .AND. PROCESS_SENDREC) THEN
                N_REQ0 = N_REQ0 + 1; CALL CHECK_REQ0_SIZE
                CALL MPI_IRECV(MESHES(NM)%N_CC_BLOCKED,1,MPI_INTEGER,PROCESS(NM),NM,MPI_COMM_WORLD,REQ0(N_REQ0),IERR)
+               EXIT LOCAL_MESH_LOOP_1
             ENDIF
-         ENDDO
+         ENDDO LOCAL_MESH_LOOP_1
       ENDDO
-      ! Send to neighbors:
+      ! Send to neighbors. The meshes of a process are consecutive, RANK_SENT is the last process NM was sent to.
       DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
+         RANK_SENT = -1
          DO NOM=1,NMESHES
+            IF (PROCESS(NOM)==RANK_SENT) CYCLE
             PROCESS_SENDREC = .FALSE.
             DO N=1,MESHES(NOM)%N_NEIGHBORING_MESHES
                IF (NM==MESHES(NOM)%NEIGHBORING_MESH(N)) PROCESS_SENDREC = .TRUE.
@@ -5926,6 +5935,7 @@ SUBROUTINE EXCHANGE_CC_BLOCKED_LISTS
             IF (N_MPI_PROCESSES>1 .AND. NM/=NOM .AND. PROCESS(NOM)/=MY_RANK  .AND. PROCESS_SENDREC) THEN
                N_REQ0 = N_REQ0 + 1; CALL CHECK_REQ0_SIZE
                CALL MPI_ISEND(MESHES(NM)%N_CC_BLOCKED,1,MPI_INTEGER,PROCESS(NOM),NM,MPI_COMM_WORLD,REQ0(N_REQ0),IERR)
+               RANK_SENT = PROCESS(NOM)
             ENDIF
          ENDDO
       ENDDO
@@ -5946,24 +5956,27 @@ SUBROUTINE EXCHANGE_CC_BLOCKED_LISTS
       ! Receive from neighbors:
       N_REQ0 = 0
       DO NM=1,NMESHES
-         DO NOM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
+         LOCAL_MESH_LOOP_2: DO NOM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             PROCESS_SENDREC = .FALSE.
             DO N=1,MESHES(NM)%N_NEIGHBORING_MESHES
                IF (NOM==MESHES(NM)%NEIGHBORING_MESH(N) .AND. MESHES(NM)%N_CC_BLOCKED>0) PROCESS_SENDREC=.TRUE.
             ENDDO
             IF (N_MPI_PROCESSES>1 .AND. NM/=NOM .AND. PROCESS(NM)/=MY_RANK  .AND. PROCESS_SENDREC) THEN
-            N_REQ0 = N_REQ0 + 1; CALL CHECK_REQ0_SIZE
-            CALL MPI_IRECV(MESHES(NM)%XYZ_CC_BLOCKED(1,1),3*MESHES(NM)%N_CC_BLOCKED,&
-                           MPI_DOUBLE_PRECISION,PROCESS(NM),NM,MPI_COMM_WORLD,REQ0(N_REQ0),IERR)
-            N_REQ0 = N_REQ0 + 1; CALL CHECK_REQ0_SIZE
-            CALL MPI_IRECV(MESHES(NM)%JBT_CC_BLOCKED(1,1),4*MESHES(NM)%N_CC_BLOCKED,&
-                           MPI_INTEGER,PROCESS(NM),NM,MPI_COMM_WORLD,REQ0(N_REQ0),IERR)
+               N_REQ0 = N_REQ0 + 1; CALL CHECK_REQ0_SIZE
+               CALL MPI_IRECV(MESHES(NM)%XYZ_CC_BLOCKED(1,1),3*MESHES(NM)%N_CC_BLOCKED,&
+                              MPI_DOUBLE_PRECISION,PROCESS(NM),NM,MPI_COMM_WORLD,REQ0(N_REQ0),IERR)
+               N_REQ0 = N_REQ0 + 1; CALL CHECK_REQ0_SIZE
+               CALL MPI_IRECV(MESHES(NM)%JBT_CC_BLOCKED(1,1),4*MESHES(NM)%N_CC_BLOCKED,&
+                              MPI_INTEGER,PROCESS(NM),NM,MPI_COMM_WORLD,REQ0(N_REQ0),IERR)
+               EXIT LOCAL_MESH_LOOP_2
             ENDIF
-         ENDDO
+         ENDDO LOCAL_MESH_LOOP_2
       ENDDO
       ! Send to neighbors:
       DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
+         RANK_SENT = -1
          DO NOM=1,NMESHES
+            IF (PROCESS(NOM)==RANK_SENT) CYCLE
             PROCESS_SENDREC = .FALSE.
             DO N=1,MESHES(NOM)%N_NEIGHBORING_MESHES
                IF (NM==MESHES(NOM)%NEIGHBORING_MESH(N) .AND. MESHES(NM)%N_CC_BLOCKED>0) PROCESS_SENDREC=.TRUE.
@@ -5975,6 +5988,7 @@ SUBROUTINE EXCHANGE_CC_BLOCKED_LISTS
                N_REQ0 = N_REQ0 + 1; CALL CHECK_REQ0_SIZE
                CALL MPI_ISEND(MESHES(NM)%JBT_CC_BLOCKED(1,1),4*MESHES(NM)%N_CC_BLOCKED,&
                               MPI_INTEGER,PROCESS(NOM),NM,MPI_COMM_WORLD,REQ0(N_REQ0),IERR)
+               RANK_SENT = PROCESS(NOM)
             ENDIF
          ENDDO
       ENDDO
@@ -6487,9 +6501,9 @@ DO KKK=1,3
             ! Use cut-face with closest centroid to POS:
             DO JCF22=1,MESHES(NOM)%CUT_FACE(ICF2)%NFACE
                IF (ICF_EXCLUDE==ICF2 .AND. IFACE_EXCLUDE==JCF22) CYCLE
-               DIST2 = (POS(IAXIS) - MESHES(NOM)%CUT_FACE(ICF2)%XYZCEN(IAXIS,JCF22))**2._EB + &
-                       (POS(JAXIS) - MESHES(NOM)%CUT_FACE(ICF2)%XYZCEN(JAXIS,JCF22))**2._EB + &
-                       (POS(KAXIS) - MESHES(NOM)%CUT_FACE(ICF2)%XYZCEN(KAXIS,JCF22))**2._EB
+               DIST2 = (POS(IAXIS) - MESHES(NOM)%CUT_FACE(ICF2)%XYZCEN(IAXIS,JCF22))**2 + &
+                       (POS(JAXIS) - MESHES(NOM)%CUT_FACE(ICF2)%XYZCEN(JAXIS,JCF22))**2 + &
+                       (POS(KAXIS) - MESHES(NOM)%CUT_FACE(ICF2)%XYZCEN(KAXIS,JCF22))**2
                ! Candidate donor GEOMETRY triangle normal, SIGNED-aligned with the back triangle normal.
                ALIGN = -2._EB
                IF (USE_ORIENT) THEN
@@ -12405,6 +12419,7 @@ IF (N_READY > 0) THEN
    CALL CC_GRID_ACCUMULATE_BLOCKED_INB_AREA_OLD(NM,GEOM_AREA_SURF_OLD)
    CALL BLOCK_SMALL_UNLINKED_CUTCELLS(NM,NBLKCELLS)
    CALL GET_CC_FACE_CELL_LIST_INFO(NM,PHASE=2)
+   N_CC_BLOCKED_PASS = N_CC_BLOCKED_PASS + NBLKCELLS
 ENDIF
 
 CALL DEFINE_XYZFACE_CELL(NM,ALLOC_FLG=.FALSE.,ISTR=ISTR,IEND=IEND,JSTR=JSTR,JEND=JEND,KSTR=KSTR,KEND=KEND)
@@ -12414,11 +12429,14 @@ SUBROUTINE CC_GRID_CVS_EXCHANGE_AND_REBUILD_BLOCKS(CC_COMPUTE_MESH,ISTR,IEND,JST
 INTEGER, INTENT(INOUT) :: ISTR, IEND, JSTR, JEND, KSTR, KEND
 LOGICAL, INTENT(IN), DIMENSION(:) :: CC_COMPUTE_MESH
 REAL(EB), ALLOCATABLE, INTENT(INOUT), DIMENSION(:,:) :: GEOM_AREA_SURF_OLD
-INTEGER :: NM,IDIM
+INTEGER :: NM,IERR
 
 ! Both sides of a coarse/fine interface must see the same wall: a coarse cell over a blocked fine footprint is
 ! blocked, and the fine cells under a blocked coarse cell (the interface blocking, without a small-cell reblock).
-DO IDIM=1,MAX_DIM
+! A cell blocked in one pass reaches the copies of its mesh and the neighboring meshes in the next one, where it
+! can block other cells: the passes are repeated until no process blocks a cell.
+N_CC_BLOCKED_PASS = 1
+BLOCK_PASS_LOOP: DO WHILE (N_CC_BLOCKED_PASS>0)
    CALL EXCHANGE_CC_NOADVANCE_INFO
    CALL APPLY_OWN_BLOCKED_TO_REPLICAS(CC_COMPUTE_MESH)
    CALL ADD_NEIGHBOR_BLOCKED_CELLS(CC_COMPUTE_MESH,ISTR,IEND,JSTR,JEND,KSTR,KEND)
@@ -12430,10 +12448,12 @@ DO IDIM=1,MAX_DIM
       ENDDO
    ENDDO
    CALL TAG_CC_BLOCKING_REFINEMENT
+   N_CC_BLOCKED_PASS = 0
    DO NM=1,NMESHES
       CALL CC_GRID_CVS_REBUILD_MESH_AFTER_BLOCK_TAGS(NM,CC_COMPUTE_MESH,ISTR,IEND,JSTR,JEND,KSTR,KEND,GEOM_AREA_SURF_OLD,.FALSE.)
    ENDDO
-ENDDO
+   CALL MPI_ALLREDUCE(MPI_IN_PLACE,N_CC_BLOCKED_PASS,1,MPI_INTEGER,MPI_SUM,MPI_COMM_WORLD,IERR)
+ENDDO BLOCK_PASS_LOOP
 END SUBROUTINE CC_GRID_CVS_EXCHANGE_AND_REBUILD_BLOCKS
 
 LOGICAL FUNCTION CC_GRID_SHOULD_PROCESS_MESH(NM,CC_COMPUTE_MESH)
@@ -14270,9 +14290,9 @@ INTEGER :: SURF_INDEX, IERR, NCUTFACE_INB, N_SPCELLCF_TOT, N_SPCELL_TOT
 INTEGER :: SEG(NOD1:NOD2)
 REAL(EB) :: SLEN_GEOM, AREA_GEOM, VOLUME_GEOM, SLEN, DV(MAX_DIM), XYZCEN_GEOM(MAX_DIM), &
             DM_XYZCEN(MAX_DIM), CCGP_XYZCEN(MAX_DIM), DM_XYZCEN_AUX(MAX_DIM), CCGP_XYZCEN_AUX(MAX_DIM)
-REAL(EB) :: CF_AREA_INB=0._EB, CF_AREA_INB_AUX=0._EB
-REAL(EB) :: CC_VOLUME_INB=0._EB, DM_VOLUME=0._EB, GP_VOLUME=0._EB, &
-            CC_VOLUME_INB_AUX=0._EB, DM_VOLUME_AUX=0._EB, GP_VOLUME_AUX=0._EB
+REAL(EB) :: CF_AREA_INB, CF_AREA_INB_AUX
+REAL(EB) :: CC_VOLUME_INB, DM_VOLUME, GP_VOLUME, &
+            CC_VOLUME_INB_AUX, DM_VOLUME_AUX, GP_VOLUME_AUX
 REAL(EB), ALLOCATABLE, DIMENSION(:) :: GEOM_AREA_SURF
 INTEGER, ALLOCATABLE, DIMENSION(:) :: GEOM_SURF
 TYPE(CFACE_TYPE), POINTER :: CFA
@@ -14286,7 +14306,7 @@ CCVERBOSE_COND : IF(GET_CUTCELLS_VERBOSE) THEN
          SEG(NOD1:NOD2)  = GEOMETRY(IG)%EDGES(NOD1:NOD2,IEDGE)
          DV(IAXIS:KAXIS) = GEOMETRY(IG)%VERTS(MAX_DIM*(SEG(NOD2)-1)+1:MAX_DIM*SEG(NOD2)) - &
                            GEOMETRY(IG)%VERTS(MAX_DIM*(SEG(NOD1)-1)+1:MAX_DIM*SEG(NOD1))
-         SLEN = SQRT( DV(IAXIS)**2._EB + DV(JAXIS)**2._EB + DV(KAXIS)**2._EB )
+         SLEN = SQRT( DV(IAXIS)**2 + DV(JAXIS)**2 + DV(KAXIS)**2 )
          SLEN_GEOM = SLEN_GEOM + SLEN
       ENDDO
       ! Add to wet surface Areas:
@@ -14300,9 +14320,9 @@ CCVERBOSE_COND : IF(GET_CUTCELLS_VERBOSE) THEN
 
    ! Loop over meshes:
    NCUTFACE_INB = 0
-   CF_AREA_INB=0._EB
-   CC_VOLUME_INB=0._EB
-   GP_VOLUME=0._EB
+   CF_AREA_INB=0._EB; CF_AREA_INB_AUX=0._EB
+   CC_VOLUME_INB=0._EB; DM_VOLUME=0._EB; GP_VOLUME=0._EB
+   CC_VOLUME_INB_AUX=0._EB; DM_VOLUME_AUX=0._EB; GP_VOLUME_AUX=0._EB
    DM_XYZCEN(IAXIS:KAXIS) = 0._EB
    CCGP_XYZCEN(IAXIS:KAXIS) = 0._EB
    TESTS_MESH_LOOP_1 : DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
@@ -14576,7 +14596,7 @@ DO IFACE=1,N_FACE
    ENDIF
    COS_THETA = DOT_PRODUCT(N_UNIT(IAXIS:KAXIS),DN(IAXIS:KAXIS)) / DNMAG
    COS_THETA = MIN(1._EB,MAX(-1._EB,COS_THETA))
-   THETA_DEG = ACOS(COS_THETA) * 180._EB / PI
+   THETA_DEG = ACOS(MIN(1._EB,MAX(-1._EB,COS_THETA))) * 180._EB / PI
    MAX_THETA = MAX(MAX_THETA,THETA_DEG)
 ENDDO
 IF (.NOT.CENTER_INSIDE) THEN
@@ -14640,7 +14660,7 @@ DO IFACE=1,N_FACE
    IF (DNMAG <= TWO_EPSILON_EB) RETURN
    COS_THETA = DOT_PRODUCT(N_UNIT(IAXIS:KAXIS),DN(IAXIS:KAXIS)) / DNMAG
    COS_THETA = MIN(1._EB,MAX(-1._EB,COS_THETA))
-   THETA_DEG = ACOS(COS_THETA) * 180._EB / PI
+   THETA_DEG = ACOS(MIN(1._EB,MAX(-1._EB,COS_THETA))) * 180._EB / PI
    IF (THETA_DEG > CC_CV_THETA_MAX + TWO_EPSILON_EB) RETURN
 ENDDO
 CC_GRID_MEMBER_FACE_SUPPORT_GEOMETRY_IS_STABLE = SUPPORT_NEEDED
@@ -21036,7 +21056,7 @@ LOOP_GEOM : DO IG = 1, N_GEOMETRY
          ! DX = XYZ2 - XYZ1:
          DXYZE(IAXIS:KAXIS) = G%VERTS(MAX_DIM*(WSELEM(NOD2)-1)+1:MAX_DIM*WSELEM(NOD2)) - &
                               G%VERTS(MAX_DIM*(WSELEM(NOD1)-1)+1:MAX_DIM*WSELEM(NOD1))
-         LEDGE = sqrt( DXYZE(IAXIS)**2._EB + DXYZE(JAXIS)**2._EB + DXYZE(KAXIS)**2._EB )
+         LEDGE = sqrt( DXYZE(IAXIS)**2 + DXYZE(JAXIS)**2 + DXYZE(KAXIS)**2 )
 
          G%MAX_LEDGE = MAX(G%MAX_LEDGE,LEDGE)
          G%MIN_LEDGE = MIN(G%MIN_LEDGE,LEDGE)
@@ -22087,7 +22107,7 @@ DO ISEG=1,BODINT_PLANE%NSEGS
        XP2(IAXIS:JAXIS) = BODINT_PLANE%XYZ( (/X2AXIS,X3AXIS/) ,SEG(NOD2))
 
        ! Unit normal versor along x2p (axis directed from NOD2 to NOD1):
-       NMTX2P = SQRT( (XP1(IAXIS)-XP2(IAXIS))**2._EB + (XP1(JAXIS)-XP2(JAXIS))**2._EB )
+       NMTX2P = SQRT( (XP1(IAXIS)-XP2(IAXIS))**2 + (XP1(JAXIS)-XP2(JAXIS))**2 )
        TX2P(IAXIS:JAXIS) = (XP1(IAXIS:JAXIS)-XP2(IAXIS:JAXIS)) * NMTX2P**(-1._EB)
        ! Versor along x3p.
        TX3P(IAXIS:JAXIS) = (/ -TX2P(JAXIS), TX2P(IAXIS) /)
@@ -22106,7 +22126,7 @@ DO ISEG=1,BODINT_PLANE%NSEGS
        ! Normal versor in x3p-x1 direction:
        NX3P1 = TX3P(IAXIS)*NXYZ1(X2AXIS) + TX3P(JAXIS)*NXYZ1(X3AXIS)
        N1(IAXIS:JAXIS) = (/ NX3P1, NXYZ1(X1AXIS) /)
-       NMNL = SQRT( N1(IAXIS)**2._EB + N1(JAXIS)**2._EB )
+       NMNL = SQRT( N1(IAXIS)**2 + N1(JAXIS)**2 )
        N1 = N1 * NMNL**(-1._EB)
 
        ! Centroid of WS elem 2:
@@ -22118,7 +22138,7 @@ DO ISEG=1,BODINT_PLANE%NSEGS
        ! Normal versor in x3p-x1 direction:
        NX3P2 = TX3P(IAXIS)*NXYZ2(X2AXIS) + TX3P(JAXIS)*NXYZ2(X3AXIS)
        N2(IAXIS:JAXIS) = (/ NX3P2, NXYZ2(X1AXIS) /)
-       NMNL = SQRT( N2(IAXIS)**2._EB + N2(JAXIS)**2._EB )
+       NMNL = SQRT( N2(IAXIS)**2 + N2(JAXIS)**2 )
        N2 = N2 * NMNL**(-1._EB)
 
        ! Define points in plane x3p-x1:
@@ -22308,7 +22328,7 @@ DO ISEG=1,BODINT_PLANE%NSEGS
    X2_2 = XYZ2(X2AXIS); X3_2 = XYZ2(X3AXIS)
 
    ! Segment length:
-   SLEN = SQRT( (X2_2-X2_1)**2._EB + (X3_2-X3_1)**2._EB )
+   SLEN = SQRT( (X2_2-X2_1)**2 + (X3_2-X3_1)**2 )
    MEAN_SLEN = MEAN_SLEN + SLEN
 
    ! First node:
@@ -22782,7 +22802,7 @@ IBIN_DO : DO IBIN=ILO_BIN,IHI_BIN
 
    ! Segment tangent unit vector.
    DV12(IAXIS:JAXIS) = XYZ2( (/ X2AXIS, X3AXIS /) ) - XYZ1( (/ X2AXIS, X3AXIS /) )
-   MODTI = SQRT( DV12(IAXIS)**2._EB + DV12(JAXIS)**2._EB )
+   MODTI = SQRT( DV12(IAXIS)**2 + DV12(JAXIS)**2 )
    STANI(IAXIS:JAXIS)  = DV12(IAXIS:JAXIS) * MODTI**(-1._EB)
    NOMLI(IAXIS:JAXIS)  = (/ STANI(JAXIS), -STANI(IAXIS) /)
    ISSEG(LOW_IND:HIGH_IND) = BODINT_PLANE%SEGTYPE(LOW_IND:HIGH_IND,ISEG)
@@ -24042,7 +24062,7 @@ DO ISEG=1,BODINT_PLANE%NSEGS
 
    ! IF (.NOT.DO_QUAD_PRECISION_CUTCELLS) THEN
    ! Segment length:
-   SLEN = SQRT( (X2_2-X2_1)**2._EB + (X3_2-X3_1)**2._EB )
+   SLEN = SQRT( (X2_2-X2_1)**2 + (X3_2-X3_1)**2 )
 
    ! Unit vector along segment:
    STANI(IAXIS:JAXIS) = 1._EB/SLEN * (/ (X2_2-X2_1), (X3_2-X3_1) /)
@@ -24138,7 +24158,7 @@ DO ISEG=1,BODINT_PLANE%NSEGS
 
    ! IF(.NOT.DO_QUAD_PRECISION_CUTCELLS) THEN
    ! Segment length:
-   SLEN = SQRT( (X2_2-X2_1)**2._EB + (X3_2-X3_1)**2._EB )
+   SLEN = SQRT( (X2_2-X2_1)**2 + (X3_2-X3_1)**2 )
    ! Unit vector along segment:
    STANI(IAXIS:JAXIS) = (/ (X2_2-X2_1), (X3_2-X3_1) /)*SLEN**(-1._EB)
    ! ELSE
@@ -24297,7 +24317,7 @@ SEGS_LOOP : DO ISEG=1,BODINT_PLANE%NSEGS
    X2_2 = XYZ2(X2AXIS); X3_2 = XYZ2(X3AXIS)
 
    ! Normal out:
-   SLEN = SQRT( (X2_2-X2_1)**2._EB + (X3_2-X3_1)**2._EB )
+   SLEN = SQRT( (X2_2-X2_1)**2 + (X3_2-X3_1)**2 )
    STANI(IAXIS:JAXIS) = (/ (X2_2-X2_1), (X3_2-X3_1) /)*SLEN**(-1._EB)
    SNORI(IAXIS:JAXIS) = (/ STANI(JAXIS), -STANI(IAXIS) /)
 
@@ -24880,7 +24900,7 @@ IF(ABS(NVEC(IAXIS)) > ABS(NVEC(JAXIS))) THEN ! Do X2 ray
 
          ! Segment tangent unit vector.
          DV12(IAXIS:JAXIS) = XYZ2( (/ X2AXIS, X3AXIS /) ) - XYZ1( (/ X2AXIS, X3AXIS /) )
-         MODTI = SQRT( DV12(IAXIS)**2._EB + DV12(JAXIS)**2._EB )
+         MODTI = SQRT( DV12(IAXIS)**2 + DV12(JAXIS)**2 )
          STANI(IAXIS:JAXIS)  = DV12(IAXIS:JAXIS) * MODTI**(-1._EB)
          NOMLI(IAXIS:JAXIS)  = (/ STANI(JAXIS), -STANI(IAXIS) /)
          ISSEG(LOW_IND:HIGH_IND) = BODINT_PLANE2%SEGTYPE(LOW_IND:HIGH_IND,ISEG)
@@ -24997,7 +25017,7 @@ ELSE ! Do X3 ray
 
          ! Segment tangent unit vector.
          DV12(IAXIS:JAXIS) = XYZ2( (/ X2AXIS, X3AXIS /) ) - XYZ1( (/ X2AXIS, X3AXIS /) )
-         MODTI = SQRT( DV12(IAXIS)**2._EB + DV12(JAXIS)**2._EB )
+         MODTI = SQRT( DV12(IAXIS)**2 + DV12(JAXIS)**2 )
          STANI(IAXIS:JAXIS)  = DV12(IAXIS:JAXIS) * MODTI**(-1._EB)
          NOMLI(IAXIS:JAXIS)  = (/ STANI(JAXIS), -STANI(IAXIS) /)
          ISSEG(LOW_IND:HIGH_IND) = BODINT_PLANE2%SEGTYPE(LOW_IND:HIGH_IND,ISEG)
@@ -26115,7 +26135,7 @@ IBNDINT_LOOP : DO IBNDINT=BNDINT_LOW,BNDINT_HIGH ! 1,2 refers to block boundary 
                 INXAREA(JAXIS,ICF) = 0._EB
                 INXAREA(KAXIS,ICF) = 0._EB
                 ! dot(e1,nc)*int(x1^2)dA, where x=x1face(ii) constant and nc=e1:
-                INXSQAREA(IAXIS,ICF) = 1._EB * X1FACE(II)**2._EB * AREA
+                INXSQAREA(IAXIS,ICF) = 1._EB * X1FACE(II)**2 * AREA
                 ! dot(e2,nc)*int(x2^2)dA, where nc=e1 => dot(e2,nc)=0:
                 INXSQAREA(JAXIS,ICF) = 0._EB
                 ! dot(e3,nc)*int(x3^2)dA, where nc=e1 => dot(e3,nc)=0:
@@ -26227,7 +26247,7 @@ IBNDINT_LOOP : DO IBNDINT=BNDINT_LOW,BNDINT_HIGH ! 1,2 refers to block boundary 
                    XYC1(1:2) = (/ XYZVERT(X2AXIS,CFE(II2)), XYZVERT(X3AXIS,CFE(II2)) /)
                    DO COUNT=2,NP2+1
                       XYC2(1:2) = (/ XYZVERT(X2AXIS,CFELEM(COUNT,ICF2)), XYZVERT(X3AXIS,CFELEM(COUNT,ICF2)) /)
-                      D12 = SQRT( (XYC1(1)-XYC2(1))**2._EB + (XYC1(2)-XYC2(2))**2._EB )
+                      D12 = SQRT( (XYC1(1)-XYC2(1))**2 + (XYC1(2)-XYC2(2))**2 )
                       IF( D12 < DIST12 ) THEN
                          DIST12 = D12
                          ILOC = COUNT
@@ -26626,9 +26646,9 @@ IBNDINT_LOOP : DO IBNDINT=BNDINT_LOW,BNDINT_HIGH ! 1,2 refers to block boundary 
                    DO INOD=1,4
                       INOD1=NODC1(INOD) ! [ 1 2 1 2 ]
                       INOD2=NODC2(INOD) ! [ 1 2 2 1]
-                      DIFF(INOD) = SQRT((XYZ_SEG1(IAXIS,INOD1)-XYZ_SEG2(IAXIS,INOD2))**2._EB + &
-                                        (XYZ_SEG1(JAXIS,INOD1)-XYZ_SEG2(JAXIS,INOD2))**2._EB + &
-                                        (XYZ_SEG1(KAXIS,INOD1)-XYZ_SEG2(KAXIS,INOD2))**2._EB ) < GEOMEPS
+                      DIFF(INOD) = SQRT((XYZ_SEG1(IAXIS,INOD1)-XYZ_SEG2(IAXIS,INOD2))**2 + &
+                                        (XYZ_SEG1(JAXIS,INOD1)-XYZ_SEG2(JAXIS,INOD2))**2 + &
+                                        (XYZ_SEG1(KAXIS,INOD1)-XYZ_SEG2(KAXIS,INOD2))**2 ) < GEOMEPS
                    ENDDO
                    IF(DIFF(1) .AND. DIFF(2)) SEG_FLAG(ISEG)=.TRUE. ! Nodes of two segs coincide, its a GASPHASE segment.
                    IF(DIFF(3) .AND. DIFF(4)) SEG_FLAG(ISEG)=.TRUE. ! Nodes of two segs coincide, its a GASPHASE segment.
@@ -26824,7 +26844,7 @@ IBNDINT_LOOP : DO IBNDINT=BNDINT_LOW,BNDINT_HIGH ! 1,2 refers to block boundary 
                    AREA = AREA + ( XY(IAXIS,II2) * XY(JAXIS,II2+1) - &
                                    XY(JAXIS,II2) * XY(IAXIS,II2+1) )
                 ENDDO
-                IF (ABS(AREA) < GEOMEPS**2._EB) THEN
+                IF (ABS(AREA) < GEOMEPS**2) THEN
                    CFELEM(:,COUNT) = CC_UNDEFINED
                    COUNT = COUNT - 1
                 ENDIF
@@ -27378,7 +27398,7 @@ IBNDINT_LOOP : DO IBNDINT=BNDINT_LOW,BNDINT_HIGH ! 1,2 refers to block boundary 
             ! dot(i,nc)*int(x)dA, where nc=j => dot(i,nc)=0:
             CF%INXAREA(NFACE)   =   XFACE(I)*CF%AREA(NFACE)
             ! dot(i,nc)*int(x^2)dA, where nc=j => dot(i,nc)=0:
-            CF%INXSQAREA(NFACE) =   XFACE(I)**2._EB*CF%AREA(NFACE)
+            CF%INXSQAREA(NFACE) =   XFACE(I)**2*CF%AREA(NFACE)
             ! dot(j,nc)*int(y^2)dA, where y=yface(J) constant nc=j:
             CF%JNYSQAREA(NFACE) = 0._EB
             ! dot(k,nc)*int(z^2)dA, where nc=j => dot(k,nc)=0:
@@ -27458,7 +27478,7 @@ IBNDINT_LOOP : DO IBNDINT=BNDINT_LOW,BNDINT_HIGH ! 1,2 refers to block boundary 
             ! dot(i,nc)*int(x^2)dA, where nc=j => dot(i,nc)=0:
             CF%INXSQAREA(NFACE) = 0._EB
             ! dot(j,nc)*int(y^2)dA, where y=yface(J) constant nc=j:
-            CF%JNYSQAREA(NFACE) = YFACE(J)**2._EB*CF%AREA(NFACE)
+            CF%JNYSQAREA(NFACE) = YFACE(J)**2*CF%AREA(NFACE)
             ! dot(k,nc)*int(z^2)dA, where nc=j => dot(k,nc)=0:
             CF%KNZSQAREA(NFACE) = 0._EB
          ENDDO
@@ -27538,7 +27558,7 @@ IBNDINT_LOOP : DO IBNDINT=BNDINT_LOW,BNDINT_HIGH ! 1,2 refers to block boundary 
             ! dot(j,nc)*int(y^2)dA, where y=yface(J) constant nc=j:
             CF%JNYSQAREA(NFACE) = 0._EB
             ! dot(k,nc)*int(z^2)dA, where nc=j => dot(k,nc)=0:
-            CF%KNZSQAREA(NFACE) = ZFACE(K)**2._EB*CF%AREA(NFACE)
+            CF%KNZSQAREA(NFACE) = ZFACE(K)**2*CF%AREA(NFACE)
          ENDDO
       ENDDO
    ENDDO
@@ -28034,7 +28054,7 @@ GEOM_LOOP : DO IG=1,N_GEOMETRY
       ! IF(.NOT.DO_QUAD_PRECISION_CUTCELLS) THEN
       ! Edge length and tangent unit vector:
       DV(IAXIS:KAXIS) = XYZ2(IAXIS:KAXIS) - XYZ1(IAXIS:KAXIS)
-      SLEN = SQRT( DV(IAXIS)**2._EB + DV(JAXIS)**2._EB + DV(KAXIS)**2._EB ) ! Segment length.
+      SLEN = SQRT( DV(IAXIS)**2 + DV(JAXIS)**2 + DV(KAXIS)**2 ) ! Segment length.
       STANI(IAXIS:KAXIS) = DV(IAXIS:KAXIS) * SLEN**(-1._EB)                 ! Segment tangent versor.
       ! ELSE
       !    ! Edge length and tangent unit vector:
@@ -29393,7 +29413,7 @@ DO K=KLO,KHI
                CROSSV(JAXIS) = VC1(KAXIS)*V12(IAXIS) - VC1(IAXIS)*V12(KAXIS)
                CROSSV(KAXIS) = VC1(IAXIS)*V12(JAXIS) - VC1(JAXIS)*V12(IAXIS)
 
-               AREAI = 0.5_EB * SQRT( CROSSV(IAXIS)**2._EB + CROSSV(JAXIS)**2._EB + CROSSV(KAXIS)**2._EB )
+               AREAI = 0.5_EB * SQRT( CROSSV(IAXIS)**2 + CROSSV(JAXIS)**2 + CROSSV(KAXIS)**2 )
                AREA  = AREA + AREAI
                ACEN(IAXIS:KAXIS)  = ACEN(IAXIS:KAXIS) + AREAI * XCENI(IAXIS:KAXIS)
                ! volume computation variables:
@@ -29404,7 +29424,7 @@ DO K=KLO,KHI
                INXAREA = INXAREA + NORMTRI(IAXIS)*XCENI(IAXIS)*AREAI ! Single Gauss pt integration.
                ! dot(i,nc) int(x^2)dA, dot(j,nc) int(y^2)dA, dot(k,nc) int(z^2)dA
                DO IX=IAXIS,KAXIS
-                  INT2 = (XC1(IX)**2._EB + XC2(IX)**2._EB + X12(IX)**2._EB) / 3._EB
+                  INT2 = (XC1(IX)**2 + XC2(IX)**2 + X12(IX)**2) / 3._EB
                   SQAREA(IX) = SQAREA(IX) + NORMTRI(IX)*INT2*AREAI  ! Midpoint rule.
                ENDDO
             ENDDO
@@ -29422,7 +29442,7 @@ DO K=KLO,KHI
             CROSSV(JAXIS) = VC1(KAXIS)*V12(IAXIS) - VC1(IAXIS)*V12(KAXIS)
             CROSSV(KAXIS) = VC1(IAXIS)*V12(JAXIS) - VC1(JAXIS)*V12(IAXIS)
 
-            AREAI = 0.5_EB * SQRT( CROSSV(IAXIS)**2._EB + CROSSV(JAXIS)**2._EB + CROSSV(KAXIS)**2._EB )
+            AREAI = 0.5_EB * SQRT( CROSSV(IAXIS)**2 + CROSSV(JAXIS)**2 + CROSSV(KAXIS)**2 )
             AREA  = AREA + AREAI
             ACEN(IAXIS:KAXIS)  = (ACEN(IAXIS:KAXIS) + AREAI * XCENI(IAXIS:KAXIS))/AREA
             ! volume computation variables:
@@ -29433,7 +29453,7 @@ DO K=KLO,KHI
             INXAREA = INXAREA + NORMTRI(IAXIS)*XCENI(IAXIS)*AREAI ! Single Gauss pt integration.
             ! dot(i,nc) int(x^2)dA, dot(j,nc) int(y^2)dA, dot(k,nc) int(z^2)dA
             DO IX=IAXIS,KAXIS
-               INT2 = (XC1(IX)**2._EB + XC2(IX)**2._EB + X12(IX)**2._EB) / 3._EB
+               INT2 = (XC1(IX)**2 + XC2(IX)**2 + X12(IX)**2) / 3._EB
                SQAREA(IX) = SQAREA(IX) + NORMTRI(IX)*INT2*AREAI  ! Midpoint rule.
             ENDDO
             CF%AREA(NCF)               = AREA
@@ -29771,7 +29791,7 @@ DO K=KLO,KHI
                CALL CROSS_PRODUCT(NORMTRI,D12,D23)
             ENDIF
             NNORM                = NORM2(NORMTRI)
-            IF (NNORM < 2._EB*GEOMEPS**2._EB) CYCLE
+            IF (NNORM < 2._EB*GEOMEPS**2) CYCLE
             NORMTRI(IAXIS:KAXIS) = NORMTRI(IAXIS:KAXIS) / NNORM
 
             ! First test if INB face is on Cartesian face and pointing
@@ -29811,7 +29831,7 @@ DO K=KLO,KHI
             ! dot(i,nc) int(x^2)dA, dot(j,nc) int(y^2)dA, dot(k,nc) int(z^2)dA
             SQAREA(IAXIS:KAXIS) = 0._EB
             DO IX=IAXIS,KAXIS
-                INT2 = (XC1(IX)**2._EB + XC2(IX)**2._EB + X12(IX)**2._EB) / 3._EB
+                INT2 = (XC1(IX)**2 + XC2(IX)**2 + X12(IX)**2) / 3._EB
                 SQAREA(IX) = SQAREA(IX) + NORMTRI(IX)*INT2*AREA  ! Midpoint rule.
             ENDDO
 
@@ -30564,8 +30584,8 @@ DO K=KLO,KHI
                XYZLH(IAXIS:KAXIS,NOD4,HIGH_IND)= (/ XFACE(IED+1), YFACE(JED  ), ZFACE(KED+1) /)
 
                AREAI    = DYCELL(J) * DZCELL(K)
-               AREAVARSI(1:MAX_DIM+1,LOW_IND) =(/-XFACE(IED  )*AREAI, -XFACE(IED  )**2._EB*AREAI, 0._EB, 0._EB /)
-               AREAVARSI(1:MAX_DIM+1,HIGH_IND)=(/ XFACE(IED+1)*AREAI,  XFACE(IED+1)**2._EB*AREAI, 0._EB, 0._EB /)
+               AREAVARSI(1:MAX_DIM+1,LOW_IND) =(/-XFACE(IED  )*AREAI, -XFACE(IED  )**2*AREAI, 0._EB, 0._EB /)
+               AREAVARSI(1:MAX_DIM+1,HIGH_IND)=(/ XFACE(IED+1)*AREAI,  XFACE(IED+1)**2*AREAI, 0._EB, 0._EB /)
             CASE(JAXIS)
 
                XYZLH(IAXIS:KAXIS,NOD1,LOW_IND) = (/ XFACE(IED  ), YFACE(JED  ), ZFACE(KED  ) /)
@@ -30579,8 +30599,8 @@ DO K=KLO,KHI
                XYZLH(IAXIS:KAXIS,NOD4,HIGH_IND)= (/ XFACE(IED+1), YFACE(JED+1), ZFACE(KED  ) /)
 
                AREAI    = DXCELL(I) * DZCELL(K)
-               AREAVARSI(1:MAX_DIM+1,LOW_IND) =(/ 0._EB, 0._EB, -YFACE(JED  )**2._EB*AREAI, 0._EB /)
-               AREAVARSI(1:MAX_DIM+1,HIGH_IND)=(/ 0._EB, 0._EB,  YFACE(JED+1)**2._EB*AREAI, 0._EB /)
+               AREAVARSI(1:MAX_DIM+1,LOW_IND) =(/ 0._EB, 0._EB, -YFACE(JED  )**2*AREAI, 0._EB /)
+               AREAVARSI(1:MAX_DIM+1,HIGH_IND)=(/ 0._EB, 0._EB,  YFACE(JED+1)**2*AREAI, 0._EB /)
             CASE(KAXIS)
 
                XYZLH(IAXIS:KAXIS,NOD1,LOW_IND) = (/ XFACE(IED  ), YFACE(JED  ), ZFACE(KED  ) /)
@@ -30594,8 +30614,8 @@ DO K=KLO,KHI
                XYZLH(IAXIS:KAXIS,NOD4,HIGH_IND)= (/ XFACE(IED  ), YFACE(JED+1), ZFACE(KED+1) /)
 
                AREAI    = DXCELL(I) * DYCELL(J)
-               AREAVARSI(1:MAX_DIM+1,LOW_IND) =(/ 0._EB, 0._EB, 0._EB, -ZFACE(KED  )**2._EB*AREAI /)
-               AREAVARSI(1:MAX_DIM+1,HIGH_IND)=(/ 0._EB, 0._EB, 0._EB,  ZFACE(KED+1)**2._EB*AREAI /)
+               AREAVARSI(1:MAX_DIM+1,LOW_IND) =(/ 0._EB, 0._EB, 0._EB, -ZFACE(KED  )**2*AREAI /)
+               AREAVARSI(1:MAX_DIM+1,HIGH_IND)=(/ 0._EB, 0._EB, 0._EB,  ZFACE(KED+1)**2*AREAI /)
             END SELECT
 
             CEI_AXIS(LOW_IND:HIGH_IND) = IDCF_XYZ(LOW_IND:HIGH_IND,MYAXIS)
@@ -31898,7 +31918,7 @@ REAL(EB),  ALLOCATABLE, DIMENSION(:,:) :: XYVERT_AUX
 INLIST = .FALSE.
 DO INOD=1,NVERT
    DV(IAXIS:JAXIS) = XP(IAXIS:JAXIS) - XYVERT(IAXIS:JAXIS,INOD)
-   DVNORM = SQRT( DV(IAXIS)**2._EB + DV(JAXIS)**2._EB )
+   DVNORM = SQRT( DV(IAXIS)**2 + DV(JAXIS)**2 )
    IF ( DVNORM < GEOMEPS ) THEN
       INLIST = .TRUE.
       EXIT
@@ -32604,7 +32624,7 @@ INTGC_FLG_LOOP : DO INTGC_FLG=LOW_IND,HIGH_IND
                   ! INXAREA, INXQAREA,JNYSQAREA,KNZSQAREA:
                   INXAREA(IAXIS,1)   = 1._EB * X1FACE(II) * AREA(1)
                   ! dot(e1,nc)*int(x1^2)dA, where x=x1face(ii) constant and nc=e1:
-                  INXSQAREA(IAXIS,1) = 1._EB * X1FACE(II)**2._EB * AREA(1)
+                  INXSQAREA(IAXIS,1) = 1._EB * X1FACE(II)**2 * AREA(1)
 
                   ! This is a new cut-face, allocate space:
                   NCUTFACE = MESHES(NM)%N_CUTFACE_MESH + MESHES(NM)%N_GCCUTFACE_MESH + 1
@@ -32710,7 +32730,7 @@ INTGC_FLG_LOOP : DO INTGC_FLG=LOW_IND,HIGH_IND
                      ! INXAREA, INXQAREA,JNYSQAREA,KNZSQAREA:
                      INXAREA(IAXIS,NFACE)   = 1._EB * XFACE(I-2+LOHI) * AREA(NFACE)
                      ! dot(e1,nc)*int(x1^2)dA, where x=x1face(ii) constant and nc=e1:
-                     INXSQAREA(IAXIS,NFACE) = 1._EB * XFACE(I-2+LOHI)**2._EB * AREA(NFACE)
+                     INXSQAREA(IAXIS,NFACE) = 1._EB * XFACE(I-2+LOHI)**2 * AREA(NFACE)
 
                      ! Define IBOD and ITRI:
                      IBOD(NFACE) = GEOMFACE(I-2+LOHI,J,K,X1AXIS)
@@ -32734,7 +32754,7 @@ INTGC_FLG_LOOP : DO INTGC_FLG=LOW_IND,HIGH_IND
                      ! INXAREA, INXQAREA,JNYSQAREA,KNZSQAREA:
                      INXAREA(JAXIS,NFACE)   = 1._EB * YFACE(J-2+LOHI) * AREA(NFACE)
                      ! dot(e1,nc)*int(x1^2)dA, where x=x1face(ii) constant and nc=e1:
-                     INXSQAREA(JAXIS,NFACE) = 1._EB * YFACE(J-2+LOHI)**2._EB * AREA(NFACE)
+                     INXSQAREA(JAXIS,NFACE) = 1._EB * YFACE(J-2+LOHI)**2 * AREA(NFACE)
 
                      ! Define IBOD and ITRI:
                      IBOD(NFACE) = GEOMFACE(I,J-2+LOHI,K,X1AXIS)
@@ -32758,7 +32778,7 @@ INTGC_FLG_LOOP : DO INTGC_FLG=LOW_IND,HIGH_IND
                     ! INXAREA, INXQAREA,JNYSQAREA,KNZSQAREA:
                     INXAREA(KAXIS,NFACE)   = 1._EB * ZFACE(K-2+LOHI) * AREA(NFACE)
                     ! dot(e1,nc)*int(x1^2)dA, where x=x1face(ii) constant and nc=e1:
-                    INXSQAREA(KAXIS,NFACE) = 1._EB * ZFACE(K-2+LOHI)**2._EB * AREA(NFACE)
+                    INXSQAREA(KAXIS,NFACE) = 1._EB * ZFACE(K-2+LOHI)**2 * AREA(NFACE)
 
                     ! Define IBOD and ITRI:
                     IBOD(NFACE) = GEOMFACE(I,J,K-2+LOHI,X1AXIS)
@@ -32989,9 +33009,9 @@ DO KK=KLO,KHI
          ICF2 = MESHES(NM)%CCVAR(II,JJ,KK,CC_IDCF)
          IF (ICF2 <= 0) CYCLE
          DO JCF=1,MESHES(NM)%CUT_FACE(ICF2)%NFACE
-            DIST = SQRT( (XPT-MESHES(NM)%CUT_FACE(ICF2)%XYZCEN(IAXIS,JCF))**2._EB + &
-                         (YPT-MESHES(NM)%CUT_FACE(ICF2)%XYZCEN(JAXIS,JCF))**2._EB + &
-                         (ZPT-MESHES(NM)%CUT_FACE(ICF2)%XYZCEN(KAXIS,JCF))**2._EB )
+            DIST = SQRT( (XPT-MESHES(NM)%CUT_FACE(ICF2)%XYZCEN(IAXIS,JCF))**2 + &
+                         (YPT-MESHES(NM)%CUT_FACE(ICF2)%XYZCEN(JAXIS,JCF))**2 + &
+                         (ZPT-MESHES(NM)%CUT_FACE(ICF2)%XYZCEN(KAXIS,JCF))**2 )
             IF (.NOT.CFACE_FOUND) THEN
                ICF         = MESHES(NM)%CUT_FACE(ICF2)%CFACE_INDEX(JCF)
                DIST_CLOSE  = DIST

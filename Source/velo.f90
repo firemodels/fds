@@ -293,14 +293,14 @@ SELECT_TURB: SELECT CASE (TURB_MODEL)
 
 END SELECT SELECT_TURB
 
-! Compute resolved kinetic energy per unit mass
+! Average squared face velocities to match the kinetic energy gradient in the rotational advection stencil.
 
 DO K=1,KBAR
    DO J=1,JBAR
       DO I=1,IBAR
-         U2 = 0.25_EB*(UU(I-1,J,K)+UU(I,J,K))**2
-         V2 = 0.25_EB*(VV(I,J-1,K)+VV(I,J,K))**2
-         W2 = 0.25_EB*(WW(I,J,K-1)+WW(I,J,K))**2
+         U2 = 0.5_EB*(UU(I-1,J,K)**2+UU(I,J,K)**2)
+         V2 = 0.5_EB*(VV(I,J-1,K)**2+VV(I,J,K)**2)
+         W2 = 0.5_EB*(WW(I,J,K-1)**2+WW(I,J,K)**2)
          KRES(I,J,K) = 0.5_EB*(U2+V2+W2)
       ENDDO
    ENDDO
@@ -1201,7 +1201,7 @@ DEVC_LOOP: DO N=1,N_DEVC
                                + DY0*PY%PX(2) + 0.5_EB*(DY0*DX0*PY%PXX(2,1)+DY0*DY0*PY%PXX(2,2)+DY0*DZ0*PY%PXX(2,3)) &
                                + DZ0*PY%PX(3) + 0.5_EB*(DZ0*DX0*PY%PXX(3,1)+DZ0*DY0*PY%PXX(3,2)+DZ0*DZ0*PY%PXX(3,3))
 
-                  FVZ(I,J,K) = -RDZN(K)*(HP(I,J,K)-HP(I,J,K+1)) - (VELP-WW(I,J,K))/DT
+                  FVZ(I,J,K) = -RDZN(K)*(HP(I,J,K+1)-HP(I,J,K)) - (VELP-WW(I,J,K))/DT
                ENDDO
             ENDDO
          ENDDO
@@ -2082,11 +2082,18 @@ EDGE_LOOP: DO IE=1,EDGE_COUNT(NM)
          ! Set up synthetic eddy method
 
          SYNTHETIC_EDDY_METHOD = .FALSE.
-         IF (IWM>0 .AND. IWP>0) THEN
+         IF ((IWM>0 .AND. IWP>0) .OR. NOM(3-ICD)/=0) THEN  ! One wall cell may lie in a neighboring mesh
             IF (WCM%VENT_INDEX==WCP%VENT_INDEX) THEN
                IF (WCM%VENT_INDEX>0) THEN
                   VT=>VENTS(WCM%VENT_INDEX)
                   IF (VT%N_EDDY>0) SYNTHETIC_EDDY_METHOD=.TRUE.
+                  IF (IWM==0 .OR. IWP==0) THEN  ! The cell in the neighboring mesh must also lie within the vent
+                     SELECT CASE(IS2)
+                        CASE(1) ; IF (XC(II)<VT%X1_ORIG .OR. XC(II+1)>VT%X2_ORIG) SYNTHETIC_EDDY_METHOD=.FALSE.
+                        CASE(2) ; IF (YC(JJ)<VT%Y1_ORIG .OR. YC(JJ+1)>VT%Y2_ORIG) SYNTHETIC_EDDY_METHOD=.FALSE.
+                        CASE(3) ; IF (ZC(KK)<VT%Z1_ORIG .OR. ZC(KK+1)>VT%Z2_ORIG) SYNTHETIC_EDDY_METHOD=.FALSE.
+                     END SELECT
+                  ENDIF
                ENDIF
             ENDIF
          ENDIF
@@ -2134,6 +2141,7 @@ EDGE_LOOP: DO IE=1,EDGE_COUNT(NM)
 
             UPWIND_BOUNDARY = .FALSE.
             INFLOW_BOUNDARY = .FALSE.
+            U_NORM          = 0._EB
 
             IF (OPEN_WIND_BOUNDARY) THEN
                SELECT CASE(IEC)
@@ -2279,7 +2287,7 @@ EDGE_LOOP: DO IE=1,EDGE_COUNT(NM)
                IF(VENTS(WCM%VENT_INDEX)%NODE_INDEX>0 .AND. WCM_B1%U_NORMAL_S >= 0._EB) VELOCITY_BC_INDEX=FREE_SLIP_BC
             ENDIF
             IF (SYNTHETIC_EDDY_METHOD)         VELOCITY_BC_INDEX=NO_SLIP_BC
-            IF (SF%ROUGHNESS>2._EB/WCM_B1%RDN) VELOCITY_BC_INDEX=NO_SLIP_BC ! see Basu et al. BLM 2017
+            IF (SF%ROUGHNESS>0.5_EB/WCM_B1%RDN) VELOCITY_BC_INDEX=NO_SLIP_BC ! see Basu et al. BLM 2017
 
             ! Compute the viscosity by averaging the two adjacent gas cells
 
@@ -2388,7 +2396,7 @@ EDGE_LOOP: DO IE=1,EDGE_COUNT(NM)
                      DUIDXJ(ICD_SGN) = I_SGN*(VEL_GAS-VEL_GHOST)/DXX(ICD)
                      MU_DUIDXJ(ICD_SGN) = MUA*DUIDXJ(ICD_SGN)
                   ELSE
-                     ITMP = MIN(I_MAX_TEMP,NINT(0.5_EB*(TMP(IIGM,JJGM,KKGM)+TMP(IIGP,JJGP,KKGP))))
+                     ITMP = MAX(0,MIN(I_MAX_TEMP,NINT(0.5_EB*(TMP(IIGM,JJGM,KKGM)+TMP(IIGP,JJGP,KKGP)))))
                      MU_WALL = MU_RSQMW_Z(ITMP,1)/RSQ_MW_Z(1)
                      RHO_WALL = 0.5_EB*( RHOP(IIGM,JJGM,KKGM) + RHOP(IIGP,JJGP,KKGP) )
                      CALL WALL_MODEL(SLIP_COEF,U_TAU,Y_PLUS,MU_WALL/RHO_WALL,SF%ROUGHNESS,0.5_EB*DXX(ICD),VEL_GAS-VEL_T)
@@ -3360,9 +3368,13 @@ STORE_UN_COND : IF ( STORE_UN .AND. CORRECTOR) THEN
    ! phase (i.e. the loops in VELOCITY_CORRECTOR will change U,V,W to wrong reults using (HP1-HP)/DX gradients,
    ! when the pressure solver in the GLMAT solver.
 
-   IF (ALLOCATED(UN_WALLS)) DEALLOCATE(UN_WALLS)
-   ALLOCATE( UN_WALLS(1:N_EXTERNAL_WALL_CELLS+N_INTERNAL_WALL_CELLS_AUX) )
-   UN_WALLS(:) = 0._EB
+   IF (.NOT.ALLOCATED(UN_WALLS)) THEN
+      ALLOCATE(UN_WALLS(1:N_EXTERNAL_WALL_CELLS+N_INTERNAL_WALL_CELLS_AUX))
+   ELSEIF (SIZE(UN_WALLS) < N_EXTERNAL_WALL_CELLS+N_INTERNAL_WALL_CELLS_AUX) THEN
+      DEALLOCATE(UN_WALLS)
+      ALLOCATE(UN_WALLS(1:N_EXTERNAL_WALL_CELLS+N_INTERNAL_WALL_CELLS_AUX))
+   ENDIF
+   UN_WALLS(1:N_EXTERNAL_WALL_CELLS+N_INTERNAL_WALL_CELLS_AUX) = 0._EB
 
    STORE_LOOP : DO IW=1,N_EXTERNAL_WALL_CELLS+N_INTERNAL_WALL_CELLS_AUX
 
@@ -3468,8 +3480,6 @@ ELSE ! Corrector
      END SELECT
 
   ENDDO WALL_CELL_LOOP_2
-
-  DEALLOCATE(UN_WALLS)
 
 ENDIF PREDICTOR_COND
 
