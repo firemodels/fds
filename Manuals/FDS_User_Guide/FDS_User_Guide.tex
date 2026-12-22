@@ -1687,9 +1687,7 @@ One current limitation of the unstructured geometry algorithm is that a Cartesia
 \begin{itemize}
 \item Currently no control logic is available on \ct{GEOM} namelists.  That is, adding or removing a \ct{GEOM} is not possible.
 \item An \ct{OBST} that is created or removed during the simulation, or a \ct{HOLE} that is opened or closed, needs at least three grid cells between it and the cells cut by a \ct{GEOM}. If it is closer, FDS stops at start-up with an error message.
-\item The \ct{MULT} construct cannot currently be applied to geometries.
 \item Thin geometries and corners cannot split cells, one side must be blocked. See Sec.~\ref{info:thin_geom}.
-\item Backing external is allowed only on a single mesh.  If the back surface is on another mesh the backing will be set to \ct{VOID} (quietly).
 \item A \ct{VENT} cannot be applied to a \ct{GEOM}.  Surface properties must be applied face by face via \ct{SURF_ID}.
 \item Imposing a tangential velocity in geometries cannot be done. \ct{NO_SLIP} conditions assume a zero tangential velocity. Allowing this capability is also a development priority.
 \item Neither 3D heat transfer nor \ct{BURN_AWAY} are available in \ct{GEOM}.
