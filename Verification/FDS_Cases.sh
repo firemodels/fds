@@ -189,6 +189,7 @@ $QFDS -p 2 -d Complex_Geometry geom_frozen_gas_unfreeze.fds
 $QFDS -d Complex_Geometry geom_helium_air_isothermal_1mesh.fds
 $QFDS -p 4 -d Complex_Geometry geom_helium_air_isothermal_4mesh.fds
 $QFDS -p 16 -d Complex_Geometry geom_tilted_cavity_conduction.fds
+$QFDS -p 2 -d Complex_Geometry geom_tracer_diffusion_tilted_gap.fds
 $QFDS -d Complex_Geometry geom_burner_blocked_edges_N16_1mesh.fds
 $QFDS -p 4 -d Complex_Geometry geom_burner_blocked_edges_N16_4mesh.fds
 $QFDS -d Complex_Geometry geom_bar_blowing_suction_shift_0p002_N20.fds

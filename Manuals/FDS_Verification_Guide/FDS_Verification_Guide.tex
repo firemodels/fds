@@ -8593,6 +8593,20 @@ The heat flow at both walls is compared with the exact value in Fig.~\ref{fig:ge
    \label{fig:geom_tilted_cavity_conduction}
 \end{figure}
 
+\subsection{Tracer Diffusion Along a Tilted Gap Across Periodic Boundaries}
+\label{geom_tracer_diffusion_tilted_gap}
+
+A gap between solid \ct{GEOM} blocks, 0.031~m or a quarter of a cell wide, rises 1~m over a length of 2~m. The domain, 3~m by 0.5~m by 1.5~m, is periodic in all three directions, so that the gap leaves it at the top and at one end and enters it again at the bottom and at the other end. All cells of the gap are cut cells, and many of them are linked to a neighbor to form a control volume. A tracer with the properties of air fills the gap over the first half of the domain with a mass fraction of 0.01. With no gravity and no flow it only diffuses along the gap, in DNS mode, for 30~s. The domain is divided into two meshes.
+
+A face on a periodic boundary belongs to two control volumes, one at each side of the domain. The diffusive flux through it depends on the distance between their centers, which is the distance to the periodic image of the center on the far side. If both control volumes use the same distance, one loses what the other gains, and the mass of tracer in the domain, about $3 \times 10^{-4}$~kg, does not change. Figure~\ref{fig:geom_tracer_diffusion_tilted_gap} shows the model predictions of the change of this mass. The case passes if it stays below $10^{-10}$~kg.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_tracer_diffusion_tilted_gap}
+   \caption[The \ct{geom_tracer_diffusion_tilted_gap} test case]{Change of the mass of a tracer that diffuses along a thin tilted gap across periodic boundaries.}
+   \label{fig:geom_tracer_diffusion_tilted_gap}
+\end{figure}
+
 \subsection{Burner on a Block Whose Edge Cells Are Blocked}
 \label{geom_burner_blocked_edges}
 \label{geom_burner_blocked_edges_N16_1mesh}

@@ -12067,6 +12067,19 @@ CASE( KAXIS) ! Low Z wall cell.
 END SELECT
 END FUNCTION CC_GRID_IS_PERIODIC_INTERFACE_WALL
 
+PURE FUNCTION CC_GRID_PERIODIC_SHIFT(X,XREF) RESULT(SH)
+! The whole periods of the domain that move point X nearest to point XREF; 0 along an axis that is not periodic.
+REAL(EB), INTENT(IN) :: X(IAXIS:KAXIS),XREF(IAXIS:KAXIS)
+REAL(EB) :: SH(IAXIS:KAXIS),P(IAXIS:KAXIS)
+INTEGER :: AX
+P = (/MERGE(XF_MAX-XS_MIN,0._EB,PERIODIC_DOMAIN_X),MERGE(YF_MAX-YS_MIN,0._EB,PERIODIC_DOMAIN_Y), &
+      MERGE(ZF_MAX-ZS_MIN,0._EB,PERIODIC_DOMAIN_Z)/)
+SH = 0._EB
+DO AX=IAXIS,KAXIS
+   IF (P(AX)>TWENTY_EPSILON_EB) SH(AX) = P(AX)*ANINT((XREF(AX)-X(AX))/P(AX))
+ENDDO
+END FUNCTION CC_GRID_PERIODIC_SHIFT
+
 SUBROUTINE CC_GRID_QUERY_INTERP_BOUNDARY_REMOTE_CUTCELLS(NOM,EWC,N_MATCHES,REMOTE_ICC, &
                                                          ALL_REMOTE_IDCC_UNDEFINED,HAS_REMOTE_SOLID)
 ! Transitional query helper: identify remote cut-cell correspondences for one interpolated boundary
@@ -19894,11 +19907,11 @@ END FUNCTION CC_GRID_FACE_IS_OPEN
 
 
 LOGICAL FUNCTION CC_GRID_FACE_OPPOSES(A,B,DIST)
-! Records A and B (see CC_GRID_EXCHANGE_OPEN_FACES): same area, same centroid, opposing normals.
-! DIST is the centroid separation.
+! Records A and B (see CC_GRID_EXCHANGE_OPEN_FACES): same area, same centroid (or its image across a periodic
+! boundary), opposing normals. DIST is the centroid separation.
 REAL(EB), INTENT(IN) :: A(:),B(:)
 REAL(EB), INTENT(OUT) :: DIST
-DIST = NORM2(A(9:11)-B(9:11))
+DIST = NORM2(A(9:11)+CC_GRID_PERIODIC_SHIFT(A(9:11),B(9:11))-B(9:11))
 CC_GRID_FACE_OPPOSES = ABS(A(5)-B(5))<=MAX(CC_CV_CANON_VOLUME_TOL,CC_CV_CANON_VOLUME_TOL*MAX(ABS(A(5)),ABS(B(5)))) &
                        .AND. DIST<=CC_CV_CANON_XYZ_TOL .AND. DOT_PRODUCT(A(6:8),B(6:8))<=-0.5_EB
 END FUNCTION CC_GRID_FACE_OPPOSES
@@ -19931,7 +19944,7 @@ END SUBROUTINE CC_GRID_FACE_PICK
 SUBROUTINE CC_GRID_EXCHANGE_OPEN_FACES(MODE,HAVE,NL,NT,R)
 ! The open faces of this rank's meshes (records 1:NL), then the open faces that the ranks across them sent (NL+1:NT).
 ! Record: mesh, face, owner mesh, owner CV, area, normal (3), centroid (3), owner point (3). A face goes to the ranks
-! of the neighbor meshes whose box, widened by the match tolerance, holds its centroid.
+! of the neighbor meshes whose box, widened by the match tolerance, holds its centroid or its periodic image.
 ! HAVE is false when the whole job has fewer than the minimum (2, or 1 for MODE 2).
 INTEGER, INTENT(IN) :: MODE
 LOGICAL, INTENT(OUT) :: HAVE
@@ -19940,7 +19953,7 @@ REAL(EB), ALLOCATABLE, INTENT(OUT) :: R(:,:)
 INTEGER :: NM,IF_,ILOC,NS,NS0,NOM,IN,IR,NR,NTOT,IERR
 INTEGER, ALLOCATABLE :: DEST(:)
 REAL(EB), ALLOCATABLE :: L(:,:),SB(:,:),RB(:,:)
-REAL(EB) :: XREF(IAXIS:KAXIS),T
+REAL(EB) :: XREF(IAXIS:KAXIS),T,XI(IAXIS:KAXIS),XM(IAXIS:KAXIS)
 TYPE(MESH_TYPE), POINTER :: M,M2
 NL = 0
 DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
@@ -19977,9 +19990,12 @@ DO ILOC=1,NL
    DO IN=1,MESHES(NM)%N_NEIGHBORING_MESHES
       NOM = MESHES(NM)%NEIGHBORING_MESH(IN)
       M2 => MESHES(NOM)
-      IF (L(9,ILOC)<M2%XS-T .OR. L(9,ILOC)>M2%XF+T) CYCLE
-      IF (L(10,ILOC)<M2%YS-T .OR. L(10,ILOC)>M2%YF+T) CYCLE
-      IF (L(11,ILOC)<M2%ZS-T .OR. L(11,ILOC)>M2%ZF+T) CYCLE
+      XI = L(9:11,ILOC)
+      XM = 0.5_EB*(/M2%XS+M2%XF,M2%YS+M2%YF,M2%ZS+M2%ZF/)
+      XI = XI+CC_GRID_PERIODIC_SHIFT(XI,XM)
+      IF (XI(IAXIS)<M2%XS-T .OR. XI(IAXIS)>M2%XF+T) CYCLE
+      IF (XI(JAXIS)<M2%YS-T .OR. XI(JAXIS)>M2%YF+T) CYCLE
+      IF (XI(KAXIS)<M2%ZS-T .OR. XI(KAXIS)>M2%ZF+T) CYCLE
       IR = PROCESS(NOM)
       IF (IR==MY_RANK .OR. ANY(DEST(NS0+1:NS)==IR)) CYCLE
       NS = NS+1
@@ -19998,11 +20014,13 @@ END SUBROUTINE CC_GRID_EXCHANGE_OPEN_FACES
 SUBROUTINE CC_GRID_RECONCILE_CROSS_MESH_FACES
 ! Pair the two mesh-local representations of every gas face on a mesh interface by physical
 ! geometry. Populate the remote CV reference and the partner row on each side and recognize faces
-! whose two GCELLs were merged into the same cross-mesh CV as intra-CV faces.
+! whose two GCELLs were merged into the same cross-mesh CV as intra-CV faces. A face on a periodic boundary keeps its
+! kind and neighbor and takes only the center of the CV across, so that its two rows have the same distance.
 ! Each open face is sent to the ranks across that face. Same-rank faces stay in the local list.
 INTEGER :: NM,IF_,ILOC,J,K,NL,NT,NS2,NR2,NMATCH,N_AMBIGUOUS,N_AMBIGUOUS_GLOBAL,N_ASYMMETRIC,N_ASYMMETRIC_GLOBAL,IERR
 INTEGER, ALLOCATABLE :: PICK(:),DEST2(:)
 REAL(EB), ALLOCATABLE :: R(:,:),S2(:,:),R2(:,:)
+REAL(EB) :: SH(IAXIS:KAXIS)
 LOGICAL :: HAVE,FOUND
 TYPE(MESH_TYPE), POINTER :: M
 
@@ -20019,6 +20037,13 @@ DO ILOC=1,NL
    NM = NINT(R(1,ILOC))
    IF_ = NINT(R(2,ILOC))
    M => MESHES(NM)
+   SH = CC_GRID_PERIODIC_SHIFT(R(9:11,J),R(9:11,ILOC))
+   IF (ANY(ABS(SH)>TWENTY_EPSILON_EB)) THEN
+      IF (M%FV%FACE%KIND(IF_)/=CC_FACE_KIND_GAS) CYCLE
+      M%FV%FACE%PARTNER(IF_) = NINT(R(2,J))
+      M%FV%FACE%XN_FACE_REF(IAXIS:KAXIS,IF_) = R(12:14,J)+SH
+      CYCLE
+   ENDIF
    M%FV%FACE%NBR_CV_NM(IF_) = NINT(R(3,J))
    M%FV%FACE%NBR_CV(IF_) = NINT(R(4,J))
    M%FV%FACE%PARTNER(IF_) = NINT(R(2,J))
@@ -20078,7 +20103,8 @@ END SUBROUTINE CC_GRID_RECONCILE_CROSS_MESH_FACES
 
 SUBROUTINE CC_GRID_SET_REMOTE_NEIGHBOR_POINTS
 ! A face whose neighbor CV is already on another mesh is not re-paired above. Its neighbor
-! center is that CV's owner point, taken from the partner row and stored in XN_FACE_REF.
+! center is that CV's owner point, taken from the partner row and stored in XN_FACE_REF (its
+! image across a periodic boundary).
 INTEGER :: NM,IF_,ILOC,J,NL,NT,NMATCH
 REAL(EB), ALLOCATABLE :: R(:,:)
 LOGICAL :: HAVE
@@ -20093,7 +20119,7 @@ DO ILOC=1,NL
    CALL CC_GRID_FACE_PICK(R,NT,ILOC,M%FV%FACE%NBR_CV_NM(IF_),M%FV%FACE%NBR_CV(IF_),NMATCH,J)
    IF (NMATCH/=1) CYCLE
    M%FV%FACE%PARTNER(IF_) = NINT(R(2,J))
-   M%FV%FACE%XN_FACE_REF(IAXIS:KAXIS,IF_) = R(12:14,J)
+   M%FV%FACE%XN_FACE_REF(IAXIS:KAXIS,IF_) = R(12:14,J)+CC_GRID_PERIODIC_SHIFT(R(9:11,J),R(9:11,ILOC))
 ENDDO
 
 END SUBROUTINE CC_GRID_SET_REMOTE_NEIGHBOR_POINTS
@@ -20132,7 +20158,8 @@ DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       CALL CC_GRID_FACE_OWNER_POINT(M,NM,IF_,M%FV%FACE%X_FACE_REF(IAXIS:KAXIS,IF_))
 
       REMOTE = NC>=1 .AND. M%FV%FACE%NBR_CV_NM(IF_)/=NM
-      KEEP_PARTNER = REMOTE .AND. M%FV%FACE%PARTNER(IF_)>0
+      ! A gas face with a partner row is one on a periodic boundary.
+      KEEP_PARTNER = (REMOTE .OR. M%FV%FACE%KIND(IF_)==CC_FACE_KIND_GAS) .AND. M%FV%FACE%PARTNER(IF_)>0
       IF (.NOT.KEEP_PARTNER) THEN
          IF (NG >= 1 .AND. NG <= M%FV%GCELL%N) &
             M%FV%FACE%XN_FACE_REF(IAXIS:KAXIS,IF_) = M%FV%GCELL%XYZCEN(IAXIS:KAXIS,NG)
@@ -20155,7 +20182,7 @@ DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
          IF (.NOT.KEEP_PARTNER) THEN
             IF (NG<1) CYCLE
          ENDIF
-      ELSE IF (M%FV%FACE%KIND(IF_)/=CC_FACE_KIND_COUPLING) THEN
+      ELSE IF (.NOT.KEEP_PARTNER .AND. M%FV%FACE%KIND(IF_)/=CC_FACE_KIND_COUPLING) THEN
          IF (NC<1) THEN
             IF (NG<1) CYCLE
          ELSE IF (M%FV%CV%N_MEMBER(NC)==0) THEN
