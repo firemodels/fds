@@ -10,7 +10,7 @@ The gas species is mixture fraction fuel.
 &MESH IJK=10,10,10 XB=0.0,1.0,0.0,1.0,0.0,1.0 /
 &MISC Y_O2_INFTY=1.E-8/
 
-&TIME T_END=30. DT = 0.01/
+&TIME T_END=40. DT = 0.01/
 
 &MATL ID                   = 'FOAM'
       HEAT_OF_REACTION     = 800.

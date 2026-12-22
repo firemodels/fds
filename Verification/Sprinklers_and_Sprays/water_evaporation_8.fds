@@ -4,7 +4,7 @@ Inputs based on Fig 6, Li and Chow, Fire Technology, 44, 351-381, 2008.
 
 &MESH IJK=11,11,30, XB=0.0,1.1,0.0,1.1,0.0,3.0 /
 
-&TIME T_END=16, DT=0.002 /
+&TIME T_END=16, DT=0.002, WALL_INCREMENT=1 /
 
 &DUMP NFRAMES=40 /
 

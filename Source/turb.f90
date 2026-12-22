@@ -13,7 +13,7 @@ PRIVATE
 
 PUBLIC :: INIT_TURB_ARRAYS, VARDEN_DYNSMAG, &
           WALL_MODEL, COMPRESSION_WAVE, TENSOR_DIFFUSIVITY_MODEL, &
-          SYNTHETIC_TURBULENCE, SYNTHETIC_EDDY_SETUP, TEST_FILTER, &
+          SYNTHETIC_TURBULENCE, SYNTHETIC_EDDY_SETUP, DFSEM_SET_PRINCIPAL_FRAME, TEST_FILTER, &
           TWOD_VORTEX_CERFACS, TWOD_VORTEX_UMD, TWOD_SOBOROT_UMD, &
           NS_ANALYTICAL_SOLUTION, NS_U_EXACT, NS_V_EXACT, NS_H_EXACT, SANDIA_DAT, SPECTRAL_OUTPUT, SANDIA_OUT, &
           FILL_EDGES, WALE_VISCOSITY, TAU_WALL_IJ, TEST_FILTER_LOCAL, K_SGS_POPE
@@ -98,7 +98,7 @@ SUBROUTINE NS_ANALYTICAL_SOLUTION(NM,T,RK_STAGE)
 INTEGER, INTENT(IN) :: NM,RK_STAGE
 REAL(EB), INTENT(IN) :: T
 INTEGER :: I,J,K
-REAL(EB) :: UP,WP
+REAL(EB) :: U2,W2
 REAL(EB), POINTER, DIMENSION(:,:,:) :: UU,WW,RHOP
 REAL(EB), PARAMETER :: AA=2._EB
 
@@ -138,14 +138,14 @@ DO K=0,KBP1
    ENDDO
 ENDDO
 
-! KRES loop
+! Use the same face-based kinetic energy as the momentum equation.
 
 DO K=1,KBAR
    DO J=1,JBAR
       DO I=1,IBAR
-         UP = 0.5_EB*(UU(I,J,K) + UU(I-1,J,K))
-         WP = 0.5_EB*(WW(I,J,K) + WW(I,J,K-1))
-         KRES(I,J,K) = 0.5_EB*(UP**2 + WP**2)
+         U2 = 0.5_EB*(UU(I,J,K)**2+UU(I-1,J,K)**2)
+         W2 = 0.5_EB*(WW(I,J,K)**2+WW(I,J,K-1)**2)
+         KRES(I,J,K) = 0.5_EB*(U2+W2)
       ENDDO
    ENDDO
 ENDDO
@@ -1191,7 +1191,8 @@ BOUNDARY_LAYER_CODE = LAMINAR_SMOOTH
 
 ! Step 2: compute turbulent (LES) stress
 
-LES_IF: IF (SIM_MODE/=DNS_MODE) THEN
+! Retain no slip when sand-grain roughness exceeds the distance to the velocity sample.
+LES_IF: IF (SIM_MODE/=DNS_MODE .AND. S<=Y_EXTERNAL_POINT) THEN
 
    ! NOTE: 2 iterations converges TAU_W to roughly 5 % residual error
    !       3 iterations converges TAU_W to roughly 1 % residual error
@@ -1276,9 +1277,9 @@ SUBROUTINE TENSOR_DIFFUSIVITY_MODEL(NM,OPT_N)
 INTEGER, INTENT(IN) :: NM
 INTEGER, INTENT(IN), OPTIONAL :: OPT_N
 INTEGER :: I,J,K,N
-REAL(EB) :: DZDX,DZDY,DZDZ,DUDX,DUDY,DUDZ,DVDX,DVDY,DVDZ,DWDX,DWDY,DWDZ,DTDX,DTDY,DTDZ,RHOBAR,DX2,DY2,DZ2,KX,KY,KZ
+REAL(EB) :: DZDX,DZDY,DZDZ,DUDX,DUDY,DUDZ,DVDX,DVDY,DVDZ,DWDX,DWDY,DWDZ,DTDX,DTDY,DTDZ,RHOBAR,CPBAR,DX2,DY2,DZ2,KX,KY,KZ
 REAL(EB), POINTER, DIMENSION(:,:,:,:) :: ZZP,RHO_D_DZDX,RHO_D_DZDY,RHO_D_DZDZ
-REAL(EB), POINTER, DIMENSION(:,:,:) :: RHOP,UU,VV,WW,KDTDX,KDTDY,KDTDZ
+REAL(EB), POINTER, DIMENSION(:,:,:) :: RHOP,UU,VV,WW,KDTDX,KDTDY,KDTDZ,CP
 REAL(EB), PARAMETER :: C_NL=0.083_EB ! C_NL=1/12, See Pope Exercise 13.28
 
 CALL POINT_TO_MESH(NM)
@@ -1326,8 +1327,8 @@ SCALAR_FLUX_IF: IF (PRESENT(OPT_N)) THEN
             DZ2 = DZ(K)**2
 
             RHO_D_DZDX(I,J,K,N) = RHO_D_DZDX(I,J,K,N) + RHOBAR*C_NL*( DX2*DZDX*DUDX + DY2*DZDY*DUDY + DZ2*DZDZ*DUDZ )
-            KX = C_NL * ( ABS(DX2*DUDX) + ABS(DY2*DUDY) + ABS(DZ2*DUDZ) ) ! stability strength for this x-face (m^2/s)
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KX)
+            KX = C_NL * ( ABS(DX2*DUDX) + ABS(DY2*DUDY) + ABS(DZ2*DUDZ) ) ! stability strength for this x-face (m2/s)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KX)
          ENDDO
       ENDDO
    ENDDO
@@ -1351,7 +1352,7 @@ SCALAR_FLUX_IF: IF (PRESENT(OPT_N)) THEN
 
             RHO_D_DZDY(I,J,K,N) = RHO_D_DZDY(I,J,K,N) + RHOBAR*C_NL*( DX2*DZDX*DVDX + DY2*DZDY*DVDY + DZ2*DZDZ*DVDZ )
             KY = C_NL * ( ABS(DX2*DVDX) + ABS(DY2*DVDY) + ABS(DZ2*DVDZ) )
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KY)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KY)
          ENDDO
       ENDDO
    ENDDO
@@ -1375,7 +1376,7 @@ SCALAR_FLUX_IF: IF (PRESENT(OPT_N)) THEN
 
             RHO_D_DZDZ(I,J,K,N) = RHO_D_DZDZ(I,J,K,N) + RHOBAR*C_NL*( DX2*DZDX*DWDX + DY2*DZDY*DWDY + DZ2*DZDZ*DWDZ )
             KZ = C_NL * ( ABS(DX2*DWDX) + ABS(DY2*DWDY) + ABS(DZ2*DWDZ) )
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KZ)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KZ)
          ENDDO
       ENDDO
    ENDDO
@@ -1388,20 +1389,30 @@ ELSE SCALAR_FLUX_IF
    KDTDX=>WORK1
    KDTDY=>WORK2
    KDTDZ=>WORK3
+   IF (.NOT.CONSTANT_SPECIFIC_HEAT_RATIO) CP=>WORK5
 
    IF (PREDICTOR) THEN
       UU=>U
       VV=>V
       WW=>W
+      RHOP=>RHOS
    ELSE
       UU=>US
       VV=>VS
       WW=>WS
+      RHOP=>RHO
    ENDIF
 
    DO K=1,KBAR
       DO J=1,JBAR
          DO I=0,IBAR
+            RHOBAR = 0.5_EB*(RHOP(I,J,K)+RHOP(I+1,J,K))
+            IF (CONSTANT_SPECIFIC_HEAT_RATIO) THEN
+               CPBAR = CP_GAMMA
+            ELSE
+               CPBAR = 0.5_EB*(CP(I,J,K)+CP(I+1,J,K))
+            ENDIF
+
             DUDX = (UU(I+1,J,K)-UU(I-1,J,K))/(DX(I)+DX(I+1))
             DUDY = (UU(I,J+1,K)-UU(I,J-1,K))/(DYN(J-1)+DYN(J))
             DUDZ = (UU(I,J,K+1)-UU(I,J,K-1))/(DZN(K-1)+DZN(K))
@@ -1414,9 +1425,9 @@ ELSE SCALAR_FLUX_IF
             DY2 = DY(J)**2
             DZ2 = DZ(K)**2
 
-            KDTDX(I,J,K) = KDTDX(I,J,K) + C_NL*(DX2*DUDX*DTDX + DY2*DUDY*DTDY + DZ2*DUDZ*DTDZ)
-            KX = C_NL * ( ABS(DX2*DUDX) + ABS(DY2*DUDY) + ABS(DZ2*DUDZ) ) ! stability strength for this x-face (m^2/s)
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KX)
+            KDTDX(I,J,K) = KDTDX(I,J,K) + RHOBAR*CPBAR*C_NL*(DX2*DUDX*DTDX + DY2*DUDY*DTDY + DZ2*DUDZ*DTDZ)
+            KX = C_NL * ( ABS(DX2*DUDX) + ABS(DY2*DUDY) + ABS(DZ2*DUDZ) ) ! stability strength for this x-face (m2/s)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KX)
          ENDDO
       ENDDO
    ENDDO
@@ -1424,6 +1435,13 @@ ELSE SCALAR_FLUX_IF
    DO K=1,KBAR
       DO J=0,JBAR
          DO I=1,IBAR
+            RHOBAR = 0.5_EB*(RHOP(I,J,K)+RHOP(I,J+1,K))
+            IF (CONSTANT_SPECIFIC_HEAT_RATIO) THEN
+               CPBAR = CP_GAMMA
+            ELSE
+               CPBAR = 0.5_EB*(CP(I,J,K)+CP(I,J+1,K))
+            ENDIF
+
             DVDX = (VV(I+1,J,K)-VV(I-1,J,K))/(DXN(I-1)+DXN(I))
             DVDY = (VV(I,J+1,K)-VV(I,J-1,K))/(DY(J)+DY(J+1))
             DVDZ = (VV(I,J,K+1)-VV(I,J,K-1))/(DZN(K-1)+DZN(K))
@@ -1436,9 +1454,9 @@ ELSE SCALAR_FLUX_IF
             DY2 = DYN(J)**2
             DZ2 = DZ(K)**2
 
-            KDTDY(I,J,K) = KDTDY(I,J,K) + C_NL*(DX2*DVDX*DTDX + DY2*DVDY*DTDY + DZ2*DVDZ*DTDZ)
+            KDTDY(I,J,K) = KDTDY(I,J,K) + RHOBAR*CPBAR*C_NL*(DX2*DVDX*DTDX + DY2*DVDY*DTDY + DZ2*DVDZ*DTDZ)
             KY = C_NL * ( ABS(DX2*DVDX) + ABS(DY2*DVDY) + ABS(DZ2*DVDZ) )
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KY)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KY)
          ENDDO
       ENDDO
    ENDDO
@@ -1446,6 +1464,12 @@ ELSE SCALAR_FLUX_IF
    DO K=0,KBAR
       DO J=1,JBAR
          DO I=1,IBAR
+            RHOBAR = 0.5_EB*(RHOP(I,J,K)+RHOP(I,J,K+1))
+            IF (CONSTANT_SPECIFIC_HEAT_RATIO) THEN
+               CPBAR = CP_GAMMA
+            ELSE
+               CPBAR = 0.5_EB*(CP(I,J,K)+CP(I,J,K+1))
+            ENDIF
 
             DWDX = (WW(I+1,J,K)-WW(I-1,J,K))/(DXN(I-1)+DXN(I))
             DWDY = (WW(I,J+1,K)-WW(I,J-1,K))/(DYN(J-1)+DYN(J))
@@ -1459,9 +1483,9 @@ ELSE SCALAR_FLUX_IF
             DY2 = DY(J)**2
             DZ2 = DZN(K)**2
 
-            KDTDZ(I,J,K) = KDTDZ(I,J,K) + C_NL*(DX2*DWDX*DTDX + DY2*DWDY*DTDY + DZ2*DWDZ*DTDZ)
+            KDTDZ(I,J,K) = KDTDZ(I,J,K) + RHOBAR*CPBAR*C_NL*(DX2*DWDX*DTDX + DY2*DWDY*DTDY + DZ2*DWDZ*DTDZ)
             KZ = C_NL * ( ABS(DX2*DWDX) + ABS(DY2*DWDY) + ABS(DZ2*DWDZ) )
-            D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KZ)
+            IF (CHECK_VN) D_Z_MAX(I,J,K) = MAX(D_Z_MAX(I,J,K),KZ)
          ENDDO
       ENDDO
    ENDDO
@@ -1612,28 +1636,12 @@ SUBROUTINE SYNTHETIC_EDDY_SETUP(NM)
 
 INTEGER, INTENT(IN) :: NM
 TYPE(VENTS_TYPE), POINTER :: VT
-INTEGER :: NE,NV,J
-REAL(EB) :: SIGMA_MAX,LAMBDA(3),SIGMA2(3),SLOS2
+INTEGER :: NE,NV
+REAL(EB) :: SIGMA_MAX
 
 VENT_LOOP: DO NV=1,MESHES(NM)%N_VENT
    VT => MESHES(NM)%VENTS(NV)
    IF (VT%N_EDDY==0) CYCLE VENT_LOOP
-   CALL DFSEM_SET_PRINCIPAL_FRAME(VT)
-   ! Poletto realizability: X_VAL_j = sum_k λ_k/σ_k^2 - 2 λ_j/σ_j^2 must be > 0
-   IF (ALL(VT%L_EDDY>TWO_EPSILON_EB)) THEN
-      LAMBDA(1) = VT%R_IJ(1,1); LAMBDA(2) = VT%R_IJ(2,2); LAMBDA(3) = VT%R_IJ(3,3)
-      SIGMA2 = VT%L_EDDY**2
-      SLOS2 = SUM(LAMBDA/SIGMA2)
-      DO J=1,3
-         IF (SLOS2 - 2._EB*LAMBDA(J)/SIGMA2(J) <= TWO_EPSILON_EB) THEN
-            WRITE(LU_ERR,'(A,A,A,I0,A)') &
-               'WARNING: VENT ',TRIM(VT%ID), &
-               ' DFSEM cannot realize principal stress component ',J, &
-               '; component amplitude set to 0. Increase EDDY_GAMMA2 or reduce stress anisotropy.'
-            EXIT
-         ENDIF
-      ENDDO
-   ENDIF
    SIGMA_MAX = MAXVAL(VT%L_EDDY)
    SELECT CASE(ABS(VT%IOR))
       CASE(1)
@@ -1660,10 +1668,10 @@ VENT_LOOP: DO NV=1,MESHES(NM)%N_VENT
    END SELECT
    VT%EDDY_BOX_VOLUME = (VT%X_EDDY_MAX-VT%X_EDDY_MIN)*(VT%Y_EDDY_MAX-VT%Y_EDDY_MIN)*(VT%Z_EDDY_MAX-VT%Z_EDDY_MIN)
 
-   ! normalization constant C1
+   ! The compact kernel has integral (1-r^2)^2 r_i^2 dV = 32*pi/945 over the unit sphere.
    IF (ALL(VT%L_EDDY>TWO_EPSILON_EB)) THEN
-      VT%EDDY_C1 = SQRT(945._EB*VT%EDDY_C2*VT%EDDY_BOX_VOLUME / &
-                  (32._EB*PI*REAL(VT%N_EDDY,EB) * PRODUCT(VT%L_EDDY)))
+      VT%EDDY_C1 = SQRT(945._EB*VT%EDDY_BOX_VOLUME / &
+                  (64._EB*PI*REAL(VT%N_EDDY,EB) * PRODUCT(VT%L_EDDY)))
    ENDIF
 
    EDDY_LOOP: DO NE=1,VT%N_EDDY
@@ -1778,7 +1786,7 @@ ENDDO MESH_ADVECT_LOOP
 
 DEALLOCATE(VENT_VEL,VENT_VEL_SET)
 
-! Pass 2: apply eddy contributions to the local vent section.
+! Pass 2: apply eddy contributions to the local vent section and the cells bordering it.
 MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
    CALL POINT_TO_MESH(NM)
    VENT_APPLY_LOOP: DO NV=1,N_VENT
@@ -1791,10 +1799,10 @@ MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
          CASE(1)
             DO NE=1,VT%N_EDDY
                IF (.NOT.(ABS(VT%X_EDDY(NE)-VT%X1)<=SIGMA_MAX .AND. &
-                        VT%Y_EDDY(NE)>=VT%Y1-SIGMA_MAX .AND. VT%Y_EDDY(NE)<=VT%Y2+SIGMA_MAX .AND. &
-                        VT%Z_EDDY(NE)>=VT%Z1-SIGMA_MAX .AND. VT%Z_EDDY(NE)<=VT%Z2+SIGMA_MAX)) CYCLE
-               DO KK=VT%K1+1,VT%K2
-                  DO JJ=VT%J1+1,VT%J2
+                        VT%Y_EDDY(NE)>=YC(VT%J1)-SIGMA_MAX .AND. VT%Y_EDDY(NE)<=YC(VT%J2+1)+SIGMA_MAX .AND. &
+                        VT%Z_EDDY(NE)>=ZC(VT%K1)-SIGMA_MAX .AND. VT%Z_EDDY(NE)<=ZC(VT%K2+1)+SIGMA_MAX)) CYCLE
+               DO KK=VT%K1,VT%K2+1
+                  DO JJ=VT%J1,VT%J2+1
                      CALL EDDY_VELOCITY_CONTRIB(VT,NE,VT%X1,YC(JJ),ZC(KK),U_ADD,V_ADD,W_ADD)
                      VT%U_EDDY(JJ,KK) = VT%U_EDDY(JJ,KK) + U_ADD
                      VT%V_EDDY(JJ,KK) = VT%V_EDDY(JJ,KK) + V_ADD
@@ -1804,11 +1812,11 @@ MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             ENDDO
          CASE(2)
             DO NE=1,VT%N_EDDY
-               IF (.NOT.(VT%X_EDDY(NE)>=VT%X1-SIGMA_MAX .AND. VT%X_EDDY(NE)<=VT%X2+SIGMA_MAX .AND. &
+               IF (.NOT.(VT%X_EDDY(NE)>=XC(VT%I1)-SIGMA_MAX .AND. VT%X_EDDY(NE)<=XC(VT%I2+1)+SIGMA_MAX .AND. &
                         ABS(VT%Y_EDDY(NE)-VT%Y1)<=SIGMA_MAX .AND. &
-                        VT%Z_EDDY(NE)>=VT%Z1-SIGMA_MAX .AND. VT%Z_EDDY(NE)<=VT%Z2+SIGMA_MAX)) CYCLE
-               DO KK=VT%K1+1,VT%K2
-                  DO II=VT%I1+1,VT%I2
+                        VT%Z_EDDY(NE)>=ZC(VT%K1)-SIGMA_MAX .AND. VT%Z_EDDY(NE)<=ZC(VT%K2+1)+SIGMA_MAX)) CYCLE
+               DO KK=VT%K1,VT%K2+1
+                  DO II=VT%I1,VT%I2+1
                      CALL EDDY_VELOCITY_CONTRIB(VT,NE,XC(II),VT%Y1,ZC(KK),U_ADD,V_ADD,W_ADD)
                      VT%U_EDDY(II,KK) = VT%U_EDDY(II,KK) + U_ADD
                      VT%V_EDDY(II,KK) = VT%V_EDDY(II,KK) + V_ADD
@@ -1818,11 +1826,11 @@ MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             ENDDO
          CASE(3)
             DO NE=1,VT%N_EDDY
-               IF (.NOT.(VT%X_EDDY(NE)>=VT%X1-SIGMA_MAX .AND. VT%X_EDDY(NE)<=VT%X2+SIGMA_MAX .AND. &
-                        VT%Y_EDDY(NE)>=VT%Y1-SIGMA_MAX .AND. VT%Y_EDDY(NE)<=VT%Y2+SIGMA_MAX .AND. &
+               IF (.NOT.(VT%X_EDDY(NE)>=XC(VT%I1)-SIGMA_MAX .AND. VT%X_EDDY(NE)<=XC(VT%I2+1)+SIGMA_MAX .AND. &
+                        VT%Y_EDDY(NE)>=YC(VT%J1)-SIGMA_MAX .AND. VT%Y_EDDY(NE)<=YC(VT%J2+1)+SIGMA_MAX .AND. &
                         ABS(VT%Z_EDDY(NE)-VT%Z1)<=SIGMA_MAX)) CYCLE
-               DO JJ=VT%J1+1,VT%J2
-                  DO II=VT%I1+1,VT%I2
+               DO JJ=VT%J1,VT%J2+1
+                  DO II=VT%I1,VT%I2+1
                      CALL EDDY_VELOCITY_CONTRIB(VT,NE,XC(II),YC(JJ),VT%Z1,U_ADD,V_ADD,W_ADD)
                      VT%U_EDDY(II,JJ) = VT%U_EDDY(II,JJ) + U_ADD
                      VT%V_EDDY(II,JJ) = VT%V_EDDY(II,JJ) + V_ADD
@@ -1836,22 +1844,11 @@ MESH_APPLY_LOOP: DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       VT%V_EDDY = VT%V_EDDY*VT%EDDY_C1
       VT%W_EDDY = VT%W_EDDY*VT%EDDY_C1
 
-      ! subtract mean from normal components so that fluctuations do not affect global volume flow
-      SELECT CASE (ABS(VT%IOR))
-         CASE(1)
-            VT%U_EDDY = VT%U_EDDY - SUM(VT%U_EDDY)/SIZE(VT%U_EDDY)
-         CASE(2)
-            VT%V_EDDY = VT%V_EDDY - SUM(VT%V_EDDY)/SIZE(VT%V_EDDY)
-         CASE(3)
-            VT%W_EDDY = VT%W_EDDY - SUM(VT%W_EDDY)/SIZE(VT%W_EDDY)
-      END SELECT
-
    ENDDO VENT_APPLY_LOOP
 ENDDO MESH_APPLY_LOOP
 
-! Subtract the vent mean of the normal component so fluctuations do not
-! change volume flow. Must be global over TOTAL_INDEX (all mesh sections) 
-! to avod jumps at mesh interfaces
+! Subtract the mean normal fluctuation over all mesh sections of each TOTAL_INDEX
+! to preserve volume flow without introducing jumps at mesh interfaces.
 ALLOCATE(VENT_MEAN_SUM(N_VENT_TOTAL),SOURCE=0._EB)
 ALLOCATE(VENT_MEAN_CNT(N_VENT_TOTAL),SOURCE=0._EB)
 DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
@@ -1862,14 +1859,14 @@ DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       NT = VT%TOTAL_INDEX
       SELECT CASE (ABS(VT%IOR))
          CASE(1)
-            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%U_EDDY)
-            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%U_EDDY),EB)
+            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%U_EDDY(VT%J1+1:VT%J2,VT%K1+1:VT%K2))
+            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%U_EDDY(VT%J1+1:VT%J2,VT%K1+1:VT%K2)),EB)
          CASE(2)
-            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%V_EDDY)
-            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%V_EDDY),EB)
+            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%V_EDDY(VT%I1+1:VT%I2,VT%K1+1:VT%K2))
+            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%V_EDDY(VT%I1+1:VT%I2,VT%K1+1:VT%K2)),EB)
          CASE(3)
-            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%W_EDDY)
-            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%W_EDDY),EB)
+            VENT_MEAN_SUM(NT) = VENT_MEAN_SUM(NT) + SUM(VT%W_EDDY(VT%I1+1:VT%I2,VT%J1+1:VT%J2))
+            VENT_MEAN_CNT(NT) = VENT_MEAN_CNT(NT) + REAL(SIZE(VT%W_EDDY(VT%I1+1:VT%I2,VT%J1+1:VT%J2)),EB)
       END SELECT
    ENDDO
 ENDDO
@@ -1942,6 +1939,7 @@ USE MATH_FUNCTIONS, ONLY: SEM_U01
 INTEGER, INTENT(IN) :: NE,NV,NM
 REAL(EB), INTENT(IN) :: T
 REAL(EB) :: EPS_EDDY(3),LAMBDA(3),SIGMA2(3),SLOS2,X_VAL,ALPHA_MAG,U_MEAN
+REAL(EB), PARAMETER :: STRESS_TOL=100._EB*EPSILON(1._EB)
 TYPE(VENTS_TYPE), POINTER :: VT
 INTEGER :: J
 INTEGER(KIND=8) :: SEM_BASE_SEED
@@ -1953,8 +1951,8 @@ EPS_EDDY(1) = MERGE(1._EB,-1._EB,SEM_U01(VT%TOTAL_INDEX,NE,ICYC,4,SEM_BASE_SEED)
 EPS_EDDY(2) = MERGE(1._EB,-1._EB,SEM_U01(VT%TOTAL_INDEX,NE,ICYC,5,SEM_BASE_SEED)<0.5_EB)
 EPS_EDDY(3) = MERGE(1._EB,-1._EB,SEM_U01(VT%TOTAL_INDEX,NE,ICYC,6,SEM_BASE_SEED)<0.5_EB)
 
-! DFSEM intensities (Poletto et al. 2013, Eq. 13):
-! <alpha_beta^2> = (sum_j lambda_j/sigma_j^2 - 2 lambda_beta/sigma_beta^2) / (2 C2)
+! DFSEM intensity variances; the common normalization is included in EDDY_C1:
+! <alpha_beta^2> = sum_j lambda_j/sigma_j^2 - 2 lambda_beta/sigma_beta^2
 ! Quantities are in principal-stress coordinates (lambda sorted descending in R_IJ diagonal).
 ! alpha is stored in CU/CV/CW in principal coordinates.
 !
@@ -1967,9 +1965,10 @@ SLOS2 = SUM(LAMBDA/SIGMA2)
 VT%CU_EDDY(NE)=0._EB; VT%CV_EDDY(NE)=0._EB; VT%CW_EDDY(NE)=0._EB
 DO J=1,3
    X_VAL = SLOS2 - 2._EB*LAMBDA(J)/SIGMA2(J)
-   IF (X_VAL > 0._EB) THEN
-      ALPHA_MAG = SQRT(X_VAL/(2._EB*VT%EDDY_C2))
+   IF (X_VAL > STRESS_TOL*SLOS2) THEN
+      ALPHA_MAG = SQRT(X_VAL)
    ELSE
+      ! Realizability is checked when reading the VENT; allow roundoff at zero amplitude.
       ALPHA_MAG = 0._EB
    ENDIF
    SELECT CASE(J)
@@ -2059,17 +2058,53 @@ W_ADD = VT%DFSEM_ROT(3,1)*UPR(1) + VT%DFSEM_ROT(3,2)*UPR(2) + VT%DFSEM_ROT(3,3)*
 END SUBROUTINE EDDY_VELOCITY_CONTRIB
 
 
-SUBROUTINE DFSEM_SET_PRINCIPAL_FRAME(VT)
+SUBROUTINE DFSEM_SET_PRINCIPAL_FRAME(VT,EDDY_GAMMA2)
 
-! Set the eddy tensor R_IJ to the principal-stress coordinates
+! Select or validate the eddy shape, then store the principal-stress coordinates and lengths.
 
 TYPE(VENTS_TYPE), INTENT(INOUT) :: VT
+REAL(EB), INTENT(IN) :: EDDY_GAMMA2
 
-REAL(EB) :: R_LOC(3,3),Q_LOC(3,3),LAMBDA(3)
+REAL(EB) :: R_LOC(3,3),Q_LOC(3,3),LAMBDA(3),STRESS_SCALE,SCALED_STRESS(3),SLOS2,GAMMA2_MIN
+REAL(EB), PARAMETER :: STRESS_TOL=100._EB*EPSILON(1._EB)
+CHARACTER(2*MESSAGE_LENGTH) :: MESSAGE
 
+! Normalize to make the eigenvalue and realizability tolerances relative to the input stresses.
+STRESS_SCALE = MAXVAL(ABS(VT%R_IJ))
 R_LOC = VT%R_IJ
+IF (STRESS_SCALE>0._EB) R_LOC = R_LOC/STRESS_SCALE
 CALL EIGEN_SYMMETRIC_3X3_DESC(R_LOC,LAMBDA,Q_LOC)
-LAMBDA = MAX(LAMBDA,1.E-10_EB)
+IF (MINVAL(LAMBDA)<-STRESS_TOL*MAXVAL(ABS(LAMBDA))) THEN
+   WRITE(MESSAGE,'(3A)') 'ERROR: VENT ',TRIM(VT%ID),' REYNOLDS_STRESS must be positive semidefinite.'
+   CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
+ENDIF
+LAMBDA = MAX(LAMBDA,0._EB)
+
+! Nonnegative intensity variances require gamma^2 >= lambda_1/(lambda_2+lambda_3).
+GAMMA2_MIN = 1._EB
+IF (LAMBDA(1)>SUM(LAMBDA(2:3))) THEN
+   IF (SUM(LAMBDA(2:3))<=LAMBDA(1)/HUGE(1._EB)) THEN
+      WRITE(MESSAGE,'(3A)') 'ERROR: VENT ',TRIM(VT%ID), &
+         ': REYNOLDS_STRESS has no resolvable transverse variance; no finite DFSEM eddy shape can realize it.'
+      CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
+   ENDIF
+   GAMMA2_MIN = LAMBDA(1)/SUM(LAMBDA(2:3))
+ENDIF
+VT%EDDY_GAMMA2 = EDDY_GAMMA2
+IF (ABS(EDDY_GAMMA2-1._EB)<TWO_EPSILON_EB) VT%EDDY_GAMMA2 = GAMMA2_MIN
+
+! Divide the realizability inequalities by gamma^2 to avoid large intermediate products.
+SCALED_STRESS(1) = LAMBDA(1)/VT%EDDY_GAMMA2
+SCALED_STRESS(2:3) = LAMBDA(2:3)
+SLOS2 = SUM(SCALED_STRESS)
+IF (ANY(SLOS2-2._EB*SCALED_STRESS < -STRESS_TOL*SLOS2)) THEN
+   WRITE(MESSAGE,'(3A,ES13.5,A)') 'ERROR: VENT ',TRIM(VT%ID),': EDDY_GAMMA2=',EDDY_GAMMA2, &
+      ' is inconsistent with the specified REYNOLDS_STRESS tensor.'
+   MESSAGE = TRIM(MESSAGE)//NEW_LINE('A')//'Omit EDDY_GAMMA2 for automatic selection of the least elongated compatible shape.'
+   CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
+ENDIF
+VT%L_EDDY(2:3) = VT%L_EDDY(1)/SQRT(VT%EDDY_GAMMA2)
+LAMBDA = LAMBDA*STRESS_SCALE
 
 VT%R_IJ = 0._EB
 VT%R_IJ(1,1) = LAMBDA(1)
@@ -2108,7 +2143,7 @@ DO ITER=1,40
    IF (ABS(D(2,3))>MAX_OFF) THEN
       MAX_OFF = ABS(D(2,3)); P = 2; QI = 3
    ENDIF
-   IF (MAX_OFF<1.E-12_EB) EXIT
+   IF (MAX_OFF<TWO_EPSILON_EB) EXIT
 
    APP = D(P,P)
    AQQ = D(QI,QI)
@@ -2273,7 +2308,7 @@ MESH_LOOP_2: DO IM = 1,NMESHES
       JJO = EWC%JJO_MIN
       KKO = EWC%KKO_MIN
 
-      M2=>MESHES(EXTERNAL_WALL(IW)%NOM)
+      M2=>MESHES(EWC%NOM)
 
       ! for I=0, IOR=+1, etc.
       SELECT CASE(IOR)

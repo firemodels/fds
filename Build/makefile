@@ -17,14 +17,21 @@ HDF5_VERSION=v1.14.5
 
 ifeq ($(shell echo "check_quotes"),"check_quotes")
 # windows
+  IS_WINDOWS ?= 1
   GIT_HASH := $(shell ..\Scripts\githash)
   GIT_STAT := $(shell ..\Scripts\gitstat)
   GIT_DATE := $(shell ..\Scripts\gitlog)
   GIT_BRANCH := $(shell ..\Scripts\gitbranch)
-  BUILD_DATE := $(shell powershell -Command "(Get-Date).ToString('ddd-MM/dd/yyyy-hh:mm-tt')")
+  ifndef BUILD_DATE
+    BUILD_DATE := $(shell powershell -NoProfile -Command "(Get-Date).ToString('ddd-MM/dd/yyyy-hh:mm-tt', [Globalization.CultureInfo]::InvariantCulture)")
+  endif
 else
 # linux/osx
+  IS_WINDOWS ?= 0
   SHELL:=/bin/bash
+  ifndef HOST_ARCH
+    HOST_ARCH := $(shell uname -m)
+  endif
   GIT_HASH := $(shell git describe --long --abbrev=7)
   ifeq ("$(shell git diff --shortstat $(VPATH)/*.f90)","")
     GIT_STAT :=
@@ -33,7 +40,9 @@ else
   endif
   GIT_DATE := $(shell git log -1 --format=%cd)
   GIT_BRANCH := $(shell git rev-parse --abbrev-ref HEAD)
-  BUILD_DATE := $(shell date "+%b %d, %Y  %T")
+  ifndef BUILD_DATE
+    BUILD_DATE := $(shell date "+%b %d, %Y  %T")
+  endif
 # The preprocessor used by xlf uses comma as separation between preprocessing commands.
 # Commas needs to be escaped if they are to be used as part of a value in a preprocessing variable.
   BUILD_DATE_XLF := $(shell date "+%b %d\, %Y  %T")
@@ -60,12 +69,27 @@ HYPRE_INFO=-DHYPRE_PP=\"$(HYPRE_VERSION)\"
 SUNDIALS_INFO=-DSUNDIALS_PP=\"$(SUNDIALS_VERSION)\"
 HDF5_INFO=-DHDF5_PP=\"$(HDF5_VERSION)\"
 
+# Guard BUILDDATE_PP against empty values, whitespace, or non-letter prefixes on Windows ifx -fpp
+_EMPTY :=
+_SPACE := $(_EMPTY) $(_EMPTY)
+BUILD_DATE_SAFE := $(BUILD_DATE)
+ifeq ($(strip $(BUILD_DATE_SAFE)),)
+  BUILD_DATE_SAFE := unknown
+endif
+ifeq ($(IS_WINDOWS),1)
+  BUILD_DATE_SAFE := $(subst $(_SPACE),-,$(strip $(BUILD_DATE_SAFE)))
+  ifeq ($(filter A% B% C% D% E% F% G% H% I% J% K% L% M% N% O% P% Q% R% S% T% U% V% W% X% Y% Z% a% b% c% d% e% f% g% h% i% j% k% l% m% n% o% p% q% r% s% t% u% v% w% x% y% z%,$(BUILD_DATE_SAFE)),)
+    BUILD_DATE_SAFE := Built-$(BUILD_DATE_SAFE)
+  endif
+endif
+
 GITINFO_BASE=-DGITHASH_PP=\"$(GIT_HASH)$(GIT_STAT)-$(GIT_BRANCH)\" -DGITDATE_PP=\""$(GIT_DATE)\""
-GITINFO=-fpp $(GITINFO_BASE) -DBUILDDATE_PP=\""$(BUILD_DATE)\""
-GITINFOGNU=-cpp $(GITINFO_BASE) -DBUILDDATE_PP=\""$(BUILD_DATE)\""
+GITINFO=-fpp $(GITINFO_BASE) -DBUILDDATE_PP=\""$(BUILD_DATE_SAFE)\""
+GITINFOGNU=-cpp $(GITINFO_BASE) -DBUILDDATE_PP=\""$(BUILD_DATE_SAFE)\""
 GITINFOXLF=-qsuffix=cpp=f90 '-WF,-DGITHASH_PP=\"$(GIT_HASH)\",-DGITDATE_PP=\"$(GIT_DATE)\",-DBUILDDATE_PP=\"$(BUILD_DATE_XLF)\"'
-GITINFOPGI=-Mpreprocess $(GITINFO_BASE) -DBUILDDATE_PP=\""$(BUILD_DATE)\""
+GITINFOPGI=-Mpreprocess $(GITINFO_BASE) -DBUILDDATE_PP=\""$(BUILD_DATE_SAFE)\""
 GFORTRAN_OPTIONS=
+LTO_FLAGS ?= -flto=auto
 
 FFLAGSMKL =
 LFLAGSMKL_INTEL =
@@ -134,14 +158,14 @@ ifdef SUNDIALS_HOME # This assumes the SUNDIALS library is available.
 endif
 
 ifdef HYPRE_HOME # This assumes the HYPRE library is available.
-   FFLAGS_HYPRE = -DWITH_HYPRE ${HYPRE_INFO} -I${HYPRE_HOME}/include
-   FFLAGS_HYPRE_WIN = -DWITH_HYPRE ${HYPRE_INFO} /I"${HYPRE_HOME}\include"
+   FFLAGS_HYPRE = -DWITH_HYPRE ${HYPRE_INFO} -I"$(HYPRE_HOME)/include"
+   FFLAGS_HYPRE_WIN = -DWITH_HYPRE ${HYPRE_INFO} /I"$(HYPRE_HOME)\include"
    ifeq ($(BUILD_WITH_GPU), ON)
       FFLAGS_HYPRE += -DWITH_HYPRE_DEVICE
       FFLAGS_HYPRE_WIN += -DWITH_HYPRE_DEVICE
    endif
-   LFLAGS_HYPRE = -L${HYPRE_HOME}/lib -lHYPRE -lm
-   LFLAGS_HYPRE_WIN = ${HYPRE_HOME}\lib\HYPRE.lib
+   LFLAGS_HYPRE = -L"$(HYPRE_HOME)/lib" -lHYPRE -lm
+   LFLAGS_HYPRE_WIN = "$(HYPRE_HOME)\lib\HYPRE.lib"
 endif
 
 FFLAGS_HDF5 =
@@ -214,6 +238,7 @@ pois.o: FFLAGS += $(FOPENMPFLAGS)
 pres.o: FFLAGS += $(FOPENMPFLAGS)
 turb.o: FFLAGS += $(FOPENMPFLAGS)
 velo.o: FFLAGS += $(FOPENMPFLAGS)
+rcal.o: FFLAGS += $(FOPENMPFLAGS)
 radi.o: FFLAGS += $(FOPENMPFLAGS)
 wall.o: FFLAGS += $(FOPENMPFLAGS)
 main.o: FFLAGS += $(FOPENMPFLAGS)
@@ -227,6 +252,7 @@ pois.obj: FFLAGS += $(FOPENMPFLAGS)
 pres.obj: FFLAGS += $(FOPENMPFLAGS)
 turb.obj: FFLAGS += $(FOPENMPFLAGS)
 velo.obj: FFLAGS += $(FOPENMPFLAGS)
+rcal.obj: FFLAGS += $(FOPENMPFLAGS)
 radi.obj: FFLAGS += $(FOPENMPFLAGS)
 wall.obj: FFLAGS += $(FOPENMPFLAGS)
 main.obj: FFLAGS += $(FOPENMPFLAGS)
@@ -239,10 +265,12 @@ main.obj: FFLAGS += $(FOPENMPFLAGS)
 
 # Windows Intel Fortran Compiler and Intel MPI
 #*** Note: the script, Build\Scripts\setup_intel_compilers.bat, must be run before running make with this target
+#*** /Qipo is opt-in (WIN_IPO=/Qipo) to avoid Windows ifx lld-link.exe access-violation crashes
+WIN_IPO ?=
 
 impi_intel_win : MPILIB = "$(I_MPI_ROOT)\lib\impi.lib"
 impi_intel_win : MPIINCLUDE = "$(I_MPI_ROOT)\include\mpi"
-impi_intel_win : FFLAGS = -D_WIN32 /Qipo /O2 /I$(MPIINCLUDE) /wrap-margin- $(GITINFO) $(FFLAGSMKL) $(FFLAGS_HYPRE_WIN) $(FFLAGS_SUNDIALS_WIN) $(FFLAGS_HDF5_WIN)
+impi_intel_win : FFLAGS = $(strip -D_WIN32 $(WIN_IPO) /O2) /I$(MPIINCLUDE) /wrap-margin- $(GITINFO) $(FFLAGSMKL) $(FFLAGS_HYPRE_WIN) $(FFLAGS_SUNDIALS_WIN) $(FFLAGS_HDF5_WIN)
 impi_intel_win : FCOMPL = $(COMP_FC)
 impi_intel_win : obj = fds_impi_intel_win
 impi_intel_win : setup_win $(objwin_mpi)
@@ -250,7 +278,7 @@ impi_intel_win : setup_win $(objwin_mpi)
 
 impi_intel_win_vt : MPILIB = "$(I_MPI_ROOT)\lib\impi.lib"
 impi_intel_win_vt : MPIINCLUDE = "$(I_MPI_ROOT)\include\mpi"
-impi_intel_win_vt : FFLAGS = -D_WIN32 /Qipo /O2 /I$(MPIINCLUDE) /wrap-margin- $(GITINFO) $(FFLAGSMKL) $(FFLAGS_HYPRE_WIN) $(FFLAGS_SUNDIALS_WIN) $(FFLAGS_HDF5_WIN) /Zi /D "TBB_USE_THREADING_TOOLS"
+impi_intel_win_vt : FFLAGS = $(strip -D_WIN32 $(WIN_IPO) /O2) /I$(MPIINCLUDE) /wrap-margin- $(GITINFO) $(FFLAGSMKL) $(FFLAGS_HYPRE_WIN) $(FFLAGS_SUNDIALS_WIN) $(FFLAGS_HDF5_WIN) /Zi /D "TBB_USE_THREADING_TOOLS"
 impi_intel_win_vt : FCOMPL = $(COMP_FC)
 impi_intel_win_vt : obj = fds_impi_intel_win_vt
 impi_intel_win_vt : setup_win $(objwin_mpi)
@@ -259,7 +287,7 @@ impi_intel_win_vt : setup_win $(objwin_mpi)
 
 impi_intel_win_openmp : MPILIB = "$(I_MPI_ROOT)\lib\impi.lib"
 impi_intel_win_openmp : MPIINCLUDE = "$(I_MPI_ROOT)\include\mpi"
-impi_intel_win_openmp : FFLAGS = -D_WIN32 /Qipo /O2 /I$(MPIINCLUDE) /wrap-margin- $(GITINFO) $(FFLAGSMKL) $(FFLAGS_HYPRE_WIN) $(FFLAGS_SUNDIALS_WIN) $(FFLAGS_HDF5_WIN)
+impi_intel_win_openmp : FFLAGS = $(strip -D_WIN32 $(WIN_IPO) /O2) /I$(MPIINCLUDE) /wrap-margin- $(GITINFO) $(FFLAGSMKL) $(FFLAGS_HYPRE_WIN) $(FFLAGS_SUNDIALS_WIN) $(FFLAGS_HDF5_WIN)
 impi_intel_win_openmp : FOPENMPFLAGS = /Qopenmp
 impi_intel_win_openmp : FCOMPL = $(COMP_FC)
 impi_intel_win_openmp : obj = fds_impi_intel_win_openmp
@@ -411,7 +439,14 @@ ompi_intel_linux : setup $(obj_mpi)
 
 #*** GNU Compilers ***
 
-ompi_gnu_linux : FFLAGS = -O3 -std=f2018 -frecursive -ffpe-summary=none -fall-intrinsics $(GITINFOGNU) $(FFLAGSMKL) $(GFORTRAN_OPTIONS) $(FFLAGS_HYPRE) $(FFLAGS_SUNDIALS) $(FFLAGS_HDF5)
+# Portable AVX2+FMA+BMI2 baseline for x86_64 Linux GNU Release builds
+ifneq ($(filter x86_64 amd64 AMD64,$(HOST_ARCH)),)
+  GNU_LINUX_ARCH ?= -march=x86-64-v3
+else
+  GNU_LINUX_ARCH ?=
+endif
+
+ompi_gnu_linux : FFLAGS = $(strip -O3 $(GNU_LINUX_ARCH) $(LTO_FLAGS) -std=f2018 -frecursive -ffpe-summary=none -fall-intrinsics) $(GITINFOGNU) $(FFLAGSMKL) $(GFORTRAN_OPTIONS) $(FFLAGS_HYPRE) $(FFLAGS_SUNDIALS) $(FFLAGS_HDF5)
 ompi_gnu_linux : LFLAGSMKL = $(LFLAGSMKL_GNU_OPENMP) $(LFLAGS_HYPRE) $(LFLAGS_SUNDIALS) $(LFLAGS_HDF5) $(LFLAGS_GPU)
 ompi_gnu_linux : FCOMPL = $(COMP_FC)
 ompi_gnu_linux : FOPENMPFLAGS = -fopenmp
@@ -503,7 +538,7 @@ pres.o : func.o prec.o cons.o type.o mesh.o pois.o velo.o geom.o ccib.o imkl.o
 init.o : func.o prec.o cons.o type.o mesh.o devc.o radi.o pois.o data.o pres.o geom.o
 vtkf.o : func.o prec.o cons.o type.o mesh.o data.o geom.o
 dump.o : vers.o func.o prec.o cons.o type.o mesh.o devc.o smvv.o turb.o data.o radi.o soot.o geom.o ccib.o fire.o vege.o hvac.o vtkf.o
-read.o : func.o prec.o cons.o type.o mesh.o devc.o ctrl.o radi.o hvac.o data.o geom.o mass.o soot.o prop.o
+read.o : func.o prec.o cons.o type.o mesh.o devc.o ctrl.o radi.o hvac.o data.o geom.o mass.o soot.o prop.o turb.o
 divg.o : func.o prec.o cons.o type.o mesh.o mass.o ccib.o
 main.o : vers.o func.o prec.o cons.o type.o mesh.o devc.o smvv.o mass.o divg.o velo.o wall.o fire.o radi.o part.o vege.o dump.o read.o init.o pres.o pois.o ctrl.o turb.o hvac.o data.o geom.o ccib.o soot.o prop.o chem.o vtkf.o
 
@@ -539,7 +574,7 @@ pres.obj : func.obj prec.obj cons.obj type.obj mesh.obj pois.obj velo.obj geom.o
 init.obj : func.obj prec.obj cons.obj type.obj mesh.obj devc.obj radi.obj pois.obj data.obj pres.obj geom.obj
 vtkf.obj  : func.obj prec.obj cons.obj type.obj mesh.obj data.obj
 dump.obj : vers.obj func.obj prec.obj cons.obj type.obj mesh.obj devc.obj smvv.obj turb.obj data.obj radi.obj soot.obj geom.obj ccib.obj fire.obj vege.obj hvac.obj vtkf.obj
-read.obj : func.obj prec.obj cons.obj type.obj mesh.obj devc.obj ctrl.obj radi.obj hvac.obj data.obj geom.obj mass.obj soot.obj prop.obj
+read.obj : func.obj prec.obj cons.obj type.obj mesh.obj devc.obj ctrl.obj radi.obj hvac.obj data.obj geom.obj mass.obj soot.obj prop.obj turb.obj
 divg.obj : func.obj prec.obj cons.obj type.obj mesh.obj mass.obj ccib.obj
 main.obj : vers.obj func.obj prec.obj cons.obj type.obj mesh.obj devc.obj smvv.obj mass.obj divg.obj velo.obj wall.obj fire.obj radi.obj part.obj vege.obj dump.obj read.obj init.obj pres.obj pois.obj ctrl.obj turb.obj hvac.obj data.obj geom.obj ccib.obj soot.obj prop.obj chem.obj vtkf.obj
 

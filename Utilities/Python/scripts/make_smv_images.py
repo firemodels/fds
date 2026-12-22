@@ -120,13 +120,21 @@ for directory in directories:
     dir_path = Path(directory)
     
     for png_file in dir_path.glob("*.png"):
+        if png_file.stem.endswith('_diff'):
+            continue
 
         try:
             results = compare_images(directory+png_file.name, refdir+png_file.name)
             # Retain the existing threshold for images not produced by a listed case.
             tolerance = image_tolerances.get(png_file.resolve(), 1.0)
             if results['difference_percentage'] > tolerance:
-                print('Warning: ',png_file.name,' changed ',f"{results['difference_percentage']:.2f}%")
+                # Place the reference on the left and the newly created image on the right.
+                with Image.open(refdir+png_file.name) as reference, Image.open(png_file) as current:
+                    comparison = Image.new('RGB', (reference.width + current.width, reference.height))
+                    comparison.paste(reference.convert('RGB'), (0, 0))
+                    comparison.paste(current.convert('RGB'), (reference.width, 0))
+                    comparison.save(png_file.with_name(png_file.stem + '_diff.png'))
+                print('Warning (make_smv_images.py): ',directory+png_file.name,' changed ',f"{results['difference_percentage']:.2f}%",' compared with ',refdir+png_file.name,'. Image comparison: ',directory+png_file.stem + '_diff.png')
         except FileNotFoundError as e:
             print(f"Error: Could not find image file - {e}")
             sys.exit(1)

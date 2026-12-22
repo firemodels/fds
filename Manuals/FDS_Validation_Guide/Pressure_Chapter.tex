@@ -17,6 +17,40 @@ Measurements made during flow mapping in the FM datacenter mockup included two p
 \label{FM_FPRF_Datacenter_Pres}
 \end{figure}
 
+
+\clearpage
+
+\section{FM/NBS Multi-Room Experiments}
+\label{FM_NBS_Pressure}
+
+The FM/NBS experiments are described in Section~\ref{FM_NBS_Description}. Figure~\ref{FM_NBS_Door_Leakage} compares the measured and predicted flow through the five segments of the perimeter of each closed door when the room is pressurized. The leakage parameters were derived from these same measurements; thus, the comparison demonstrates the extent to which the localized leakage model, with a pressure exponent of 0.667 for the cracks and 0.5 for the undercut, predicts the measured flow rates.
+
+Figure~\ref{FM_NBS_Pressure_Vent} compares the measured and predicted burn room pressure and flow through the three vent tubes in Tests~21 and 19. In Test~19 the burn room window is open, and the burn room over-pressure is only a few pascals. Air flows into the enclosure through the vent tubes, which are near the floor.
+
+In Test~21 the window is closed, and gas can leave the enclosure only through the vent tubes and the cracks in the walls and ceiling. Two model inputs contribute to the uncertainty of the pressure predictions. First, the growth of the fire during the first 20~s was not measured. Second, the leakage through the walls and ceiling was measured only at pressures between 1.7~Pa and 6.5~Pa, and its pressure exponent is assumed based on these measurements. If these cracks behaved as laminar flow paths ($n=1$), their leakage at 200~Pa would be about 1.7 times the flow through the vent tubes rather than about half, which would account for much of the difference.
+
+\begin{figure}[p]
+\centering
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Door_BR} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Door_TR1} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Door_TR2}
+\caption[FM/NBS Multi-Room Experiments, door leakage]{FM/NBS Multi-Room Experiments, flow through the segments of the perimeter of the closed doors to the burn room and the two target rooms.}
+\label{FM_NBS_Door_Leakage}
+\end{figure}
+
+\begin{figure}[p]
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_21_Pressure} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_21_Vent_Flow} \\
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_19_Pressure} &
+\includegraphics[height=2.15in]{SCRIPT_FIGURES/FM_NBS/FM_NBS_Test_19_Vent_Flow}
+\end{tabular*}
+\caption[FM/NBS Multi-Room Experiments, pressure and vent flow, Tests 21 and 19]{FM/NBS Multi-Room Experiments, burn room pressure and flow through the vent tubes, Tests 21 and 19. Flow out of the enclosure is positive.}
+\label{FM_NBS_Pressure_Vent}
+\end{figure}
+
+\clearpage
+
 \section{NIST/NRC Experiments}
 
 Comparisons between measured and predicted pressures for the NIST/NRC series are shown on the following pages. For those tests in which the door to the compartment was open, the over-pressures were only a few Pascals, whereas when the door was closed, the over-pressures were several hundred Pascals. The pressure within the compartment was measured at a single point, near the floor. For the simulations of the closed door tests, the compartment is assumed to leak via a small uniform flow distributed over the walls and ceiling. The flow rate is calculated based on the assumption that the leakage rate is proportional to the measured leakage area times the square root of compartment over-pressure.

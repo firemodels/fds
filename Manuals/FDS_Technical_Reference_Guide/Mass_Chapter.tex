@@ -186,7 +186,7 @@ There is no transfer of mass at a solid boundary; thus, the boundary value for t
 
 \subsubsection{Open Boundaries}
 
-The term ``open'' denotes a non-solid exterior boundary of the computational domain. Gases are allowed to flow freely in and out. At these boundaries, the temperature and species mass fractions take on their respective exterior values if the flow is incoming, and take on their respective values in the grid cell adjacent to the boundary if the flow is outgoing. This is a simple upwind boundary condition.
+The term ``open'' denotes a non-solid exterior boundary of the computational domain. Gases are allowed to flow freely in and out. At these boundaries, the temperature and species mass fractions take on their respective exterior values if the flow is incoming, and take on their respective values in the grid cell adjacent to the boundary if the flow is outgoing. This is a simple upwind boundary condition. Before each predictor or corrector scalar transport update, these boundary values are evaluated using the normal velocity that advects the scalars. The boundary density is recomputed from the selected temperature and composition using the equation of state. After scalar transport, boundary values for the thermodynamic divergence are evaluated with the updated scalar state and the same velocity used for transport: $\bu^n$ in the predictor and $\bu^*$ in the corrector.
 
 
 

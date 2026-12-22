@@ -342,6 +342,72 @@ Notice the somewhat unusual discretization of the term $\tp \, \nabla (1/\rho)$,
 
 
 
+\subsubsection[Discrete kinetic energy]{Discrete kinetic energy}
+\label{discrete_kinetic_energy}
+
+On the Cartesian staggered grid, the kinetic energy per unit mass used to recover the perturbation pressure from $\cH$ is the average of squared face velocities:
+\be
+K_{{\rm f},ijk}=\frac{1}{4}\left(u_{i-1,jk}^2+u_{ijk}^2+v_{i,j-1,k}^2+v_{ijk}^2+w_{ij,k-1}^2+w_{ijk}^2\right)
+\label{kinetic_energy_faces}
+\ee
+This definition is consistent with the kinetic energy gradient in the rotational advection stencil. For example, the part of $-v\,\om_z$ containing $-v\,\partial v/\partial x$ contributes
+\be
+-\frac{(v_{i+1,jk}^2-v_{ijk}^2)+(v_{i+1,j-1,k}^2-v_{i,j-1,k}^2)}{4\dx}
+\ee
+at the $x$ face. It cancels the $v$ contribution to the discrete gradient of $K_{\rm f}$ in $\nabla\cH$. The other transverse contributions cancel in the same way.
+
+Squaring the cell-averaged velocity instead gives a different quantity,
+\be
+K_{{\rm c},ijk}=\frac{1}{8}\left[(u_{i-1,jk}+u_{ijk})^2+(v_{i,j-1,k}+v_{ijk})^2+(w_{ij,k-1}+w_{ijk})^2\right]
+\ee
+with the nonnegative difference
+\be
+K_{{\rm f},ijk}-K_{{\rm c},ijk}=\frac{1}{8}\left[(u_{ijk}-u_{i-1,jk})^2+(v_{ijk}-v_{i,j-1,k})^2+(w_{ijk}-w_{ij,k-1})^2\right].
+\label{kinetic_energy_gap}
+\ee
+For smooth velocity fields this difference is second order in the grid spacing, but it can be appreciable where normal velocity components vary sharply across a cell.
+
+The pressure recovery must use the same kinetic energy as the rotational stencil: $\tp=\rho(\cH-K_{\rm f})$. To see the effect of a mismatch, consider adjacent cells 1 and 2 separated by $\dx$. Define $\delta K_i=K_{{\rm f},i}-K_{{\rm used},i}$, where $K_{\rm used}$ is the value subtracted in pressure recovery, and write $\cH_i=p_i^*/\rho_i+K_{{\rm f},i}$. The recovered pressure is then $\tp_i=p_i^*+\rho_i\delta K_i$. Substituting into the baroclinic discretization gives
+\begin{align}
+F_{{\rm B},x}+\frac{\cH_2-\cH_1}{\dx}
+={}&\frac{2}{\rho_1+\rho_2}\frac{p_2^*-p_1^*}{\dx}+\frac{K_{{\rm f},2}-K_{{\rm f},1}}{\dx}\nonumber\\
+&+\frac{\rho_2-\rho_1}{\rho_1+\rho_2}\frac{\delta K_1+\delta K_2}{\dx}.
+\label{kinetic_energy_pressure_mismatch}
+\end{align}
+The last term produces an extra acceleration with the opposite sign. If $K_{\rm used}=K_{\rm c}$, it acts toward the lighter gas when the kinetic energy difference is positive. Using $K_{\rm used}=K_{\rm f}$ makes both $\delta K_i$ zero and removes this term, as illustrated in Fig.~\ref{fig_kinetic_energy_pressure}. It does not make $K_{\rm f}-K_{\rm c}$ zero, or eliminate the physical pressure-gradient force. Equation~\eqref{kinetic_energy_pressure_mismatch} is an algebraic comparison at a given head; the head itself is obtained from the coupled pressure solution.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\foreach \offset/\choice in {0/c,-2.8/f} {
+  \begin{scope}[yshift=\offset cm]
+    \filldraw[fill=blue!8,draw=black!65] (0,0) rectangle (3,1.1);
+    \filldraw[fill=green!5,draw=black!65] (3,0) rectangle (6,1.1);
+    \node at (1.5,0.82) {Denser gas, $\rho_1$};
+    \node at (4.5,0.82) {Lighter gas, $\rho_2$};
+    \fill (1.5,0.2) circle (1.2pt);
+    \fill (4.5,0.2) circle (1.2pt);
+    \draw (1.5,0.15) -- (1.5,-0.45);
+    \draw (4.5,0.15) -- (4.5,-0.45);
+    \draw[<->] (1.5,-0.35) -- node[fill=white] {$\dx$} (4.5,-0.35);
+    \if c\choice
+      \node at (3,2) {$K_{\rm used}=K_{\rm c}$};
+      \node at (1.5,0.47) {$\delta K_1\geq 0$};
+      \node at (4.5,0.47) {$\delta K_2\geq 0$};
+      \draw[->,thick,red!70!black] (1.8,1.35) -- (4.2,1.35) node[midway,above] {$a_{\rm extra}>0$};
+    \else
+      \node at (3,2) {$K_{\rm used}=K_{\rm f}$};
+      \node at (1.5,0.47) {$\delta K_1=0$};
+      \node at (4.5,0.47) {$\delta K_2=0$};
+      \node[green!40!black] at (3,1.5) {$a_{\rm extra}=0$};
+    \fi
+  \end{scope}
+}
+\end{tikzpicture}
+\caption[Kinetic energy consistency across a density gradient]{Pressure recovery in two cells sharing an $x$ face, with $\rho_1>\rho_2$. The upper arrow represents only the extra acceleration from a positive kinetic energy mismatch. Consistent face-based kinetic energy removes this term.}
+\label{fig_kinetic_energy_pressure}
+\end{figure}
+
 \subsection{The Poisson Equation for Pressure}
 \label{PoissonEq}
 
@@ -630,13 +696,58 @@ For rough walls FDS employs the log law presented in Pope \cite{Pope:2000},
 \label{eqn_roughwallloglaw}
 u^+ = \frac{1}{\kappa} \ln \left(\frac{y}{s}\right) + \tilde{B}(s^+)
 \end{equation}
-where $s^+ = s/\delta_\nu$ is the roughness length in viscous units and $s$ is the dimensional roughness. The distance to the wall, $y$, is taken as $\delta y/2$ for the first off-wall grid cell.  The parameter $\tilde{B}$ varies with $s^+$ but attains a constant value $B_2=8.5$ in the fully rough limit.  In FDS, we implement $\tilde{B}$ as the following piece-wise function:
+where $s^+ = s/\delta_\nu$ is the roughness length in viscous units and $s$ is the dimensional roughness. Here $y$ is the wall-normal distance from the wall to the velocity sampling point, not a global coordinate direction. Define the local wall-normal sampling width as $\Delta n=2y$. For a Cartesian wall, $\Delta n$ equals the wall-normal cell width; for a cut face, it is determined from the local velocity sampling distance. Figure~\ref{fig:wall_model_sampling} illustrates these distances.  The parameter $\tilde{B}$ varies with $s^+$ but attains a constant value $B_2=8.5$ in the fully rough limit.  In FDS, we implement $\tilde{B}$ as the following piece-wise function:
 \begin{equation}
 \tilde{B} = \left\{ \begin{array}{lll} B + (1/\kappa)\ln(s^+)  & \mbox{for} &          s^+ < 5.83 \\
                                        \tilde{B}_{\rm max}     & \mbox{for} & 5.83 \le s^+ < 30.0 \\
                                        B_2                     & \mbox{for} &          s^+ \ge 30.0 \end{array} \right.
 \end{equation}
 where $\tilde{B}_{\rm max} = 9.5$.
+
+FDS applies the rough-wall log law only when the sand-grain roughness does not exceed the wall-normal distance to the velocity sample, $s\leq\Delta n/2$. When $s>\Delta n/2$, it applies a no-slip boundary condition using the resolved velocity gradient and effective viscosity. The same criterion is used for Cartesian walls and cut faces. The separate wall-model estimate of friction velocity then uses the viscous expression $u_\tau=\sqrt{\nu |u|/y}$.
+
+\begin{figure}[!ht]
+\centering
+\begin{minipage}[t]{0.48\linewidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\node at (2.3,3.7) {Cartesian wall};
+\draw[gray!60] (0,0) rectangle (4,2.8);
+\draw[gray!60] (2,0) -- (2,2.8);
+\fill[gray!25] (0,-0.4) rectangle (4,0);
+\draw[very thick] (0,0) -- (4,0);
+\node at (2,-0.22) {Solid};
+\draw[dashed,gray] (0,1.4) -- (4,1.4);
+\fill (2,1.4) circle (2pt) node[above left] {$P$};
+\draw[->,thick] (2,1.4) -- (3.3,1.4) node[midway,above] {$u$};
+\draw[<->] (0.6,0) -- (0.6,1.4) node[midway,left] {$y$};
+\draw[thin] (4,0) -- (4.7,0);
+\draw[thin] (4,2.8) -- (4.7,2.8);
+\draw[<->] (4.5,0) -- (4.5,2.8) node[midway,right] {$\Delta n$};
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\node at (2.3,3.7) {Cut face};
+\draw[gray!60,step=1] (0,0) grid (4,3);
+\fill[gray!25] (0,-0.4) -- (4,-0.4) -- (4,1) -- (0,0.2) -- cycle;
+\draw[very thick] (0,0.2) -- (4,1);
+\node at (2,0.05) {Solid};
+\draw[dashed] (2.24,0.648) -- (1.76,2.952);
+\fill (2,1.8) circle (2pt) node[above left] {$P$};
+\draw[->,thick] (2,1.8) -- (3,2) node[midway,above] {$u$};
+\draw[thin] (2.24,0.648) -- (1.64,0.528);
+\draw[thin] (2,1.8) -- (1.4,1.68);
+\draw[<->] (1.74,0.548) -- (1.5,1.7) node[midway,left] {$y$};
+\draw[thin] (2.24,0.648) -- (3.94,0.988);
+\draw[thin] (1.76,2.952) -- (3.46,3.292);
+\draw[<->] (3.74,0.948) -- (3.26,3.252) node[midway,right] {$\Delta n$};
+\end{tikzpicture}
+\end{minipage}
+\caption[Wall-model sampling distances]{\label{fig:wall_model_sampling} Schematic wall-model sampling locations. The point $P$ is a distance $y$ from the wall in the wall-normal direction, and $u$ is the sampled tangential velocity. The sampling width is $\Delta n=2y$. For a cut face, $\Delta n$ need not equal a Cartesian grid spacing.}
+\end{figure}
+\FloatBarrier
 
 
 \subsection{Near-Wall Eddy Viscosity Model}

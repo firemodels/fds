@@ -558,6 +558,35 @@ that is, comments within the source code itself.  Plus, they must compile the co
 In this chapter we present test cases aimed at exercising the advective, pressure, and viscous terms, as well as the time integration for non-reacting flows.
 
 
+\section[Discrete kinetic energy and pressure recovery]{Discrete kinetic energy and pressure recovery}
+\label{kinetic_energy}
+
+The case \ct{Pressure\_Solver/kinetic\_energy.fds} checks the cell-centered kinetic energy used to recover perturbation pressure from the head $\cH$. On a staggered Cartesian grid, this quantity is one quarter of the sum of the six squared normal face velocities. The prescribed velocity field is
+\be
+u=ax,\qquad v=by,\qquad w=cz,\qquad a=1~\mathrm{s}^{-1},\quad b=2~\mathrm{s}^{-1},\quad c=-3~\mathrm{s}^{-1}.
+\ee
+For cubic cells of width $h=0.25$~m, the exact discrete kinetic energy at a cell center is
+\be
+K_{\rm f}(x,y,z)=\frac{a^2x^2+b^2y^2+c^2z^2}{2}+\frac{h^2}{8}(a^2+b^2+c^2).
+\ee
+The last term is $0.109375~\mathrm{m}^2/\mathrm{s}^2$. It distinguishes averaging the squared face velocities from squaring the averaged velocities, including at the origin where the latter expression is zero. The velocity ramps have interpolation points at the mesh faces so that ramp-table rounding does not enter the comparison.
+
+The cubical domain extends from $-2.125$~m to $2.125$~m in each direction and contains $17^3$ cells. The gas density is $1~\mathrm{kg}/\mathrm{m}^3$ for $z<0.125$~m and $0.5~\mathrm{kg}/\mathrm{m}^3$ for $z>0.125$~m. With the initialized head $\cH=0$, the expected perturbation pressure is $\tp=-\rho K_{\rm f}$. The gas-phase equations are frozen for a single time step. This is an algebraic verification of kinetic energy and pressure recovery, not an equilibrium flow or a test of the pressure iteration.
+
+Three device lines sample kinetic energy along the coordinate axes, and a fourth samples pressure along the $z$ axis across the density jump. Each line contains 13 cell-center samples from $-1.5$~m to $1.5$~m. Figure~\ref{fig_kinetic_energy} compares these values with the exact discrete expressions. Dataplot compares the mean of each device line with the mean of its reference values, using an absolute tolerance of $10^{-8}$ in the respective SI units.
+
+\begin{figure}[!ht]
+\centering
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/kinetic_energy} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/kinetic_energy_pressure}
+\end{tabular*}
+\caption[Discrete kinetic energy and pressure recovery]{Face-based kinetic energy along the three coordinate axes (left) and perturbation pressure across a density jump (right) for the \ct{kinetic\_energy} case. Lines denote the exact discrete values and symbols denote FDS results.}
+\label{fig_kinetic_energy}
+\end{figure}
+
+\newpage
+
 \section{Analytical Solution to the Navier-Stokes Equation}
 \label{ns2d}
 \label{ns2d_64_nupt1}
@@ -1412,7 +1441,7 @@ In this test, a jet of helium is generated from a floor vent.  The mass flux is 
 \subsection{Temperature Bounds for Large Differences in Molecular Weight}
 \label{mwtest_cfl}
 
-Hydrogen gas (2~g/mol) is injected into a small compartment filled with sulfur hexafluoride (146~g/mol). There should be no change in temperature, as shown in Fig.~\ref{mwtest_cfl_fig}.
+Hydrogen gas (2~g/mol) is injected into a small compartment filled with sulfur hexafluoride (146~g/mol). The upper boundary is open, allowing flow to reverse as the gases mix. Mixing produces a nonzero velocity divergence, but the temperature should remain at 20~$^\circ$C. This case uses the default CHARM flux limiter and CFL limits. It checks both the OPEN boundary treatment and preservation of the isothermal state when species boundedness corrections are needed. The minimum and maximum temperatures are checked over the full 60~s simulation, as shown in Fig.~\ref{mwtest_cfl_fig}.
 
 \begin{figure}[!ht]
    \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
@@ -1529,12 +1558,16 @@ For the case where the ratio of specific heats are constant with $\gamma=1.4$ an
 \be
    \Delta u = \frac{\gamma-1}{\gamma \, p_\infty} \, \dq''' \, \Delta x \approx 0.7087 \; \hbox{m/s}
 \ee
-Using the first equations of (\ref{mom1d}) and (\ref{div1d}), the density and temperature downstream of the heat source are computed to be 0.7023~kg/m$^3$ and 500.61~K, respectively. To determine the drop in pressure, Eq.~(\ref{mom1d}) must be written in discretized form. Assume that the subscript 0 refers to the cell containing the heat source, 1 to the first cell downstream, and -1 to the first cell upstream. The velocity in cell 0 is the average of the velocity upstream and downstream, $u_0=1.3544$~m/s.
+Using the first equations of (\ref{mom1d}) and (\ref{div1d}), the density and temperature downstream of the heat source are computed to be 0.7023~kg/m$^3$ and 500.61~K, respectively. To determine the drop in pressure, Eq.~(\ref{mom1d}) must be written in discretized form. Let subscripts $-1$, $0$, and $1$ denote the cell upstream of the heat source, the cell containing the heat source, and the cell downstream, respectively. The face velocities bounding cell 0 are $u_\infty$ and $u_1$. The resolved kinetic energy is one half the average of the squared face velocities:
+\be
+   K_{-1}=\frac{u_\infty^2}{2} \quad ; \quad K_0=\frac{u_\infty^2+u_1^2}{4} \quad ; \quad K_1=\frac{u_1^2}{2}
+\ee
+For the discrete reference, take $\rho_0=\rho_1$. The density multiplying each kinetic energy difference is the arithmetic mean of the adjacent cell densities. Thus,
 \begin{eqnarray}
-   \tp_1 - \tp_0    &=& - \frac{u_1^2 - u_0^2}{2}   \rho_1  \approx -0.3811 \; \hbox{Pa} \\
-   \tp_0 - \tp_{-1} &=& - \frac{u_0^2 - u_{-1}^2}{2}\rho_0  \approx -0.3968 \; \hbox{Pa}
+   \tp_1 - \tp_0    &=& -\rho_1 (K_1-K_0) \approx -0.337036 \; \hbox{Pa} \\
+   \tp_0 - \tp_{-1} &=& -\frac{\rho_\infty+\rho_1}{2}(K_0-K_{-1}) \approx -0.456464 \; \hbox{Pa}
 \end{eqnarray}
-Summing the two equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.7779$~Pa. The jump in energy across the heat source is
+Summing the two equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.79350022$~Pa. The jump in energy across the heat source is
 \be
    \frac{\d}{\d x} (u \rho c_p T) \approx 2.5113 \times 10^8 \; \hbox{W/m}^3
 \ee
@@ -1570,12 +1603,12 @@ The continuity, (\ref{mom1d}), and state equation, (\ref{div1d}), render the tem
 \begin{eqnarray}
   \frac{ \dq'''}{\rho_\infty u_\infty} \Delta x &=&  T^2 \frac{a}{2} +bT -  (T_\infty^2 \frac{a}{2} +bT_\infty) \label{LinearCP}
 \end{eqnarray}
-Substituting in Eq.~(\ref{LinearCP}) for $a=0.1584$~\unit{J/(kg.K^2)} and $b=953.5650$~\unit{J/(kg.K)} (these coefficients give $c_p(T_\infty)=1000$~\unit{J/(kg.K)}) the temperature downstream of the heat source is computed to be 499.2~K. Correspondingly, the density and velocity are, $\rho_1=0.7046$~\unit{kg/m^3} and $u_1= 1.7030$~m/s. To determine the drop in pressure, Eq.~(\ref{mom1d}) is written in discretized form as in the previous verification. Then assuming that the subscript 0 refers to the cell containing the heat source, 1 to the first cell downstream, and -1 to the first cell upstream. The velocity in cell 0 is the approximated as the average of the velocity upstream and downstream, $u_0=1.3515$~m/s.
+Substituting in Eq.~(\ref{LinearCP}) for $a=0.1584$~\unit{J/(kg.K^2)} and $b=953.5650$~\unit{J/(kg.K)} (these coefficients give $c_p(T_\infty)=1000$~\unit{J/(kg.K)}) the temperature downstream of the heat source is computed to be 499.2~K. Correspondingly, the density and velocity are, $\rho_1=0.7046$~\unit{kg/m^3} and $u_1= 1.7030$~m/s. The pressure drop is obtained using the same cell indexing, face-velocity kinetic energies, and face densities as in the constant specific heat ratio case:
 \begin{eqnarray}
-   \tp_1 - \tp_0    &=& - \frac{u_1^2 - u_0^2}{2}   \rho_1    \approx -0.3783 \; \hbox{Pa} \\
-   \tp_0 - \tp_{-1} &=& - \frac{u_0^2 - u_{-1}^2}{2}  \rho_0  \approx -0.3936 \; \hbox{Pa}
+   \tp_1 - \tp_0    &=& -\rho_1 (K_1-K_0) \approx -0.334732 \; \hbox{Pa} \\
+   \tp_0 - \tp_{-1} &=& -\frac{\rho_\infty+\rho_1}{2}(K_0-K_{-1}) \approx -0.452386 \; \hbox{Pa}
 \end{eqnarray}
-Summing both of the equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.7718$~Pa. The jump in energy across the heat source is
+Summing both equations yields $\Delta \tp \equiv \tp_1-\tp_{-1} \approx -0.78711795$~Pa. The jump in energy across the heat source is
 \be
    \frac{\d}{\d x} (u \rho c_p T) \approx 2.6685 \times 10^8 \; \hbox{W/m}^3
 \ee
@@ -1619,7 +1652,6 @@ where $\zeta_1=27.4$ and the density of air is $\rho=1.195$~kg/m$^3$. Figure~\re
 
 
 \chapter{Turbulence}
-
 
 \section{Decaying Isotropic Turbulence}
 \label{decaying_isotropic_turbulence}
@@ -1770,6 +1802,140 @@ The prescribed gas properties give a density of 1~kg/m$^3$ and a molecular kinem
 \caption[WALE viscosity with prescribed dilatation and strain]{\label{fig:wale_dilatation} WALE kinematic eddy viscosity for isotropic dilatation ($b=0$) and dilatation combined with unequal normal strains ($b=1$~s$^{-1}$).}
 \end{figure}
 
+
+
+\clearpage
+\section[Tensor Diffusivity]{Tensor Diffusivity}
+\label{tensor_diffusivity}
+\label{tensor_diffusivity_mass}
+\label{tensor_diffusivity_heat}
+
+The case \ct{tensor_diffusivity} verifies the experimental tensor diffusivity model with prescribed velocity, temperature, and species profiles. It uses \ct{TENSOR_DIFFUSIVITY=T} in LES mode. The domain is $-1\leq x,y\leq 1$~m and $-2\leq z\leq 2$~m, with uniform spacing $\Delta=0.25$~m and open boundaries. Spatial ramps prescribe
+\begin{equation}
+\bu=\frac{z^2}{2L\tau}(1,-2,3)
+\quad ; \quad T=T_0+Gz
+\quad ; \quad Z=Z_0+\beta z
+\end{equation}
+where $L=1$~m, $\tau=1$~s, $T_0=300$~K, $G=10$~K/m, $Z_0=0.2$, and $\beta=0.01$~m$^{-1}$. The two species have identical prescribed properties: molecular weight 30~g/mol, specific heat $c_p=1000$~J/(kg\,K), conductivity $k=0.01$~W/(m\,K), viscosity $10^{-5}$~Pa\,s, and molecular diffusivity $D_{\rm m}=10^{-5}$~m$^2$/s. At the prescribed pressure of 83144.72~Pa, the density is $\rho(z)=\rho_0T_0/T(z)$, with $\rho_0=1$~kg/m$^3$. Gravity, radiation, and initialization noise are disabled.
+
+The velocity ramps tabulate the quadratic profiles at their staggered grid locations. The ramp lookup count, \ct{NUMBER_INTERPOLATION_POINTS=544}, is divisible by both 16 and 17, aligning the lookup tables with the 16 face intervals and 17 cell-center intervals, including ghost cells. Centered differences then recover the exact velocity gradients. With $C_{\rm NL}=0.083$, the physical species flux, including molecular diffusion, is
+\begin{equation}
+j_i=-\rho D_{\rm m}\frac{\partial Z}{\partial x_i}-\rho C_{\rm NL}\Delta^2\sum_j\frac{\partial u_i}{\partial x_j}\frac{\partial Z}{\partial x_j}
+\end{equation}
+Define the density at a horizontal face by
+\begin{equation}
+\bar\rho(z)=\frac{\rho(z-\Delta/2)+\rho(z+\Delta/2)}{2}
+\end{equation}
+The analytical fluxes at the device locations are
+\begin{align}
+j_x(z)&=-\rho(z)C_{\rm NL}\Delta^2\frac{\beta z}{L\tau} \\
+j_y(z)&= 2\rho(z)C_{\rm NL}\Delta^2\frac{\beta z}{L\tau} \\
+j_z(z)&=-\bar\rho(z)\beta\left(D_{\rm m}+3C_{\rm NL}\Delta^2\frac{z}{L\tau}\right)
+\end{align}
+The $x$ and $y$ fluxes are sampled at cell-center heights, and the $z$ flux at cell-face heights. The transverse fluxes test off-diagonal tensor components: a vertical concentration gradient produces horizontal transport. Both signs of the velocity gradients are included.
+
+The vertical heat flux and its contribution to the divergence constraint are
+\begin{align}
+q_z(z)&=-G\left(k+3\bar\rho(z)c_pC_{\rm NL}\Delta^2\frac{z}{L\tau}\right) \\
+\mathcal{D}(z)&=\frac{q_z(z-\Delta/2)-q_z(z+\Delta/2)}{\Delta\rho(z)c_pT(z)}
+\end{align}
+The horizontal heat fluxes have no horizontal variation. The two species have identical thermodynamic properties, so species transport does not contribute to the divergence constraint. Molecular conduction has zero divergence because $k$ and $G$ are constant. Thus, the \ct{DIVERGENCE} devices isolate the tensor heat-flux contribution. The face-density averages in these expressions account for the spatial discretization.
+
+The velocity is held fixed with \ct{FREEZE_VELOCITY=T}. Two steps of $10^{-6}$~s are run, and the device statistics window retains only the sample at the first step. This tests the initialized constitutive fluxes rather than a developed flow solution. The script \ct{tensor_diffusivity.py} generates \ct{tensor_diffusivity.csv} from the expressions above. Every sampled value is checked, with absolute tolerances of $10^{-10}$~kg/(m$^2$\,s) for the mass fluxes and $10^{-9}$~s$^{-1}$ for the thermal divergence.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/tensor_diffusivity_mass}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/tensor_diffusivity_heat}
+\caption[Tensor diffusivity for prescribed scalar gradients]{\label{fig:tensor_diffusivity} Analytical and computed diffusive mass fluxes (left) and tensor heat-flux contribution to the divergence constraint (right).}
+\end{figure}
+
+\clearpage
+\section{Synthetic Eddy Method Inlet Stresses}
+\label{sem_reynolds_stress}
+\label{sem_reynolds_stress_normal}
+\label{sem_reynolds_stress_shear}
+
+The \ct{sem_reynolds_stress} case verifies the inlet velocity covariances produced by the divergence-free synthetic eddy method~\cite{Poletto:2013}. A uniform mean flow of 1~\unit{m/s} enters a domain 0.24~m long with a 0.96~m square cross section, periodic lateral boundaries, and an open outlet. The inlet has 200 eddies with isotropic length scales of 0.15~m. Only the lower triangle of \ct{REYNOLDS_STRESS} is specified, defining the covariance tensor
+\begin{equation}
+R=\begin{pmatrix}
+0.01 & 0.002 & -0.004 \\
+0.002 & 0.01 & 0 \\
+-0.004 & 0 & 0.01
+\end{pmatrix}\;\unit{m^2/s^2}
+\end{equation}
+The principal stresses are approximately $(0.01447,\,0.01000,\,0.00553)$~\unit{m^2/s^2}, which satisfy the realizability condition for isotropic eddy lengths. This tensor tests positive, negative, and zero shear stresses. Seventeen probes across the central half of the inlet record all six independent covariances from 1~s to 60~s. Figure~\ref{fig:sem_reynolds_stress} compares these statistics with the prescribed values. The dataplot checks use the absolute error at each probe, with tolerances of 0.002~\unit{m^2/s^2} for the normal stresses and 0.0015~\unit{m^2/s^2} for the shear stresses. These tolerances account for finite sampling and the discrete inlet boundary treatment.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.48\textwidth]{SCRIPT_FIGURES/sem_reynolds_stress_normal}
+\includegraphics[width=0.48\textwidth]{SCRIPT_FIGURES/sem_reynolds_stress_shear}
+\caption[Synthetic eddy inlet Reynolds stresses]{Prescribed (lines) and measured (symbols) inlet normal stresses (left) and shear stresses (right).}
+\label{fig:sem_reynolds_stress}
+\end{figure}
+
+
+\subsection[Automatic Eddy Shape]{Automatic Eddy Shape}
+\label{sem_eddy_shape}
+
+The \ct{sem_eddy_shape} case checks automatic eddy-shape selection on a single mesh of $4\times4\times4$ cells. An open wind inlet specifies \ct{L_EDDY=1}~m and Reynolds stresses $R_{11}=48.4$, $R_{22}=29.3$, $R_{33}=23.5$, and $R_{13}=R_{31}=-11.7$~\unit{m^2/s^2}, with the remaining shear stresses zero. The principal stresses are approximately $(53.035,\,29.300,\,18.865)$~\unit{m^2/s^2}; spherical eddies cannot realize this tensor because the largest principal stress exceeds the sum of the other two. With \ct{EDDY_GAMMA2} omitted, FDS automatically adjusts the default of 1 to $53.03486/(29.3+18.86514)\approx 1.10110$ and reports principal eddy lengths of approximately 1~m, 0.9530~m, and 0.9530~m. The case runs to 0.01~s to check initialization and time advancement; it does not assess turbulence statistics.
+
+\subsection[Eddy Orientation and Advection]{Eddy Orientation and Advection}
+\label{sem_eddy_motion}
+
+The \ct{sem_eddy_motion} demonstration uses a 3~m cube with $12\times12\times12$ cells, an inlet speed of 1~\unit{m/s}, and 12 synthetic eddies. The Reynolds stress tensor is that of \ct{sem_eddy_shape}, scaled by $10^{-3}$, and \ct{L_EDDY=0.6}~m. Automatic selection gives \ct{EDDY_GAMMA2}$\approx 1.10110$. Each ellipsoidal velocity-kernel support has semi-axes of approximately 0.6~m, 0.5718~m, and 0.5718~m, with its major axis tilted $21.6^\circ$ below the positive $x$ direction in the $x$--$z$ plane. All supports have this same size and orientation; their centers and signed intensity components are random. The common size is a synthetic-inlet model assumption. A distribution of eddy sizes would be a logical extension, requiring consistent population weighting to preserve the prescribed Reynolds stresses; this demonstration uses the current single-size population. The major axis of the support does not prescribe the circulation direction. At the minimum compatible elongation, the first principal intensity component is zero; the other two components still produce velocity fluctuations in all three principal directions.
+
+Figure~\ref{fig:sem_eddy_motion} follows one eddy from its initial placement, through the inlet plane, to its first recycling. The shaded band bounds the eddy centers at $x=\pm0.6$~m; the supports can extend beyond this band. When a center exits the eddy box, it is placed at the upstream face with new random transverse coordinates and intensity signs. The semi-axes and principal directions remain unchanged. The synthetic eddies are evaluated at the inlet; these ellipsoids are not tracked boundaries of vortices in the downstream LES flow.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{SCRIPT_FIGURES/sem_eddy_motion}
+\caption[Eddy orientation, advection, and recycling]{Projections of the synthetic eddy supports onto the $x$--$z$ plane. Orange identifies one eddy and its major axis, gray shows the other eddies, and the blue line marks the inlet.}
+\label{fig:sem_eddy_motion}
+\end{figure}
+
+Figure~\ref{fig:sem_eddy_motion_snapshots} shows the animation views immediately before and after the highlighted eddy is recycled. The left column shows the eddy population and inlet plane; the right column magnifies the highlighted eddy relative to its center. Purple arrows indicate directions of the fluctuating velocity contributed by that eddy, excluding the mean flow; their lengths do not encode speed. Recycling changes the center and intensity signs, while the orange ellipsoidal support and its major-axis direction remain unchanged.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{SCRIPT_FIGURES/sem_eddy_motion_before_recycle}
+\par\medskip
+\includegraphics[width=\textwidth]{SCRIPT_FIGURES/sem_eddy_motion_after_recycle}
+\caption[Synthetic eddy velocity directions before and after recycling]{Snapshots at 2.38~s, immediately before recycling (upper row), and 2.40~s, immediately after recycling (lower row). The magnified view shows the change in velocity directions within the fixed ellipsoidal support.}
+\label{fig:sem_eddy_motion_snapshots}
+\end{figure}
+
+The script \ct{Utilities/Python/scripts/sem_eddy_motion.py} produces these figures, an animation with three-dimensional velocity-direction arrows, and a CSV of replayed center trajectories. It reproduces the deterministic random-number and recycling rules for this constant-speed, fixed-time-step case and checks the reconstructed inlet velocity against the FDS device output. After running the case, invoke the script from the repository root as follows, using the directory containing the completed FDS outputs for \ct{--results}:
+\begin{lstlisting}
+python Utilities/Python/scripts/sem_eddy_motion.py \
+  --results Verification/Turbulence \
+  --output-dir Manuals/FDS_Verification_Guide/SCRIPT_FIGURES
+\end{lstlisting}
+The case runs for 2.4~s with a time step of 0.02~s. Its small eddy population illustrates the construction and is not intended to establish inlet turbulence statistics.
+
+\subsection[Inlet Mesh Independence]{Inlet Mesh Independence}
+\label{sem_mesh_x}
+\label{sem_mesh_y}
+\label{sem_mesh_z}
+\label{sem_mesh_x_tangential}
+\label{sem_mesh_y_tangential}
+\label{sem_mesh_z_tangential}
+
+The \ct{sem_mesh_x}, \ct{sem_mesh_y}, and \ct{sem_mesh_z} cases compare synthetic eddy inlet velocities with the inlet normal aligned with each coordinate direction. Each inlet is 1~m square, with a mean speed of 1~m/s, 200 eddies, an eddy length of 0.2~m, and a turbulence intensity of 0.1. The grid spacing is 0.0625~m. A corresponding \ct{_split} case divides the inlet into sections of 6 and 10 cells, retaining the same cell locations and random seed. The single-mesh cases run on one MPI process and the split cases on two. The mean normal fluctuation is removed over the entire inlet, so the pointwise inlet velocities should be independent of the mesh partition. The tangential eddy velocities are averaged to the cell edges of the inlet, including the edges that lie on the mesh partition, so the tangential velocity in the first gas phase cell should be independent of the partition as well. The cases use the \ct{UGLMAT} pressure solver so that the pressure solution of the split cases matches that of the single-mesh cases.
+
+Each case runs three time steps of 0.001~s. Sixteen probes along a line crossing the mesh partition record the normal velocity at each step, giving 48 comparisons per inlet orientation. The probe lines vary in $y$, $z$, and $x$ for the $x$-, $y$-, and $z$-normal inlets, respectively; the other transverse coordinate is fixed at 0.53125~m. A second line of 15 probes on the same transverse line, at the centers of the cells nearest the inlet, records the tangential velocity component directed across the mesh partition. Each probe reports the staggered velocity component at the upper face of its cell, so the 15 samples cover the interior cell faces, one of which lies on the partition. Dataplot compares the paired outputs directly, with an absolute tolerance of $10^{-10}$~m/s at every sample. Figure~\ref{fig:sem_mesh_inlet} shows the normal velocity profiles and Fig.~\ref{fig:sem_mesh_inlet_tangential} shows the tangential velocity profiles.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/sem_mesh_inlet}
+\caption[Synthetic eddy inlet mesh independence]{\label{fig:sem_mesh_inlet} Normal inlet velocity on one mesh (lines) and two mesh sections (symbols), for all three inlet orientations and time steps.}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/sem_mesh_inlet_tangential}
+\caption[Synthetic eddy inlet mesh independence, tangential velocity]{\label{fig:sem_mesh_inlet_tangential} Tangential velocity in the cells nearest the inlet on one mesh (lines) and two mesh sections (symbols), for all three inlet orientations and time steps.}
+\end{figure}
 
 
 \section{Jet Centerline Velocity Decay}
@@ -2016,6 +2182,22 @@ In FDS, $\tau_w$ is obtained only from the wall model. The resolution of the wal
 \label{fig_yplus}
 \end{figure}
 
+
+\section[Rough-Wall No-Slip Limit]{Rough-Wall No-Slip Limit}
+\label{wall_model_rough}
+\label{geom_wall_model_rough}
+\label{wall_model_rough_utau}
+
+The cases \ct{wall_model_rough} and \ct{geom_wall_model_rough} compare the automatic no-slip boundary condition for large surface roughness with an explicit \ct{NO_SLIP=T} surface. Each case contains three independent meshes with 0.1~m cells and a streamwise background wind of 1~m/s. The Cartesian case uses an \ct{OBST} with its upper surface at $z=0$ and \ct{Z_0=0.05}~m. The cut-cell case uses a \ct{GEOM} with its upper surface at $z=0.075$~m and \ct{Z_0=0.0625}~m. A third mesh uses \ct{ROUGHNESS=0.075}~m in the Cartesian case and \ct{ROUGHNESS=0.10}~m in the cut-cell case. These values lie between half and one local wall-normal sampling width, checking the cutoff $s>\Delta n/2$. The remaining exposed boundaries are open, and all meshes run on one MPI process.
+
+Three velocity probes per mesh record ten time steps of 0.001~s. The Cartesian probe heights are $z=0.05$, 0.15, and 0.25~m; the cut-cell probe heights are $z=0.085$, 0.15, and 0.25~m. A wall device also records the Cartesian friction velocity. Every recorded value is compared with its explicit no-slip counterpart with an absolute tolerance of $10^{-8}$~m/s. The velocity devices subtract the fixed initial velocity $U_0=1$~m/s using \ct{CONVERSION_ADDEND=-1}. Figure~\ref{fig:wall_model_rough} shows the velocity change $U-U_0$ in mm/s.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/wall_model_rough}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_wall_model_rough}
+\caption[Rough-wall no-slip limit]{\label{fig:wall_model_rough} Velocity changes from the initial velocity $U_0=1$~m/s with automatic roughness fallback for large roughness (filled symbols) and roughness near the cutoff (plus signs), compared with explicit no slip (lines), for Cartesian walls (left) and cut faces (right). Black, red, and blue denote probes in order of increasing height.}
+\end{figure}
 
 \section{Heated Channel Flow}
 
@@ -2474,7 +2656,7 @@ The density is computed using old values of the face mass fractions and the face
 
 \subsubsection{Case 1: Low Flux, Hot Gas Injection}
 
-Propane is injected into a 4~m cube with 1~\unit{m^2} vents on all six faces.  The mass flux is 0.0001~\unit{kg/(m^2.s)} and the surface temperature is 500~\unit{\degreeCelsius}.  The box is initially filled with air at standard conditions. The accumulation of propane in the box is shown in Fig.~\ref{species_conservation}.
+Propane is injected into a 4~m cube with 1~\unit{m^2} vents on all six faces.  The mass flux is 0.0001~\unit{kg/(m^2.s)} and the surface temperature is 500~\unit{\degreeCelsius}.  The box is initially filled with air at standard conditions. The accumulation of propane in the box is shown in Fig.~\ref{species_conservation}. An initial time step of 0.001~\unit{s} limits the mass deficit during startup; \ct{RESTRICT_TIME_STEP=.FALSE.} allows the time step to grow as permitted by the stability conditions. An instantaneous volume integral of the propane density is compared with $m(t)=6\times 10^{-4}t$~\unit{kg}, where $t$ is in seconds. The relative error tolerance at 60~\unit{s} is 0.0001.
 
 \subsubsection{Case 2: Air Injection into a Pressurized Compartment}
 
@@ -3241,7 +3423,7 @@ These verification cases test the computation of radiative heat flux from a hot 
 \begin{tabular}{|l|l|c|}
 \hline Co-ordinates & Radiation source & Heat flux (kW/m$^2$)  \\ \hline \hline
 2D Cartesian   & Infinite plate of width 2 m   & 105.3 \\
-3D Cartesian   & Square plate of width 2 m     & 81.8 \\
+3D Cartesian   & Square plate of width 2 m     & 82.55 \\
 2D cylindrical & Circular disk of diameter 2 m & 74.1 \\ \hline
 \end{tabular}
 \end{center}
@@ -3279,6 +3461,40 @@ The case in the previous section is repeated, only now the two plates are not al
 \end{tabular*}
 \caption[Results of the \ct{geom_rad_2} test case]{The integrated (left) and point (right) heat flux from a hot plate to a cold plate at a right angle.}
 \label{geom_rad_2_fig}
+\end{figure}
+
+
+
+\section{Isothermal Enclosure}
+\label{geom_isothermal_enclosure}
+\label{geom_isothermal_enclosure_wsgg}
+
+In an enclosure whose gas and surfaces are all at the same temperature, $T$, the radiation intensity is that of a blackbody at $T$ in every direction. Every surface receives the incident radiative flux $\sigma T^4$, whatever the emissivity of the surfaces and the absorption coefficient of the gas. In this case, an enclosure that is 2~m long, 1~m wide and 1~m high contains a box made with \ct{OBST} and a box made with \ct{GEOM} whose faces lie between the planes of the grid. The gas is a mixture of nitrogen, carbon dioxide and water vapor. The gas and all surfaces are at 500~\unit{\degreeCelsius}, for which $\sigma T^4=20.26$~\unit{kW/m^2}. The case is run with the default gray gas model and with the weighted sum of gray gases model, \ct{WSGG_MODEL}. Figure~\ref{geom_isothermal_enclosure_fig} compares the lowest and highest incident radiative flux over the faces of the walls, the \ct{OBST} and the \ct{GEOM} with $\sigma T^4$.
+
+\begin{figure}[!ht]
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_isothermal_enclosure} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_isothermal_enclosure_wsgg}
+\end{tabular*}
+\caption[The \ct{geom_isothermal_enclosure} test cases]{Lowest and highest incident radiative flux over the surfaces of an isothermal enclosure that contains an \ct{OBST} and a \ct{GEOM}, with the gray gas model (left) and the weighted sum of gray gases model (right).}
+\label{geom_isothermal_enclosure_fig}
+\end{figure}
+
+
+
+\section{Radiation from a Volumetric Heat Source}
+\label{volumetric_heat_source_wide_band}
+\label{geom_volumetric_heat_source_wsgg}
+
+A volume of gas can be heated at a specified rate per unit volume with \ct{HRRPUV} on an \ct{INIT} line, and a specified fraction of that heat, \ct{RADIATIVE_FRACTION}, is emitted as thermal radiation. In these cases, a cubic region 0.6~m on a side at the center of a cubic enclosure 1~m on a side is heated at 1000~kW/m$^3$ with a radiative fraction of 0.35. The gas is transparent and all surfaces are black and at ambient temperature, so the heat release rate is the specified rate times the volume of gas in the region, and the radiative loss of the gas is 0.35 times the heat release rate. The case \ct{volumetric_heat_source_wide_band} uses the wide band model. The case \ct{geom_volumetric_heat_source_wsgg} uses the weighted sum of gray gases model with two iterations of the radiation solver per time step, and has a \ct{GEOM} box 0.16~m on a side at the center of the heated region whose faces lie between grid planes. The heat release rate and the radiative loss, shown in Fig.~\ref{volumetric_heat_source_fig}, are 216~kW and $-75.6$~kW in the first case and 211.9~kW and $-74.2$~kW in the second.
+
+\begin{figure}[!ht]
+\begin{tabular*}{\textwidth}{lr}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/volumetric_heat_source_wide_band} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_volumetric_heat_source_wsgg}
+\end{tabular*}
+\caption[The \ct{volumetric_heat_source} test cases]{Heat release rate (\ct{HRR}) and radiative loss (\ct{Q_RADI}) of a volumetric heat source with the wide band model (left) and with the weighted sum of gray gases model and a \ct{GEOM} in the heated region (right).}
+\label{volumetric_heat_source_fig}
 \end{figure}
 
 
@@ -3412,6 +3628,19 @@ By setting $T_0=0$~\unit{\degreeCelsius}, $\Delta t =0.01$~s, $m =0.01$~kg, and 
 \end{figure}
 
 
+\section{Liquid Droplets in an Isothermal Enclosure}
+\label{droplet_isothermal_enclosure_wsgg}
+
+In an enclosure whose gas, droplets and surfaces are all at the same temperature, $T$, every surface receives the incident radiative flux $\sigma T^4$, whatever the absorption coefficients of the gas and the droplets. In the case \ct{droplet_isothermal_enclosure_wsgg}, a cubic enclosure 1~m on a side contains a cloud of stationary water droplets 100~$\mu$m in diameter in a mixture of nitrogen, carbon dioxide and water vapor, all at 20~$^\circ$C. The case uses the weighted sum of gray gases model, and the source temperature that weights the emission of the droplets, \ct{RADTMP}, is set to the temperature of the enclosure. Figure~\ref{droplet_isothermal_enclosure_fig} shows the lowest and the highest incident radiative flux over the walls, compared with $\sigma T^4=0.419$~kW/m$^2$.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/droplet_isothermal_enclosure_wsgg}
+\caption[The \ct{droplet_isothermal_enclosure_wsgg} test case]{Lowest and highest incident radiative flux over the walls of an isothermal enclosure that contains liquid droplets, with the weighted sum of gray gases model.}
+\label{droplet_isothermal_enclosure_fig}
+\end{figure}
+
+
 \section{Consistency of Particle Absorbed Energy and the Radiative Loss Term}
 \label{particle_isotropic_radi}
 \label{particle_anisotropic_radi}
@@ -3469,6 +3698,19 @@ Figure~\ref{fig_radiation_gas-veg_consistency} displays the radiative heat flux 
 \label{fig_radiation_gas-veg_consistency}
 \end{figure}
 
+
+
+\section{External Radiative Flux on Particles}
+\label{particle_external_flux}
+
+A solid particle whose surface has a specified \ct{EXTERNAL_FLUX} absorbs that flux times the emissivity of the surface. In the case \ct{particle_external_flux}, two plate-shaped particles with an emissivity of 0.9, one with a specified \ct{ORIENTATION} and one without, are exposed to an external flux of 50~kW/m$^2$ in an enclosure at ambient temperature. The particles are held at ambient temperature, so the radiation they absorb from the surroundings equals the radiation they emit, and the net radiative flux to each particle is 45~kW/m$^2$ (Fig.~\ref{particle_external_flux_fig}).
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/particle_external_flux}
+\caption[The \ct{particle_external_flux} test case]{Net radiative flux to particles with and without a specified orientation that are exposed to an external flux.}
+\label{particle_external_flux_fig}
+\end{figure}
 
 
 \section{Transient Thermocouple Response}
@@ -4732,7 +4974,7 @@ This verification test consists of three tunnel like geometries 10~cm on side wi
 \subsection{Mass Conservation of Depositing Aerosols}
 \label{propane_flame_deposition}
 
-The calculations described in this section check the conservation of mass for the aerosol deposition algorithms. The example involves a reaction that invokes the aerosol deposition model in FDS (i.e., soot deposition). For this example, the fuel will be propane with a peak heat release rate of 100~kW and a 5~\% soot yield. For a 100~kW propane fire (\ct{HEAT_OF_COMBUSTION} of 44,715~kJ/kg), the associated burning rate is 2.236~g/s. A \ct{RAMP} is used to specify a burning rate from a propane burner that ramps up linearly to 2.236~g/s from 0~s to 1~s, remains steady at 2.236~g/s from 1~s to 4~s, then linearly decreases to 0~g/s from 4~s to 5~s. The total fuel mass released is 8.944~g of propane. Therefore, the resulting mass of soot should be equal to 0.447~g, or 5~\% of the total amount of fuel. For a case with no aerosol deposition, we would expect the mass of soot in the gas phase to be equal to 0.447~g. For a case with aerosol deposition, we would expect some fraction of soot to exist in the gas phase and the remainder of soot to be deposited on the wall. The sum of soot in the gas phase and deposited soot should be 0.447~g.
+The calculations described in this section check the conservation of mass for the aerosol deposition algorithms. The \ct{UGLMAT} pressure solver enforces the prescribed normal velocities on the burner obstruction. The example involves a reaction that invokes the aerosol deposition model in FDS (i.e., soot deposition). For this example, the fuel will be propane with a peak heat release rate of 100~kW and a 5~\% soot yield. For a 100~kW propane fire (\ct{HEAT_OF_COMBUSTION} of 44,715~kJ/kg), the associated burning rate is 2.236~g/s. A \ct{RAMP} is used to specify a burning rate from a propane burner that ramps up linearly to 2.236~g/s from 0~s to 1~s, remains steady at 2.236~g/s from 1~s to 4~s, then linearly decreases to 0~g/s from 4~s to 5~s. The total fuel mass released is 8.944~g of propane. Therefore, the resulting mass of soot should be equal to 0.447~g, or 5~\% of the total amount of fuel. For a case with no aerosol deposition, we would expect the mass of soot in the gas phase to be equal to 0.447~g. For a case with aerosol deposition, we would expect some fraction of soot to exist in the gas phase and the remainder of soot to be deposited on the wall. The sum of soot in the gas phase and deposited soot should be 0.447~g.
 
 Figure~\ref{fig:deposition_mass} shows the time evolution of soot in the gas phase, deposited soot, and total soot (sum of soot in the gas phase and deposited soot) for five cases. The five cases are (1) all aerosol deposition mechanisms active, (2) no aerosol deposition mechanisms active, (3) gravitational deposition only, (4) thermophoretic deposition only, and (5) turbulent deposition only.
 
@@ -5074,6 +5316,24 @@ A 0.8~m by 0.8~m plate with surface temperature 1000~\unit{\degreeCelsius} and e
 \end{tabular*}
 \caption[The \ct{back_wall_test_2} test cases]{Front and back surface temperatures of a plate defined using the \ct{OBST} namelist parameters (top, left); \ct{GEOM} namelist parameters (top, right); \ct{GEOM} parameters rotated 45\textdegree.}
 \label{back_wall_test_2_fig}
+\end{figure}
+
+
+
+\section{Thin Plate Exposed to a Gas at a Specified Temperature}
+\label{geom_tmp_gas_front}
+
+When the gas temperature at a solid surface is specified with \ct{TMP_GAS_FRONT}, the surface exchanges heat by convection with a gas at that temperature, $T_{\rm g}$, and receives the incident radiative flux of a blackbody at that temperature, $\sigma T_{\rm g}^4$. In this case, the solid is a metal plate of thickness $\delta=2$~mm, density $\rho=2700$~\unit{kg/m^3}, specific heat $c=0.9$~\unit{kJ/(kg.K)}, conductivity 200~\unit{W/(m.K)}, and emissivity $\epsilon=0.9$. Its back side is insulated. The gas temperature is 500~\unit{\degreeCelsius}, the convective heat transfer coefficient is $h=20$~\unit{W/(m^2.K)}, and the plate is initially at 20~\unit{\degreeCelsius}. The plate is thermally thin, and its temperature, $T$, is the solution of
+\be
+   \rho \, c \, \delta \, \frac{\d T}{\d t} = h \, (T_{\rm g}-T) + \epsilon \, \sigma \, (T_{\rm g}^4-T^4)
+\ee
+The plate forms the surface of a box made with \ct{OBST} and of a sphere made with \ct{GEOM}. Only the solid phase is computed. Figure~\ref{geom_tmp_gas_front_fig} compares the temperature of the box surface, and the lowest and highest temperatures over the faces of the sphere, with the numerical solution of the equation above.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_tmp_gas_front}
+\caption[The \ct{geom_tmp_gas_front} test case]{Temperature of a thin plate exposed to a gas at a specified temperature, on the surface of an \ct{OBST} and of a \ct{GEOM}.}
+\label{geom_tmp_gas_front_fig}
 \end{figure}
 
 
@@ -6463,7 +6723,15 @@ Consider a 2~m long duct with a 1~m square cross section, fixed air velocity of 
 \be \Delta p=\frac{1}{2} \rho \frac{\sum \, C_{\rm d} \, \pi \, r_{\rm p}^{2} \, u_0^2} {A} \ee
 where $A$ is the 1~m$^2$ cross-sectional area, $\rho=1.2$~kg/m$^3$ is the density of air, and the summation is over 4000 particles. For specified drag coefficients of [5, 10, 20, 50, 100] in the five ducts, the pressure drops are expected to be [3.77, 7.54, 15.08, 37.70, 75.40] Pa.  Comparisons of computed and analytical results are shown in the left hand plot of Fig.~\ref{sphere_drag_fig}.  Note that accurate steady state pressure drop for high drag forces may require small time steps because FDS explicitly time marches to the steady solution.  In such cases, \ct{PARTICLE_CFL_MAX=0.1} may be required to achieve stable and accurate results.
 
-In a second test case, consider a single 10~m long, 1~m square duct. Spherical particles 2~mm in diameter with a density of 514~kg/m$^3$ are randomly distributed in the section of the duct between 4~m and 5~m from the upstream end. The particle mass per unit volume is set to 1.66~kg/m$^3$. The number of particles included in the simulation is 10000, which means that each particle actually represents 77.1 real particles. The drag coefficient is approximately 1.6, based on the local Reynolds number, which is about 40. The free stream velocity in the duct is 0.3~m/s, but the speed varies slightly within the cloud of particles. The pressure is expected to drop linearly from approximately 0.21~Pa to 0~Pa over the 1~m of duct filled by particles, as shown in the right hand plot of Fig.~\ref{sphere_drag_fig}.
+In a second test case, consider a single 10~m long, 1~m square duct. Spherical particles 2~mm in diameter with a density of 514~kg/m$^3$ are randomly distributed in the section of the duct between 4~m and 5~m from the upstream end. The particle mass per unit volume is set to 1.66~kg/m$^3$. The number of particles included in the simulation is 10000, which means that each particle actually represents 77.1 real particles. The free stream velocity in the duct is $u_0=0.3$~m/s, but the speed varies slightly within the cloud of particles. For the ambient air, $\rho=1.195253$~kg/m$^3$ and $\mu=1.795657\times 10^{-5}$~\unit{kg/(m.s)}. With particle diameter $d_{\rm p}=0.002$~m, the sphere drag correlation gives
+\be
+\RE=\frac{\rho u_0 d_{\rm p}}{\mu}\approx 39.9381 \quad ; \quad C_{\rm d}=\frac{24}{\RE}\left(0.85+0.15\,\RE^{0.687}\right)\approx 1.64598
+\ee
+For particle mass concentration $c_{\rm p}=1.66$~kg/m$^3$, particle density $\rho_{\rm p}=514$~kg/m$^3$, and cloud length $L=1$~m, the expected pressure drop is
+\be
+\Delta p=\frac{1}{2}\rho u_0^2 C_{\rm d}\frac{3c_{\rm p}L}{2\rho_{\rm p}d_{\rm p}}\approx 0.21443857~\unit{Pa}
+\ee
+The reference pressure drops linearly from this value to 0~Pa over the 1~m of duct filled by particles, as shown in the right hand plot of Fig.~\ref{sphere_drag_fig}.
 
 \begin{figure}[ht]
 \noindent
@@ -7122,19 +7390,23 @@ The sample case \ct{HVAC_filter} demonstrates the use of the filter input.  A 1~
 \section{HVAC Fans}
 \label{fan_test}
 
-This pair of cases tests a quadratic fan using the default approach to finding the fan operation point. The cases are identical except for the ambient temperature which is  \SI{313.15}{\degreeCelsius} (twice the normal temperature in Kelvin) in the second case. Two compartments share a common wall. Both compartments are considered as separate ``pressure zones.'' Two, 0.04~m$^2$ HVAC ducts are defined.  One duct has a quadratic fan with a maximum volumetric flow of 0.16~\unit{m^3/s} and a stall pressure of 10~Pa. The second is an open duct with a flow loss of 10. The volume flow through the fans is obtained from the equation below:
+This pair of cases tests the steady operating point of a quadratic fan connecting two sealed compartments. The compartments have equal volumes and are separate pressure zones. Two ducts, each with cross-sectional area $A=0.04$~\unit{m^2}, pass through their common wall. The fan in the first duct moves gas from the right compartment (Zone~2) to the left compartment (Zone~1); the second duct returns the gas with a loss coefficient $K=10$. The fan has a maximum volume flow $\dot V_{\mathrm{max}}=0.16$~\unit{m^3/s} and a stall pressure $\Delta p_{\mathrm{max}}=10$~Pa, specified at its reference temperature of \SI{20}{\degreeCelsius}.
+
+For the first case, the gas is at the fan reference temperature. Define $\Delta p=p_1-p_2>0$ and let $\dot V$ denote the positive magnitude of the circulating volume flow. The quadratic fan curve is
 \be
-   \dot{V}_{\hbox{\footnotesize fan}} = \dot{V}_{\hbox{\footnotesize max}} \; \hbox{sign} (\Delta p_{\hbox{\footnotesize max}}-\Delta p) \sqrt{ \frac{ |\Delta p - \Delta p_{\hbox{\footnotesize max}}|}{\Delta p_{\hbox{\footnotesize max}} } }  \label{fan_curve2}
+   \dot V = \dot V_{\mathrm{max}} \sqrt{1-\frac{\Delta p}{\Delta p_{\mathrm{max}}}} \label{fan_curve2}
 \ee
-$\dot{V}_{\hbox{\footnotesize max}}=0.16$~\unit{m^3/s} is the maximum output of the fan from Zone~1 to Zone~2 and 0.2~m/s is the flow speed from Zone~2 to Zone~1. $\Delta p_{\hbox{\footnotesize max}}=10$~Pa is the maximum pressure difference at which the fan can operate. In steady state, the volume flow from compartment to compartment should be equal and opposite in sign. This occurs when the positive pressure added by the fan equals the pressure drop due to the flow loss, $K$, through the return duct.  The volume flow through the duct for a given pressure drop can be found from the duct momentum equation ignoring all terms but the flow loss:
+In steady state, the same volume flow passes through the return duct. Retaining only its specified flow loss gives
 \be
-   \dot{V}_{\hbox{\footnotesize fan}}=A_{\hbox{\footnotesize duct}} \sqrt{\frac{2 \Delta p}{\rho K}}
+   \Delta p = \frac{\rho K}{2}\left(\frac{\dot V}{A}\right)^2
 \ee
-Setting the above equation equal to Eq.~(\ref{fan_curve2}), the pressure drop can be determined for the first case:
+Combining these expressions yields
 \be
-   \sqrt{\frac {2 |p_2-p_1|}{ (1.2 \; \hbox{\unit{kg/m^3}}) 10}} (0.04 \; \hbox{m}^2) = (0.16 \; \hbox{\unit{m^3/s}})  \; \sqrt{ \frac{ |p_1-p_2-10 \; \hbox{Pa}|}{10 \; \hbox{Pa}}  }
+   \dot V = \sqrt{\frac{\Delta p_{\mathrm{max}}}{\Delta p_{\mathrm{max}}/\dot V_{\mathrm{max}}^2+\rho K/(2A^2)}}
 \ee
-The solution is $p_2=4.5$~Pa and $p_1=-4.5$~Pa (see Fig.~\ref{fan_test_fig}). Note that the sign of the volume flow in the duct indicates whether the flow is moving from the first node to the second (positive) or the second node to the first (negative). This convention can make these types of calculations a bit tricky. In the second case, fan affinity laws apply, and the fan curve is expected to shift by the ratio of the current duct density to the density the fan was tested at (default is  \SI{20}{\degreeCelsius}). This means the expected pressure is half that in the first case. The volume flow should not change. 
+The reference air density is computed from $\rho=p_\infty W/(R_0T)$, with $p_\infty=101325$~Pa, $W=28.84852$~\unit{kg/kmol}, $R_0=8314.472$~\unit{J/(kmol\,K)}, and $T=293.15$~K. This gives $\rho=1.199266$~\unit{kg/m^3}, $\dot V=0.0491572$~\unit{m^3/s}, and $\Delta p=9.05608$~Pa. For the equal compartments, the reference gauge pressures are $p_1=4.52804$~Pa and $p_2=-4.52804$~Pa. The duct node ordering gives negative flow in the fan duct and positive flow in the return duct, as shown in Fig.~\ref{fan_test_fig}.
+
+The second case has an ambient temperature of \SI{313.15}{\degreeCelsius}, or $586.30$~K, twice the absolute temperature of the first case. Its gas density is halved. The fan affinity correction also halves the fan pressure rise at a given volume flow, so the reference volume flow is unchanged and the compartment pressures are $p_1=2.26402$~Pa and $p_2=-2.26402$~Pa.
 
 \begin{figure}[ht]
 \begin{tabular*}{\textwidth}{lr}
@@ -8347,6 +8619,20 @@ The box is closed and the gas stays at the ambient temperature, so the volume fl
    \end{tabular*}
    \caption[The \ct{geom_bar_blowing_suction} test cases]{Change of the mass of gas in the box (top left) and of the background pressure (top right) for the bar moved off the grid by $s$ of a cell, turned 30\unit{\degree} and tilted, and volume flows of the sucking and blowing faces of the turned and the tilted bar (bottom), for the \ct{geom_bar_blowing_suction} cases.}
    \label{fig:geom_bar_blowing_suction}
+\end{figure}
+
+\subsection{Wall Across a Coarse/Fine Mesh Interface}
+\label{geom_wall_refinement_interface}
+
+Where a \ct{GEOM} crosses the interface between a coarse and a fine mesh, both meshes must describe the same wall. When FDS blocks a cut cell of the coarse mesh at the interface it also blocks the fine cells under it, and when it blocks a fine cell, the coarse cell over it. A cell blocked this way may in turn block cells of a neighboring mesh, so the meshes exchange their blocked cells until none is added. In the pressure equation, a cut cell next to the interface is coupled with each cell of the other mesh across its interface face, so that the volume leaving one mesh enters the other.
+
+In the case \ct{geom_wall_refinement_interface}, two fine meshes with 5~mm cells lie side by side under a coarse mesh with 1~cm cells. A flat \ct{GEOM} wall 1.6~cm thick, inclined 53\unit{\degree} from the horizontal, crosses the three mesh interfaces near the line where they meet. Air enters through the bottom of the fine meshes at 0.5~m/s over an area of 0.004~\unit{m^2} and leaves through an open vent of the coarse mesh. The volume flow through the open vent must equal 0.002~m$^3$/s within a relative error of 0.01~\% at the end of the 0.2~s run. The result is shown in Fig.~\ref{fig:geom_wall_refinement_interface}.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_wall_refinement_interface}
+   \caption[The \ct{geom_wall_refinement_interface} test case]{Volume flow through the open vent of the \ct{geom_wall_refinement_interface} case.}
+   \label{fig:geom_wall_refinement_interface}
 \end{figure}
 
 \FloatBarrier

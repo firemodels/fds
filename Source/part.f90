@@ -194,6 +194,7 @@ OVERALL_INSERT_LOOP: DO
                ! Skip if volume containing vegetation is entirely outside the current mesh
                IF (VXMIN>XF .OR. VXMAX<XS .OR. VYMIN>YF .OR. VYMAX<YS .OR. VZMIN>ZF .OR. VZMAX<ZS) THEN
                   IN%ALREADY_INSERTED(NM)=.TRUE.
+                  CLOSE(LU_VEG_IN)
                   CYCLE
                ENDIF
                ! Voxel resolution
@@ -1130,10 +1131,10 @@ GEOM_SELECT: SELECT CASE(IN%SHAPE)
       HH = IN_Z2-IN_Z1
       IF (IN%SHAPE=='CONE') THEN
          INSERT_VOLUME = CONE_MESH_INTERSECTION_VOLUME(NM,X0,Y0,Z0,RR,RRI,HH,1)
-         INPUT_VOLUME  = PI*(RR**2._EB-RRI**2._EB)*HH/3._EB
+         INPUT_VOLUME  = PI*(RR**2-RRI**2)*HH/3._EB
       ELSE
          INSERT_VOLUME = CONE_MESH_INTERSECTION_VOLUME(NM,X0,Y0,Z0,RR,RRI,HH,0)
-         INPUT_VOLUME  = PI*(RR**2._EB-RRI**2._EB)*HH
+         INPUT_VOLUME  = PI*(RR**2-RRI**2)*HH
       ENDIF
    CASE('RING')
       IF (IN%UNIFORM) THEN
@@ -1703,7 +1704,7 @@ IF (LPC%SOLID_PARTICLE) THEN
                LP%LENGTH = 0.5_EB*AREA/LP%RADIUS
                IF (LP_SF%THERMAL_BC_INDEX==THERMALLY_THICK) LP%MASS = LPC%INITIAL_MASS*PI*LP%LENGTH
             CASE (SURF_SPHERICAL)
-               B1%AREA = 4._EB*PI*LP%RADIUS**2._EB
+               B1%AREA = 4._EB*PI*LP%RADIUS**2
                LP%PWT = 4._EB*AREA/B1%AREA
                IF (LP_SF%THERMAL_BC_INDEX==THERMALLY_THICK) LP%MASS = LPC%INITIAL_MASS
          END SELECT
@@ -1722,7 +1723,7 @@ IF (LPC%SOLID_PARTICLE) THEN
                LP%LENGTH = LP_VOLUME/(PI*LP%RADIUS**2)
                IF (LP_SF%THERMAL_BC_INDEX==THERMALLY_THICK) LP%MASS = LPC%INITIAL_MASS*PI*LP%LENGTH
             CASE (SURF_SPHERICAL)
-               B1%AREA = 4._EB*PI*LP%RADIUS**2._EB
+               B1%AREA = 4._EB*PI*LP%RADIUS**2
                LP%PWT = 3._EB*LP_VOLUME/(LP%RADIUS*B1%AREA)
                IF (LP_SF%THERMAL_BC_INDEX==THERMALLY_THICK) LP%MASS = LPC%INITIAL_MASS
          END SELECT
@@ -1743,10 +1744,10 @@ IF (LPC%SOLID_PARTICLE) THEN
                B1%AREA = 2._EB*LP_SF%LENGTH*LP_SF%WIDTH
             CASE (SURF_CYLINDRICAL)
                B1%AREA = 2._EB*PI*LP%RADIUS*LP_SF%LENGTH*SCALE_FACTOR
-               SCALE_FACTOR=SCALE_FACTOR**2._EB
+               SCALE_FACTOR=SCALE_FACTOR**2
             CASE (SURF_SPHERICAL)
-               B1%AREA = 4._EB*PI*LP%RADIUS**2._EB*SCALE_FACTOR**2._EB
-               SCALE_FACTOR=SCALE_FACTOR**3._EB
+               B1%AREA = 4._EB*PI*LP%RADIUS**2*SCALE_FACTOR**2
+               SCALE_FACTOR=SCALE_FACTOR**3
          END SELECT
 
          IF (LP_SF%THERMAL_BC_INDEX==THERMALLY_THICK) LP%MASS = LPC%INITIAL_MASS*SCALE_FACTOR
@@ -4187,7 +4188,7 @@ SPECIES_LOOP: DO Z_INDEX = 1,N_TRACKED_SPECIES
                   ELSEIF (TMP_DROP_NEW>T_BOIL_EFF) THEN
                      ! If the PARTICLE temperature reaches boiling, use only enough energy from gas to vaporize liquid
                      ITMP = NINT(TMP_DROP)
-                     C_DROP2 = SUM(SS%C_P_L(MIN(ITMP,I_BOIL):MAX(ITMP,ITMP2)))/REAL(ABS(I_BOIL-ITMP)+1,EB)
+                     C_DROP2 = SUM(SS%C_P_L(MIN(ITMP,I_BOIL):MAX(ITMP,I_BOIL)))/REAL(ABS(I_BOIL-ITMP)+1,EB)
                      M_VAP  = MAX(0._EB,MIN(M_DROP,(Q_TOT-M_DROP*C_DROP2*(T_BOIL_EFF-TMP_DROP))/ &
                               (H_V-C_DROP2*(T_BOIL_EFF-TMP_DROP))))
                      IF (M_VAP == M_DROP) THEN
