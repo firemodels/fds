@@ -92,6 +92,7 @@ $QFDS -d Complex_Geometry geom_obst.fds
 $QFDS -p 8 -d Complex_Geometry geom_obst_compartments.fds
 $QFDS -p 16 -d Complex_Geometry geom_obst_compartments_split.fds
 $QFDS -p 3 -d Complex_Geometry geom_obst_pocket.fds
+$QFDS -p 2 -d Complex_Geometry geom_duct_gate_opening.fds
 $QFDS -d Complex_Geometry geom_mult.fds
 $QFDS -d Complex_Geometry geom_part_init.fds
 $QFDS -d Complex_Geometry geom_sphere1a.fds
