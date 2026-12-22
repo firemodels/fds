@@ -1,0 +1,32 @@
+&HEAD CHID='geom_duct_gate_opening', TITLE='Flow around a sphere in a duct, before and after a gate opens' /
+
+&MESH IJK=16,8,8, XB=0.0,1.6,0.0,0.8,0.0,0.8 /
+&MESH IJK=32,8,8, XB=1.6,4.8,0.0,0.8,0.0,0.8 /
+
+&TIME T_END=12. /
+&MISC NOISE=F /
+&PRES SOLVER='UGLMAT' /
+&RADI RADIATION=F /
+&DUMP DT_DEVC=0.1, NFRAMES=1 /
+
+Air flows at 1 m/s through a duct with frictionless walls
+
+&SURF ID='WALL',  FREE_SLIP=T, DEFAULT=T /
+&SURF ID='INLET', VEL=-1., TAU_V=0. /
+
+&VENT XB=0.0,0.0,0.0,0.8,0.0,0.8, SURF_ID='INLET' /
+&VENT XB=4.8,4.8,0.0,0.8,0.0,0.8, SURF_ID='OPEN' /
+
+The gate closes the lower half of the duct on both sides of the mesh boundary until it is removed at 3 s
+
+&OBST XB=1.5,1.7,0.0,0.8,0.0,0.4, DEVC_ID='Gate' /
+&DEVC ID='Gate', XYZ=0.1,0.1,0.1, QUANTITY='TIME', SETPOINT=3., INITIAL_STATE=T /
+
+&GEOM ID='SPHERE', SPHERE_ORIGIN=3.0,0.4,0.4, SPHERE_RADIUS=0.15, N_LEVELS=3 /
+
+Volume flow through the lower and the upper half of the duct at the upstream side of the gate
+
+&DEVC ID='Lower Half', XB=1.5,1.5,0.0,0.8,0.0,0.4, QUANTITY='VOLUME FLOW' /
+&DEVC ID='Upper Half', XB=1.5,1.5,0.0,0.8,0.4,0.8, QUANTITY='VOLUME FLOW' /
+
+&TAIL /

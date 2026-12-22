@@ -28,7 +28,7 @@ USE COMPLEX_GEOMETRY_GRID, ONLY: BLOCKED_VEL_FACTOR,DELTA_INT,DELTA_VERT,DIST_TH
      GET_SOLID_CUTCELL_EDGES_BC,GET_BACK_CFACE_INDEX,CC_CV_GET_SOLVER_KEY,CC_CV_CELL_IS_CV_MASTER, &
      CC_GRID_SET_CV_CANON_XYZ_TOL,CC_GRID_WALL_IS_THIN_BARRIER,CC_GRID_APPEND_REGFACE_TAIL, &
      CC_GRID_APPEND_SEAM_RCFACE,CC_GRID_SEAM_EXCHANGE,CC_GRID_CARTESIAN_HOST_IS_SOLID, &
-     CC_GRID_GET_CARTESIAN_FACE_WALL
+     CC_GRID_GET_CARTESIAN_FACE_WALL,CC_FV_GCELL_HALO_LAYERS
 USE PRECISION_PARAMETERS
 USE GLOBAL_CONSTANTS
 USE MESH_POINTERS
@@ -8037,6 +8037,7 @@ CALL BLOCK_CC_SOLID_EXTWALLCELLS(FIRST_CALL)
 ! Reallocate and populate FDS edge and cell topology variables
 
 DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
+   CALL CHECK_REMOVABLE_OBST(NM)
    IF (.NOT.CC_ONLY_IBEDGES_FLAG) CALL GET_REGULAR_CUT_EDGES_BC(NM)
    CALL GET_SOLID_CUTCELL_EDGES_BC(NM)
 ENDDO
@@ -18506,6 +18507,31 @@ RETURN
 END SUBROUTINE GET_CLOSEPT_CCVT
 
 
+! ----------------------- CHECK_REMOVABLE_OBST -------------------------------
+
+SUBROUTINE CHECK_REMOVABLE_OBST(NM)
+
+! The control volumes and faces of the cut-cell region are set up once, with every OBST of the input file in place. Stop if an
+! OBST that can be created or removed is in or next to this region, which reaches CC_FV_GCELL_HALO_LAYERS beyond the cut cells.
+
+INTEGER, INTENT(IN) :: NM
+INTEGER :: N,NL
+TYPE(OBSTRUCTION_TYPE), POINTER :: OB
+
+CALL POINT_TO_MESH(NM)
+NL = CC_FV_GCELL_HALO_LAYERS + 1
+DO N=1,N_OBST
+   OB => OBSTRUCTION(N)
+   IF (.NOT.OB%REMOVABLE) CYCLE
+   IF (ALL(CCVAR(OB%I1+1-NL:OB%I2+NL,OB%J1+1-NL:OB%J2+NL,OB%K1+1-NL:OB%K2+NL,CC_CGSC)/=CC_CUTCFE)) CYCLE
+   WRITE(LU_ERR,'(3A,I0,A,I0,A,I0,A)') 'ERROR: OBST ',TRIM(OB%ID),', number ',OB%ORDINAL,' in mesh ',NM, &
+      ', can be created or removed and needs at least ',NL,' cells between it and the cells cut by a GEOM.'
+   STOP_STATUS = SETUP_STOP
+ENDDO
+
+END SUBROUTINE CHECK_REMOVABLE_OBST
+
+
 ! ----------------------- SET_CC_MATVEC_DATA ---------------------------------
 
 SUBROUTINE SET_CC_MATVEC_DATA
@@ -22557,12 +22583,13 @@ SUBROUTINE ALLOC_LINK_STORAGE
   M%LNK_PIECE = ROWP(1:NP)
   DEALLOCATE(ROWC,ROWP)
 
-  ! Allocate UN_ULNK: the linked faces, then the interpolated-boundary wall cells (CC_RESTORE_UVW_UNLINKED's order).
+  ! Allocate UN_ULNK: the linked faces, then the wall cells that face another mesh (CC_RESTORE_UVW_UNLINKED's order).
+  ! A wall cell covered by an OBST counts too, because it becomes an interpolated boundary when the OBST is removed.
   COUNT = NC+NP
   DO IW=1,M%N_EXTERNAL_WALL_CELLS
-     WC=>M%WALL(IW)
-     IF (WC%BOUNDARY_TYPE/=INTERPOLATED_BOUNDARY) CYCLE
      EWC=>M%EXTERNAL_WALL(IW)
+     IF (EWC%NOM==0) CYCLE
+     WC=>M%WALL(IW)
      BC =>M%BOUNDARY_COORD(WC%BC_INDEX)
      I  = BC%II; J = BC%JJ; K = BC%KK; X1AXIS = ABS(BC%IOR)
      SELECT CASE(BC%IOR)

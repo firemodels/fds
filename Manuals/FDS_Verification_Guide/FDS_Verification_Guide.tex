@@ -8527,6 +8527,18 @@ A block (\ct{OBST}) with two holes in its underside sits partly buried in a floo
 \label{geom_obst_pocket_fig}
 \end{figure}
 
+\subsection{Flow around a Complex Geometry after a Gate Opens}
+\label{geom_duct_gate_opening}
+
+Air enters a duct that is 4.8~m long and 0.8~m by 0.8~m in cross section at a velocity of 1~m/s and leaves through an opening at the other end. The walls are frictionless, and the grid cells are 10~cm. A gate (\ct{OBST}) that is 0.2~m thick closes the lower half of the duct 1.5~m from the inlet. A sphere (\ct{GEOM}) with a radius of 0.15~m is centered in the duct 3~m from the inlet. A \ct{DEVC} removes the gate at 3~s. The duct is divided into two meshes whose boundary runs through the gate, and the pressure solver is \ct{UGLMAT}. As long as the gate is closed, the full volume flow of 0.64~\unit{m^3/s} passes above it. After it has opened, the duct and the sphere are symmetric about the horizontal mid-plane, and 0.32~\unit{m^3/s} passes through each half of the cross section in which the gate stood. The case passes if the volume flow through each half agrees with these values to within 0.01~\unit{m^3/s} before the gate opens and in the last 2~s of the simulation. The results are shown in Fig.~\ref{geom_duct_gate_opening_fig}.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_duct_gate_opening}
+\caption[The \ct{geom_duct_gate_opening} test case]{Volume flow through the lower and the upper half of a duct before and after the gate in the lower half opens.}
+\label{geom_duct_gate_opening_fig}
+\end{figure}
+
 \subsection{Sprinklers}
 \label{obst_geom_sprk}
 
