@@ -5031,7 +5031,7 @@ CUTCELL_DO : DO ICC=1,MESHES(NM)%N_CUTCELL_MESH
       ATOTV = ATOTV + ATOTV_AUX
    ENDDO
    WHERE(ATOTV>TWENTY_EPSILON_EB) UVWAV = UVWAV / ATOTV
-   KRES_CC = 0.5_EB*(UVWAV(IAXIS)**2._EB+UVWAV(JAXIS)**2._EB+UVWAV(KAXIS)**2._EB)
+   KRES_CC = 0.5_EB*(UVWAV(IAXIS)**2+UVWAV(JAXIS)**2+UVWAV(KAXIS)**2)
    DO JCC=1,CC%NCELL
       FV%CV%KRES(CC%IG(JCC)) = KRES_CC
    ENDDO
@@ -6886,16 +6886,16 @@ DO K=1,KBAR
          COS_KY = COS(NWAVE*Y_J)
          SIN_KY = SIN(NWAVE*Y_J)
 
-         FLOC(1,1)=2._EB*COS_KY*SIN_KX**2._EB*SIN_KY*COS_T - &
-         4._EB*NWAVE*SIN_KY*SIN_T*(COS_KX*SIN_KX**3._EB*SIN_KY*SIN_T + &
-         NWAVE*NU*COS_KX**2._EB*COS_KY - 3._EB*NWAVE*NU*COS_KY*SIN_KX**2._EB) + &
-         NWAVE*COS_KX*SIN_KX*SIN_T*(2._EB*COS_KY**2._EB + 1._EB);
+         FLOC(1,1)=2._EB*COS_KY*SIN_KX**2*SIN_KY*COS_T - &
+         4._EB*NWAVE*SIN_KY*SIN_T*(COS_KX*SIN_KX**3*SIN_KY*SIN_T + &
+         NWAVE*NU*COS_KX**2*COS_KY - 3._EB*NWAVE*NU*COS_KY*SIN_KX**2) + &
+         NWAVE*COS_KX*SIN_KX*SIN_T*(2._EB*COS_KY**2 + 1._EB);
 
 
-         FLOC(2,1)= NWAVE*COS_KY*SIN_KY*SIN_T*(2._EB*COS_KX**2._EB + 1._EB) - &
-         2._EB*COS_KX*SIN_KX*SIN_KY**2._EB*COS_T - &
-         4._EB*NWAVE*SIN_KX*SIN_T*(COS_KY*SIN_KX*SIN_KY**3._EB*SIN_T - &
-         NWAVE*NU*COS_KX*COS_KY**2._EB + 3._EB*NWAVE*NU*COS_KX*SIN_KY**2._EB);
+         FLOC(2,1)= NWAVE*COS_KY*SIN_KY*SIN_T*(2._EB*COS_KX**2 + 1._EB) - &
+         2._EB*COS_KX*SIN_KX*SIN_KY**2*COS_T - &
+         4._EB*NWAVE*SIN_KX*SIN_T*(COS_KY*SIN_KX*SIN_KY**3*SIN_T - &
+         NWAVE*NU*COS_KX*COS_KY**2 + 3._EB*NWAVE*NU*COS_KX*SIN_KY**2);
 
          FGLOB        = MATMUL(ROTMAT, FLOC )
 
@@ -6932,16 +6932,16 @@ DO K=0,KBAR
          COS_KY = COS(NWAVE*Y_J)
          SIN_KY = SIN(NWAVE*Y_J)
 
-         FLOC(1,1)=2._EB*COS_KY*SIN_KX**2._EB*SIN_KY*COS_T - &
-         4._EB*NWAVE*SIN_KY*SIN_T*(COS_KX*SIN_KX**3._EB*SIN_KY*SIN_T + &
-         NWAVE*NU*COS_KX**2._EB*COS_KY - 3._EB*NWAVE*NU*COS_KY*SIN_KX**2._EB) + &
-         NWAVE*COS_KX*SIN_KX*SIN_T*(2._EB*COS_KY**2._EB + 1._EB);
+         FLOC(1,1)=2._EB*COS_KY*SIN_KX**2*SIN_KY*COS_T - &
+         4._EB*NWAVE*SIN_KY*SIN_T*(COS_KX*SIN_KX**3*SIN_KY*SIN_T + &
+         NWAVE*NU*COS_KX**2*COS_KY - 3._EB*NWAVE*NU*COS_KY*SIN_KX**2) + &
+         NWAVE*COS_KX*SIN_KX*SIN_T*(2._EB*COS_KY**2 + 1._EB);
 
 
-         FLOC(2,1)= NWAVE*COS_KY*SIN_KY*SIN_T*(2._EB*COS_KX**2._EB + 1._EB) - &
-         2._EB*COS_KX*SIN_KX*SIN_KY**2._EB*COS_T - &
-         4._EB*NWAVE*SIN_KX*SIN_T*(COS_KY*SIN_KX*SIN_KY**3._EB*SIN_T - &
-         NWAVE*NU*COS_KX*COS_KY**2._EB + 3._EB*NWAVE*NU*COS_KX*SIN_KY**2._EB);
+         FLOC(2,1)= NWAVE*COS_KY*SIN_KY*SIN_T*(2._EB*COS_KX**2 + 1._EB) - &
+         2._EB*COS_KX*SIN_KX*SIN_KY**2*COS_T - &
+         4._EB*NWAVE*SIN_KX*SIN_T*(COS_KY*SIN_KX*SIN_KY**3*SIN_T - &
+         NWAVE*NU*COS_KX*COS_KY**2 + 3._EB*NWAVE*NU*COS_KX*SIN_KY**2);
 
          FGLOB        = MATMUL(ROTMAT, FLOC )
 
@@ -6996,8 +6996,8 @@ DO K=0,KBP1
          XLOC( 1:2,1) = XLOC( 1:2,1) - DISPXY(1:2,1)
 
          ! Velocity field in local axes:
-         ULOC(IAXIS,1)= -SIN(NWAVE*XLOC(IAXIS,1))**2._EB * SIN(2._EB*NWAVE*XLOC(JAXIS,1))
-         ULOC(JAXIS,1)=  SIN(2._EB*NWAVE*XLOC(IAXIS,1))  * SIN(NWAVE*XLOC(JAXIS,1))**2._EB
+         ULOC(IAXIS,1)= -SIN(NWAVE*XLOC(IAXIS,1))**2 * SIN(2._EB*NWAVE*XLOC(JAXIS,1))
+         ULOC(JAXIS,1)=  SIN(2._EB*NWAVE*XLOC(IAXIS,1))  * SIN(NWAVE*XLOC(JAXIS,1))**2
 
          ! Velocity field in global axes:
          UGLOB        = MATMUL(ROTMAT,ULOC)
@@ -7023,8 +7023,8 @@ DO K=0,KBAR
          XLOC( 1:2,1) = XLOC( 1:2,1) - DISPXY(1:2,1)
 
          ! Velocity field in local axes:
-         ULOC(IAXIS,1)= -SIN(NWAVE*XLOC(IAXIS,1))**2._EB * SIN(2._EB*NWAVE*XLOC(JAXIS,1))
-         ULOC(JAXIS,1)=  SIN(2._EB*NWAVE*XLOC(IAXIS,1))  * SIN(NWAVE*XLOC(JAXIS,1))**2._EB
+         ULOC(IAXIS,1)= -SIN(NWAVE*XLOC(IAXIS,1))**2 * SIN(2._EB*NWAVE*XLOC(JAXIS,1))
+         ULOC(JAXIS,1)=  SIN(2._EB*NWAVE*XLOC(IAXIS,1))  * SIN(NWAVE*XLOC(JAXIS,1))**2
 
          ! Velocity field in global axes:
          UGLOB        = MATMUL(ROTMAT,ULOC)
@@ -7053,8 +7053,8 @@ IF (CC_IBM) THEN
             XLOC( 1:2,1) = XLOC( 1:2,1) - DISPXY(1:2,1)
 
             ! Velocity field in local axes:
-            ULOC(IAXIS,1)= -SIN(NWAVE*XLOC(IAXIS,1))**2._EB * SIN(2._EB*NWAVE*XLOC(JAXIS,1))
-            ULOC(JAXIS,1)=  SIN(2._EB*NWAVE*XLOC(IAXIS,1))  * SIN(NWAVE*XLOC(JAXIS,1))**2._EB
+            ULOC(IAXIS,1)= -SIN(NWAVE*XLOC(IAXIS,1))**2 * SIN(2._EB*NWAVE*XLOC(JAXIS,1))
+            ULOC(JAXIS,1)=  SIN(2._EB*NWAVE*XLOC(IAXIS,1))  * SIN(NWAVE*XLOC(JAXIS,1))**2
 
             ! Velocity field in global axes:
             UGLOB        = MATMUL(ROTMAT,ULOC)
@@ -7639,7 +7639,7 @@ CASE(CC_FTYPE_CFGAS) ! Cut-cell -> use value from CUT_CELL data struct:
    CALL GET_UVWGAS_CFACE(U_CAVG,V_CAVG,W_CAVG,IND1,IND2,UP,VP,WP,PREDFCT,NM)
 
    ! U_TANG use the norm of CC centroid area averaged velocity:
-   B1%U_TANG = SQRT( U_CAVG**2._EB + V_CAVG**2._EB + W_CAVG**2._EB )
+   B1%U_TANG = SQRT( U_CAVG**2 + V_CAVG**2 + W_CAVG**2 )
 
 END SELECT
 
@@ -15948,7 +15948,7 @@ MESHES_LOOP : DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
                        ! normal vector to the boundary cut-face, as its CFACE has it:
                        NVEC(IAXIS:KAXIS) = GET_CUTFACE_INB_NVEC(NM,INBFC,INBFC_LOC)
                        DV(IAXIS:KAXIS) = XYZ(IAXIS:KAXIS) - XYZ_IP(IAXIS:KAXIS)
-                       NORM_DV = SQRT( DV(IAXIS)**2._EB + DV(JAXIS)**2._EB + DV(KAXIS)**2._EB )
+                       NORM_DV = SQRT( DV(IAXIS)**2 + DV(JAXIS)**2 + DV(KAXIS)**2 )
                        IF(NORM_DV > GEOMEPS) THEN ! Point in segment not same as pt to interp to.
                           DV(IAXIS:KAXIS) = (1._EB / NORM_DV) * DV(IAXIS:KAXIS)
                           DOTNVEC = NVEC(IAXIS)*DV(IAXIS) + NVEC(JAXIS)*DV(JAXIS) + NVEC(KAXIS)*DV(KAXIS)
@@ -16029,7 +16029,7 @@ MESHES_LOOP : DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
                 P1(IAXIS:KAXIS) = XYZ_PP(IAXIS:KAXIS)
             ENDIF
             DV(IAXIS:KAXIS)   = DIR_FCT * ( XYZ(IAXIS:KAXIS) - XYZ_PP(IAXIS:KAXIS) )
-            NORM_DV           = SQRT( DV(IAXIS)**2._EB + DV(JAXIS)**2._EB + DV(KAXIS)**2._EB )
+            NORM_DV           = SQRT( DV(IAXIS)**2 + DV(JAXIS)**2 + DV(KAXIS)**2 )
             DV(IAXIS:KAXIS) = (1._EB / NORM_DV) * DV(IAXIS:KAXIS) ! NOUT
 
             CALL GET_DELN(1.001_EB,DELN,DXCELL(I),DYCELL(J),DZCELL(K),NVEC=DV,CLOSE_PT=.TRUE.)
@@ -17524,7 +17524,7 @@ IF (PRESENT(NVEC)) THEN
    ! ENDIF
    DELN = FCTN*(DXLOC*ABS(NVEC(IAXIS))+DYLOC*ABS(NVEC(JAXIS))+DZLOC*ABS(NVEC(KAXIS)))
 ELSE
-   DELN = SQRT(DXLOC**2._EB+DYLOC**2._EB+DZLOC**2._EB)
+   DELN = SQRT(DXLOC**2+DYLOC**2+DZLOC**2)
 ENDIF
 RETURN
 END SUBROUTINE GET_DELN
@@ -18223,9 +18223,9 @@ CALL POINT_IN_POLYGON(PTCEN,VERT_CUTFACE+1,CFELEM,NVERT,X2AXIS,X3AXIS,MESHES(NM)
 IF (IN_POLY) THEN
    ! Same areas, xyz_p inside INBOUNDARY cut-face:
    XYZ_IP(IAXIS:KAXIS) = XYZ_P(IAXIS:KAXIS)
-   DIST   = SQRT( (XYZ(IAXIS)-XYZ_IP(IAXIS))**2._EB + &
-                  (XYZ(JAXIS)-XYZ_IP(JAXIS))**2._EB + &
-                  (XYZ(KAXIS)-XYZ_IP(KAXIS))**2._EB )
+   DIST   = SQRT( (XYZ(IAXIS)-XYZ_IP(IAXIS))**2 + &
+                  (XYZ(JAXIS)-XYZ_IP(JAXIS))**2 + &
+                  (XYZ(KAXIS)-XYZ_IP(KAXIS))**2 )
    FOUNDPT= .TRUE.
    ! Now check if point is in segment:
    IF (PRESENT(INSEG2)) THEN
@@ -18257,17 +18257,17 @@ DO IPT=1,NVFACE
     DP(IAXIS:JAXIS)     = X2X3_2(IAXIS:JAXIS) - X2X3_1(IAXIS:JAXIS)
     PCM1(IAXIS:JAXIS)   =  PTCEN(IAXIS:JAXIS) - X2X3_1(IAXIS:JAXIS)
     T      = DP(IAXIS)*PCM1(IAXIS) + DP(JAXIS)*PCM1(JAXIS)
-    DPDOTDP= DP(IAXIS)**2._EB + DP(JAXIS)**2._EB
+    DPDOTDP= DP(IAXIS)**2 + DP(JAXIS)**2
 
     IF ( T < GEOMEPS ) THEN
-        SQRDISTI = PCM1(IAXIS)**2._EB + PCM1(JAXIS)**2._EB ! x2x3_1 is closest pt.
+        SQRDISTI = PCM1(IAXIS)**2 + PCM1(JAXIS)**2 ! x2x3_1 is closest pt.
         T = 0._EB
     ELSEIF ( T >= DPDOTDP ) THEN
         PCM2(IAXIS:JAXIS) = PTCEN(IAXIS:JAXIS) - X2X3_2(IAXIS:JAXIS)
-        SQRDISTI = PCM2(IAXIS)**2._EB + PCM2(JAXIS)**2._EB ! x2x3_2 is closest pt.
+        SQRDISTI = PCM2(IAXIS)**2 + PCM2(JAXIS)**2 ! x2x3_2 is closest pt.
         T = DPDOTDP
     ELSE
-        SQRDISTI =(PCM1(IAXIS)**2._EB + PCM1(JAXIS)**2._EB) - T**2._EB/DPDOTDP
+        SQRDISTI =(PCM1(IAXIS)**2 + PCM1(JAXIS)**2) - T**2/DPDOTDP
     ENDIF
 
     ! Test:
@@ -18297,9 +18297,9 @@ IF (FOUNDPT) THEN
             XYZ_IP(JAXIS) = X2X3_IP(JAXIS)
             XYZ_IP(KAXIS) = (-A*XYZ_IP(IAXIS) -B*XYZ_IP(JAXIS) - D)/C
     END SELECT
-    DIST   = SQRT( (XYZ(IAXIS)-XYZ_IP(IAXIS))**2._EB + &
-                   (XYZ(JAXIS)-XYZ_IP(JAXIS))**2._EB + &
-                   (XYZ(KAXIS)-XYZ_IP(KAXIS))**2._EB )
+    DIST   = SQRT( (XYZ(IAXIS)-XYZ_IP(IAXIS))**2 + &
+                   (XYZ(JAXIS)-XYZ_IP(JAXIS))**2 + &
+                   (XYZ(KAXIS)-XYZ_IP(KAXIS))**2 )
 ENDIF
 
 DEALLOCATE(CFELEM)
@@ -18428,9 +18428,9 @@ LOWHIGH_IND_LOOP : DO LOWHIGH=LOW_IND,HIGH_IND
             ENDDO
             IF (INLIST) THEN
                XYZ_IP(IAXIS:KAXIS)  = (/ XFACE(INDI), YFACE(INDJ), ZFACE(INDK) /)
-               DIST   = SQRT( (XYZ(IAXIS)-XYZ_IP(IAXIS))**2._EB + &
-                              (XYZ(JAXIS)-XYZ_IP(JAXIS))**2._EB + &
-                              (XYZ(KAXIS)-XYZ_IP(KAXIS))**2._EB )
+               DIST   = SQRT( (XYZ(IAXIS)-XYZ_IP(IAXIS))**2 + &
+                              (XYZ(JAXIS)-XYZ_IP(JAXIS))**2 + &
+                              (XYZ(KAXIS)-XYZ_IP(KAXIS))**2 )
                IFCPT  = ICF
                ! Find local point:
                DO IPT=1,MESHES(NM)%CUT_FACE(ICF)%NVERT
@@ -18467,8 +18467,8 @@ LOWHIGH_IND_LOOP : DO LOWHIGH=LOW_IND,HIGH_IND
             DO IVERT=1,MESHES(NM)%CUT_FACE(ICF)%NVERT
                ISCORN = .FALSE.
                DO ICORN=1,4
-                  IF( SQRT( (XY1(ICORN,IAXIS)-MESHES(NM)%CUT_FACE(ICF)%XYZVERT(X2AXIS,IVERT))**2._EB + &
-                            (XY1(ICORN,JAXIS)-MESHES(NM)%CUT_FACE(ICF)%XYZVERT(X3AXIS,IVERT))**2._EB ) &
+                  IF( SQRT( (XY1(ICORN,IAXIS)-MESHES(NM)%CUT_FACE(ICF)%XYZVERT(X2AXIS,IVERT))**2 + &
+                            (XY1(ICORN,JAXIS)-MESHES(NM)%CUT_FACE(ICF)%XYZVERT(X3AXIS,IVERT))**2 ) &
                             < GEOMEPS) THEN
                      ISCORN = .TRUE.
                      EXIT
@@ -18481,9 +18481,9 @@ LOWHIGH_IND_LOOP : DO LOWHIGH=LOW_IND,HIGH_IND
                ENDIF
             ENDDO
             IF (INLIST) THEN
-               DIST   = SQRT( (XYZ(IAXIS)-XYZ_IP(IAXIS))**2._EB + &
-                              (XYZ(JAXIS)-XYZ_IP(JAXIS))**2._EB + &
-                              (XYZ(KAXIS)-XYZ_IP(KAXIS))**2._EB )
+               DIST   = SQRT( (XYZ(IAXIS)-XYZ_IP(IAXIS))**2 + &
+                              (XYZ(JAXIS)-XYZ_IP(JAXIS))**2 + &
+                              (XYZ(KAXIS)-XYZ_IP(KAXIS))**2 )
                IFCPT     = ICF
                IFCPT_LOC = IVERT
                FOUNDPT   = .TRUE.
