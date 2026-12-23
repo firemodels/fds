@@ -1,0 +1,42 @@
+&HEAD CHID='geom_sealed_space_hot_plate', TITLE='Sealed space behind a thin GEOM plate that is hot on its outer side' /
+
+Two fine meshes side by side with a coarse mesh on top of them, refinement ratio 2. An inclined GEOM plate, 0.004 m thick, crosses
+the mesh interfaces near the line where the three meshes meet and separates a sealed space from an open one. The side of the plate
+toward the open space is at 120 C, the side toward the sealed space is adiabatic, as are the walls. Air flows through the open
+space. No heat enters the sealed space, so its pressure must not change.
+
+&MESH IJK=10,24,8, XB=-0.20,-0.15,-0.28,-0.16,0.80,0.84 /
+&MESH IJK=10,24,8, XB=-0.15,-0.10,-0.28,-0.16,0.80,0.84 /
+&MESH IJK=10,12,8, XB=-0.20,-0.10,-0.28,-0.16,0.84,0.92 /
+
+&TIME T_END=1.0 /
+
+&PRES SOLVER='UGLMAT' /
+&RADI RADIATION=.FALSE. /
+
+&RAMP ID='constant', T=0.0, F=1.0 /
+&RAMP ID='constant', T=1.0, F=1.0 /
+
+&SURF ID='inflow', VEL=-0.5, RAMP_V='constant', COLOR='BLUE' /
+&SURF ID='cold side', ADIABATIC=.TRUE., COLOR='GRAY', DEFAULT=.TRUE. /
+&SURF ID='hot side', TMP_FRONT=120., COLOR='RED' /
+
+&GEOM ID='plate', SURF_ID='hot side','cold side',
+      VERTS=-0.341957,-0.223782,0.716726,
+            -0.075886,-0.401564,0.716726,
+            -0.228776,-0.054395,0.988936,
+            0.037295,-0.232177,0.988936,
+            -0.343734,-0.226441,0.719119,
+            -0.077663,-0.404223,0.719119,
+            -0.230553,-0.057054,0.991329,
+            0.035518,-0.234836,0.991329,
+      FACES=1,4,2,1, 1,3,4,1, 5,6,8,2, 5,8,7,2, 1,2,6,1, 1,6,5,1, 3,8,4,1, 3,7,8,1, 1,7,3,1, 1,5,7,1, 2,4,8,1, 2,8,6,1 /
+
+&VENT XB=-0.19,-0.11,-0.22,-0.17,0.80,0.80, SURF_ID='inflow' /
+&VENT XB=-0.14,-0.10,-0.16,-0.16,0.84,0.90, SURF_ID='OPEN' /
+
+&DUMP DT_DEVC=0.02 /
+
+&DEVC ID='dP', XYZ=-0.15,-0.27,0.90, QUANTITY='BACKGROUND PRESSURE', RELATIVE=.TRUE. /
+
+&TAIL /
