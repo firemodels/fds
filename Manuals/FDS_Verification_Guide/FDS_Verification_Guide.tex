@@ -2183,20 +2183,20 @@ In FDS, $\tau_w$ is obtained only from the wall model. The resolution of the wal
 \end{figure}
 
 
-\section[Rough-Wall No-Slip Limit]{Rough-Wall No-Slip Limit}
+\section[Shifted Rough-Wall Model]{Shifted Rough-Wall Model}
 \label{wall_model_rough}
 \label{geom_wall_model_rough}
 \label{wall_model_rough_utau}
 
-The cases \ct{wall_model_rough} and \ct{geom_wall_model_rough} compare the automatic no-slip boundary condition for large surface roughness with an explicit \ct{NO_SLIP=T} surface. Each case contains three independent meshes with 0.1~m cells and a streamwise background wind of 1~m/s. The Cartesian case uses an \ct{OBST} with its upper surface at $z=0$ and \ct{Z_0=0.05}~m. The cut-cell case uses a \ct{GEOM} with its upper surface at $z=0.075$~m and \ct{Z_0=0.0625}~m. A third mesh uses \ct{ROUGHNESS=0.075}~m in the Cartesian case and \ct{ROUGHNESS=0.10}~m in the cut-cell case. These values lie between half and one local wall-normal sampling width, checking the cutoff $s>\Delta n/2$. The remaining exposed boundaries are open, and all meshes run on one MPI process.
+The cases \ct{wall_model_rough} and \ct{geom_wall_model_rough} exercise the shifted rough-wall closure on Cartesian walls and cut faces. Each case contains four independent meshes, with 0.1~m cells in the Cartesian case and 0.125~m cells in the cut-cell case, and a streamwise background wind of 1~m/s. The Cartesian wall is an \ct{OBST} with its upper surface at $z=0$; the cut face is a \ct{GEOM} with its upper surface at $z=0.09375$~m. The momentum sampling distances are $h=0.05$~m and $h=0.078125$~m, respectively. The first mesh sets $z_0=h$; the second sets the equivalent sand-grain roughness $s=32.62h$. The third and fourth meshes set $s/h=0.9999$ and $1.0001$ to test continuity through $s=h$. The remaining exposed boundaries are open, and all meshes run on one MPI process.
 
-Three velocity probes per mesh record ten time steps of 0.001~s. The Cartesian probe heights are $z=0.05$, 0.15, and 0.25~m; the cut-cell probe heights are $z=0.085$, 0.15, and 0.25~m. A wall device also records the Cartesian friction velocity. Every recorded value is compared with its explicit no-slip counterpart with an absolute tolerance of $10^{-8}$~m/s. The velocity devices subtract the fixed initial velocity $U_0=1$~m/s using \ct{CONVERSION_ADDEND=-1}. Figure~\ref{fig:wall_model_rough} shows the velocity change $U-U_0$ in mm/s.
+Three velocity probes per mesh record ten time steps of 0.001~s. The Cartesian probe heights are $z=0.05$, 0.15, and 0.25~m; the cut-cell probe heights are $z=0.109375$, 0.1875, and 0.3125~m. Wall devices also record the Cartesian friction velocity. Corresponding results for the equivalent \ct{Z_0} and \ct{ROUGHNESS} inputs are compared with an absolute tolerance of $10^{-8}$~m/s. The initial Cartesian friction velocities are compared with $u_\tau=\kappa U_0/\ln(1+h/z_0)$, where $U_0=1$~m/s. The cases straddling $s=h$ check that the velocity histories remain within $10^{-6}$~m/s of each other. These short cases verify the closure and input conversion; they do not test atmospheric equilibrium or roughness-sublayer physics. The velocity devices subtract $U_0$ using \ct{CONVERSION_ADDEND=-1}. Figure~\ref{fig:wall_model_rough} shows the velocity change in mm/s.
 
 \begin{figure}[!ht]
 \centering
 \includegraphics[height=2.2in]{SCRIPT_FIGURES/wall_model_rough}
 \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_wall_model_rough}
-\caption[Rough-wall no-slip limit]{\label{fig:wall_model_rough} Velocity changes from the initial velocity $U_0=1$~m/s with automatic roughness fallback for large roughness (filled symbols) and roughness near the cutoff (plus signs), compared with explicit no slip (lines), for Cartesian walls (left) and cut faces (right). Black, red, and blue denote probes in order of increasing height.}
+\caption[Equivalent roughness inputs]{\label{fig:wall_model_rough} Model predictions of velocity changes from the initial velocity $U_0=1$~m/s using equivalent \ct{Z_0} (symbols) and \ct{ROUGHNESS} (lines) inputs, for Cartesian walls (left) and cut faces (right). Black, red, and blue denote probes in order of increasing height.}
 \end{figure}
 
 \section{Heated Channel Flow}

@@ -376,6 +376,7 @@ REAL(EB), PARAMETER :: K_BOLTZMANN=1.3806488E-23_EB         !< Parameter in soot
 REAL(EB), PARAMETER :: EARTH_OMEGA=7.272205216643040e-05_EB !< Earth rotation rate [radians/s] = 2*pi/(24*3600)
 REAL(EB), PARAMETER :: VON_KARMAN_CONSTANT=0.41_EB          !< von Karman constant
 REAL(EB), PARAMETER :: BTILDE_ROUGH=8.5_EB                  !< Fully rough B(s+) in wall model
+REAL(EB), PARAMETER :: ROUGHNESS_Z0_RATIO=32.62_EB          !< Sand-grain to aerodynamic roughness ratio
 
 ! Parameters associated with parallel mode
 
