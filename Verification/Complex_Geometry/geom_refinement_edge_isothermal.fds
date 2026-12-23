@@ -1,0 +1,56 @@
+&HEAD CHID='geom_refinement_edge_isothermal', TITLE='Isothermal air past two GEOM cubes on the edge between two coarse meshes and a fine one' /
+
+Two coarse meshes lie side by side under a fine mesh, refinement ratio 2. Two turned cubes cut the line where the three
+meshes meet. The cut-cells blocked on one side of the refinement change the cells next to them, also across the face
+between the two coarse meshes, where both meshes must end with the same cells and faces. The air enters at the
+temperature of the room, 20 C, and there is no heat source, so the temperature must stay 20 C in every cell.
+
+&MESH IJK=8,16,8, XB=0.0,0.4,0.0,0.8,0.0,0.4 /
+&MESH IJK=8,16,8, XB=0.4,0.8,0.0,0.8,0.0,0.4 /
+&MESH IJK=32,32,16, XB=0.0,0.8,0.0,0.8,0.4,0.8 /
+
+&TIME T_END=0.5 /
+
+&MISC NOISE=.FALSE., TMPA=20. /
+&PRES SOLVER='UGLMAT' /
+&RADI RADIATION=.FALSE. /
+&WIND STRATIFICATION=.FALSE. /
+
+&SURF ID='inflow', VEL=-1.0, COLOR='BLUE' /
+&SURF ID='wall', COLOR='GRAY' /
+
+&VENT MB='XMIN', SURF_ID='inflow' /
+&VENT MB='XMAX', SURF_ID='OPEN' /
+&VENT MB='YMIN', SURF_ID='MIRROR' /
+&VENT MB='YMAX', SURF_ID='MIRROR' /
+&VENT MB='ZMIN', SURF_ID='MIRROR' /
+&VENT MB='ZMAX', SURF_ID='MIRROR' /
+
+&GEOM ID='cube 1', SURF_ID='wall',
+      VERTS=0.407893,0.313533,0.503490,
+            0.494005,0.299650,0.324764,
+            0.452962,0.123301,0.539982,
+            0.539074,0.109418,0.361256,
+            0.234386,0.257229,0.424265,
+            0.320499,0.243346,0.245540,
+            0.279455,0.066997,0.460758,
+            0.365568,0.053114,0.282032,
+      FACES=1,5,7,1, 1,7,3,1, 2,4,8,1, 2,8,6,1, 1,2,6,1, 1,6,5,1, 3,7,8,1, 3,8,4,1, 1,3,4,1, 1,4,2,1, 5,6,8,1, 5,8,7,1 /
+
+&GEOM ID='cube 2', SURF_ID='wall',
+      VERTS=0.288872,0.650680,0.519162,
+            0.489612,0.669496,0.550843,
+            0.319009,0.465873,0.437967,
+            0.519749,0.484690,0.469648,
+            0.310073,0.735218,0.334614,
+            0.510813,0.754035,0.366295,
+            0.340210,0.550412,0.253419,
+            0.540951,0.569228,0.285100,
+      FACES=1,5,7,1, 1,7,3,1, 2,4,8,1, 2,8,6,1, 1,2,6,1, 1,6,5,1, 3,7,8,1, 3,8,4,1, 1,3,4,1, 1,4,2,1, 5,6,8,1, 5,8,7,1 /
+
+&DUMP DT_DEVC=0.01 /
+
+&DEVC ID='Tmin', XB=0.0,0.8,0.0,0.8,0.0,0.8, QUANTITY='TEMPERATURE', SPATIAL_STATISTIC='MIN' /
+&DEVC ID='Tmax', XB=0.0,0.8,0.0,0.8,0.0,0.8, QUANTITY='TEMPERATURE', SPATIAL_STATISTIC='MAX' /
+
+&TAIL /
