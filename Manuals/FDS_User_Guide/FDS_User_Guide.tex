@@ -3634,7 +3634,7 @@ where $\rho$ is the density, $Z_\alpha$ is the mass fraction of $\alpha$, $u$ is
 
 The no-slip condition implies that the continuum tangential gas velocity at a surface is zero. In turbulent flow the velocity increases rapidly through a boundary layer that is only a few millimeters thick to its ``free-stream'' value. In most practical simulations, it is not possible to resolve this boundary layer directly; thus, an empirical model is used to represent its effect on the overall flow field. For a DNS (Direct Numerical Simulation), the velocity gradient at the wall is computed directly from the resolved velocity near the wall (\ct{NO_SLIP=T} by default). For an LES (Large Eddy Simulation), a ``log law'' wall model is applied. The ``sand grain'' surface roughness\footnote{Note the \emph{sand grain} roughness, $s$, is different than the \emph{aerodynamic} roughness, $z_0$, used in atmospheric flows (see Sec.~\ref{aerodynamic_roughness}).} (in meters) is set by \ct{ROUGHNESS} on \ct{SURF}. See the FDS Technical Reference Guide~\cite{FDS_Math_Guide} for wall model details. To force a solid boundary to have a free-slip condition, set \ct{FREE_SLIP=T} on the \ct{SURF} line. In LES, to override the wall model and force a no-slip boundary condition, set \ct{NO_SLIP=T} on the \ct{SURF} line.
 
-The rough-wall model is used when the sand-grain roughness $s$ does not exceed the wall-normal distance to the velocity sample, $\Delta n/2$. For Cartesian walls, $\Delta n$ is the wall-normal cell width; for cut faces, it is twice the local wall-to-velocity sampling distance. When $s>\Delta n/2$, FDS applies a no-slip boundary condition.
+The rough-wall model uses a shifted logarithm that remains finite when the wall-normal distance to the velocity sample is smaller than the sand-grain roughness $s$. It uses the actual velocity sampling distance for both Cartesian walls and cut faces. In the fully rough limit, the shift is $z_0=s/32.62$. See Sec.~\ref{aerodynamic_roughness}.
 
 
 \subsection{Synthetic Turbulence Inflow Boundary Conditions}
@@ -6887,7 +6887,7 @@ The Obukhov length, $L$, can be chosen from Table~\ref{OL}. Suggested values of 
 
 \begin{warning}
     \centering
-    WARNING: It is not recommended to use MO theory in highly resolved LES where the wall-normal distance from the surface to the velocity sampling point is smaller than the sand grain roughness \cite{Basu:2017}.  In this situation, FDS will fall back on using a \ct{NO_SLIP} boundary to compute the wall stress.
+    WARNING: It is not recommended to use MO theory in highly resolved LES where the wall-normal distance from the surface to the velocity sampling point is smaller than the sand grain roughness \cite{Basu:2017}.  The shifted wall model supplies a finite stress in this situation, but does not establish the validity of MO theory within the roughness sublayer.
 \end{warning}
 
 The scaling potential temperature, $\theta_*$, can be obtained from the relation:
@@ -7032,14 +7032,16 @@ If the geostrophic wind speed is known, it can be entered on the \ct{WIND} line 
 \subsection{Surface Roughness}
 \label{aerodynamic_roughness}
 
-The default wall model used in FDS, in the ``fully rough'' limit, is given by the following log law:
+The wall model used in FDS, in the ``fully rough'' limit, is given by the shifted log law:
 \be
-\frac{u(z)}{u_*} = \frac{1}{\kappa} \, \ln \left( \frac{z}{s} \right) + 8.5  \label{loglaw}
+\frac{u(z)}{u_*} = \frac{1}{\kappa} \, \ln \left( 1 + \frac{32.62\,z}{s} \right) = \frac{1}{\kappa}\ln\left(1+\frac{z}{z_0}\right) \label{loglaw}
 \ee
-The \emph{sand grain} roughness, $s$, is related to the \emph{aerodynamic} roughness length, $z_0$, discussed in Sec.~\ref{info:WIND}.  Substituting the velocity profile given by Monin-Obukhov similarity theory, Eq.~(\ref{u_om}), into Eq.~(\ref{loglaw}), and noting that $\psi_{\rm m} \approx 0$ near the ground, the effective translation of roughness factors is
+The factor $32.62$ is the rounded value of $\exp(8.5\kappa)$ for $\kappa=0.41$. It incorporates the additive constant $8.5$ in the conventional fully rough log law, $u/u_*=\ln(z/s)/\kappa+8.5$.
+
+The \emph{sand grain} roughness, $s$, is related to the \emph{aerodynamic} roughness length, $z_0$, discussed in Sec.~\ref{info:WIND}.  Matching the neutral logarithmic profile for $z\gg z_0$ gives the roughness conversion used for both input forms:
 \be
 \label{eq:roughness_conversion}
-s = z_0 \, {\rm e}^{8.5 \, \kappa} \approx 32.6 \, z_0
+s = 32.62 \, z_0
 \ee
 The sand grain roughness, $s$, is specified on a \ct{SURF} line via the parameter \ct{ROUGHNESS} (m). This parameter has a more intuitive meaning than its counterpart in M-O similarity theory, $z_0$, because it can be viewed as the characteristic height of ground level obstructions. Table~\ref{z0} presents suggested values of $z_0$, and Eq.~\ref{eq:roughness_conversion} can be used to compute the \ct{ROUGHNESS} length that is input on the \ct{SURF} line that defines the ground.
 
@@ -7054,11 +7056,20 @@ Note that $\rho$ (\unit{kg/m^3}) is the density and $c_p$ (\unit{kJ/(kg.K)}) is 
 
 \subsection{Example}
 
-Figure~\ref{ABL_profiles} displays velocity and temperature profiles generated by FDS over a 1000~m square domain with periodic boundaries and a height of 400~m. The wind fields are generated using a pressure gradient force, $F$, of various values, and the ground is given several different values of \ct{CONVECTIVE_HEAT_FLUX} ($\dot{q}_{\rm c}''$) and surface \ct{ROUGHNESS} ($s$). Eqs.~(\ref{eq:roughness_conversion}) and (\ref{qdot_L}) are used to convert the specified $\dot{q}_{\rm c}''$ and $s$ to $L$ and $z_0$ that are then used to generate Monin-Obukhov velocity and temperature profiles with which to compare the simulations. Note that these simulations do not invoke the Monin-Obukhov profiles directly. Rather, the M-O profiles are used to test if the FDS simulations produce realistic vertical profiles from the specified pressure gradient force, $F$, surface roughness, $s$, and surface heat flux, $\dot{q}_{\rm c}''$. The simulations are initialized with a temperature lapse rate of -0.01~K/m, and the laterial boundary condition is \ct{'PERIODIC FLOW ONLY'}, meaning that the velocity field is periodic but the temperature field is not. The upper boundary is \ct{'OPEN'} with a specified \ct{SPEED} that is approximately the same as that which is predicted by M-O theory. In this regard, the profiles are not predicted based solely on the pressure gradient force and ground properties. Rather, lateral and ceiling conditions are needed to match the resulting profiles.
+Figure~\ref{ABL_profiles} compares horizontally and time-averaged FDS velocity and temperature profiles with prescribed Monin-Obukhov profiles for stable and unstable conditions. The examples illustrate how a pressure gradient force can maintain an approximate atmospheric profile. The comparison uses the prescribed external field, independently of the simulated reference velocities.
 
-Cases 1 and 2 use uniform 40~m vertical cells, with the first velocity sample and reference height at 20~m; cases 3 and 4 use uniform 20~m vertical cells, with the first velocity sample and reference height at 10~m. All four cases satisfy the tentative recommendation $z_1>50z_0$ of Basu and Lacser~\cite{Basu:2017}, with $z_1/z_0=80$, where $z_1$ is the height of the first velocity sample. Each case uses 16 meshes with 10~m horizontal cells. The streamwise-velocity reference and profile samples lie at velocity-face centers and do not use spatial interpolation. The temperature and velocity-magnitude devices use \ct{SPATIAL_STATISTIC='INTERPOLATION'} to evaluate their specified coordinates. The Monin-Obukhov comparison uses each case's reference height and the actual height of the uppermost profile sample.
+The streamwise boundaries use \ct{'PERIODIC FLOW ONLY'}, allowing inflowing temperature and species to follow the external field. The upper boundary is \ct{'OPEN'}, but positive \ct{WIND SPEED} activates the wind form of the open-boundary conditions. See ``Open Boundary Conditions (Wind)'' and ``Open Boundaries (General, Wind)'' in the FDS Technical Reference Guide~\cite{FDS_Math_Guide} for the pressure and tangential-velocity treatments.
 
-The purpose of this example is to demonstrate that you can establish a realistic temperature and velocity profile even when the ground surface is not flat. Simulations like those shown here can be used to test if a given pressure gradient force and a ground roughness and heat flux are appropriate for a simulation over complex terrain.
+An initial estimate of the streamwise \ct{FORCE_VECTOR} component was obtained from the vertically integrated streamwise momentum balance. Neglecting momentum storage and lateral transport gives
+\begin{equation}
+F_0 \simeq \frac{\tau_w-\tau_H}{H}
+\label{eq:abl_force_estimate}
+\end{equation}
+where $H$ is the domain height, $\tau_w$ is the positive magnitude of the ground drag, and $\tau_H=\mu_{\rm eff}(H)\,\d U_{\rm MO}/\d z|_H$ is the estimated shear stress at the upper boundary. Thus, a positive upper velocity gradient supplies momentum to the column and reduces the required force. The force has units of Pa/m.
+
+Estimate the ground stress by evaluating the target MO velocity at the first cell center and using the shifted wall law, Eq.~(\ref{loglaw}), to obtain $u_*$ and $\tau_w=\rho u_*^2$. The upper stress estimate uses the MO velocity gradient and an estimated subgrid viscosity. This balance supplies a starting value; resolved turbulent transport and the evolving wall and upper-boundary stresses can change the force required in the simulation.
+
+For these cases, the initial estimates were subsequently revised downward based on trial calculations. In practice, compare the averaged velocity with the target over the height range of interest and adjust the force. A useful trial correction is $F_{\rm new}=F_{\rm old}(\overline{U}_{\rm MO}/\overline{U}_{\rm FDS})^2$, using both means over the same height range after the initial transient. The force should be reassessed when the grid or boundary conditions change; a uniform force does not enforce the MO profile at every height.
 
 \begin{figure}[p]
     \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
@@ -10445,7 +10456,7 @@ Quantities associated with the overall energy budget are reported in the comma d
     &&
     \; + \; \underbrace{\left( \dq_{\rm p,w} - \int \dq_{\rm c}'' \d A\right)}_{\hbox{\ct{Q_COND}}}
     \; + \; \underbrace{\sum_\alpha \int h_{\rm s,\alpha} \, \rho D_\alpha \nabla Y_\alpha \cdot \d {\bf S}}_{\hbox{\ct{Q_DIFF}}}
-    \; + \; \underbrace{\int \frac{d \overline{p} }{\d t} \, \d V}_{\hbox{\ct{Q_PRES}}} \\[0.1in]
+    \; + \; \underbrace{\int \frac{D \overline{p} }{D t} \, \d V}_{\hbox{\ct{Q_PRES}}} \\[0.1in]
     &&
     \; + \; \underbrace{\left(-\dq_{\rm p,r}-\dq_{\rm p,c}-\dq_{\rm p,w}\right)}_{\hbox{\ct{Q_PART}}} \nonumber
 \end{eqnarray}
@@ -10457,12 +10468,14 @@ Quantities associated with the overall energy budget are reported in the comma d
     \item \ct{Q_CONV} The flow of sensible enthalpy {\em into} the computational domain. $\dm_{\rm p,\alpha}$ is the production rate of gas species $\alpha$ from a solid \underline{p}article or liquid droplet (kg/s). $h_{\rm s,\alpha}$ is the \underline{s}ensible enthalpy of gas species $\alpha$ (kJ/kg). $\rho$ is the gas density (\unit{kg/m^3}), $\bu$ is the velocity vector (m/s). $h_{\rm s}$ is the \underline{s}ensible enthalpy of the gas. If the gas is flowing out of the domain, $\bu \cdot \d {\bf S}$ is positive.
     \item \ct{Q_COND} The convective heat flux {\em into} the computational domain. $\dq_{\rm c}''$ is the heat \underline{c}onvected from the gas to a surface. If the gas is relatively hot and the surfaces/particles/droplets relatively cool, \ct{Q_COND} is negative. At \ct{OPEN} boundaries, \ct{Q_COND} is $\int k \nabla T \cdot \d {\bf S}$, where $k$ (kW/(m$\cdot$K)) is the turbulent thermal conductivity of the gas and $\nabla T$ is the temperature gradient across the open boundary. $\dq_{\rm p,w}$ is the energy transferred from a solid surface (\underline{w}all) to a droplet or \underline{p}article adhering to it. Notice that it is subtracted off in \ct{Q_PART} because it makes no contribution to the energy of the gas.
     \item \ct{Q_DIFF} The flow of enthalpy {\em into} the computational domain due to the diffusion of species where $\rho D_\alpha \nabla Y_\alpha$ is diffusive flux of species $\alpha$ (kW).
-    \item \ct{Q_PRES} The work done by volumetric expansion (kW).
+    \item \ct{Q_PRES} The volume integral of the material derivative of the background pressure (kW). For a stratified atmosphere, this includes $w\,\d\overline{p}/\d z$ in addition to the local pressure change.
     \item \ct{Q_PART} The rate of energy gained by the gas from liquid droplets or solid particles. $\dq_{\rm p,r}$ is the \underline{r}adiation absorbed by a droplet or \underline{p}article (kW). $\dq_{\rm p,c}$ is the energy transferred via \underline{c}onvection from the gas to a droplet or \underline{p}article (kW). $\dq_{\rm p,w}$ is the energy transferred from a solid surface (\underline{w}all) to a droplet or \underline{p}article adhering to it.
     \item \ct{Q_TOTAL} The sum of all the right hand terms in Eq.~\ref{eqn_enthalpytransport} except for \ct{HRR_OX}, as explained above. Ideally, this sum should equal the term on the left, \ct{Q_ENTH}.
 \end{itemize}
 
 All terms are reported in units of kW.
+
+The specific heat used in the velocity divergence constraint is sampled from its table at the nearest integer temperature in kelvin, whereas sensible enthalpy is linearly interpolated between adjacent table entries. Consequently, the sampled $c_p$ is not exactly the derivative $\d h_{\rm s}/\d T$ of the interpolated enthalpy. This thermodynamic inconsistency contributes a residual to the reported energy budget, \ct{Q_TOTAL} minus \ct{Q_ENTH}, even with a tightly converged pressure solution. Reducing the time step does not eliminate the contribution from table sampling.
 
 The other columns in the \ct{CHID_hrr.csv} file contain the net flow rate of all tracked species at solid boundaries (i.e., flows specified via \ct{SURF} and not at \ct{OPEN} boundaries} in units of kg/s, and the zone gauge pressures in Pa. Note that the reported value of the burning rate is not adjusted to account for the possibility that each individual material might have a different heat of combustion. For this reason, it is not always the case that the reported total burning rate multiplied by the gas phase heat of combustion is equal to the reported heat release rate.
 

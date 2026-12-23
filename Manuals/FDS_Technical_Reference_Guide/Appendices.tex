@@ -3205,3 +3205,30 @@ This ensures that the gradient computed in the internal mesh:
     \label{eq:gradient_internal}
 \end{equation}
 is consistent with the flux used in the pressure matrix. Note that this scheme works both for the fine and coarse sides in structured cartesian refined grids, leading to the coarse side having the area average of the gradient values computed from the fine side. This leads to matching velocities in the projection, provided initial velocities and forces are flux matched.
+
+\chapter[Shifted Rough-Wall Profile]{Decomposition of the Shifted Rough-Wall Profile}
+\label{app:shifted_rough_wall_profile}
+
+The shifted profile in Sec.~\ref{rough_wall_model} can be written as the classical profile plus a correction. Consider the fully rough limit at a fixed friction velocity $u_\tau$, with $z>0$ the physical wall-normal distance and $z_0>0$ the aerodynamic roughness length. The classical and shifted profiles are
+\begin{align}
+\frac{u_{\rm classical}(z)}{u_\tau} &= \frac{1}{\kappa}\ln\left(\frac{z}{z_0}\right), \label{eq:shifted_appendix_classical} \\
+\frac{u_{\rm shifted}(z)}{u_\tau} &= \frac{1}{\kappa}\ln\left(1+\frac{z}{z_0}\right). \label{eq:shifted_appendix_profile}
+\end{align}
+Writing $z_0=s\exp(-\kappa B_2)$ recovers the conventional form $u_{\rm classical}/u_\tau=\kappa^{-1}\ln(z/s)+B_2$, where $B_2=8.5$. FDS uses the rounded conversion $z_0=s/32.62$.
+
+The useful algebraic step is to multiply and divide the logarithm's argument by $z$. This isolates the classical factor $z/z_0$:
+\begin{equation}
+\begin{aligned}
+1+\frac{z}{z_0} &= \frac{z+z_0}{z_0} \\
+&= \frac{z}{z_0}\,\frac{z+z_0}{z}
+= \frac{z}{z_0}\left(1+\frac{z_0}{z}\right).
+\end{aligned}
+\end{equation}
+Applying $\ln(ab)=\ln a+\ln b$ then gives the exact decomposition
+\begin{equation}
+\boxed{\frac{u_{\rm shifted}(z)}{u_\tau}
+=\underbrace{\frac{1}{\kappa}\ln\left(\frac{z}{z_0}\right)}_{\text{classical profile}}
++\underbrace{\frac{1}{\kappa}\ln\left(1+\frac{z_0}{z}\right)}_{\text{correction}}.}
+\label{eq:shifted_profile_decomposition}
+\end{equation}
+For any fixed $z>0$, the correction tends to zero as $z_0\to0^+$.
