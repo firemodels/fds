@@ -619,6 +619,15 @@ CORRECTION_LOOP: DO IW=1,N_EXTERNAL_WALL_CELLS+N_INTERNAL_WALL_CELLS
    B1 => BOUNDARY_PROP1(WC%B1_INDEX)
    IF (WC%BOUNDARY_TYPE==OPEN_BOUNDARY) THEN
       B1%K_G = 0.5_EB*(KP(BC%IIG,BC%JJG,BC%KKG)+KP(BC%II,BC%JJ,BC%KK))
+      ! Report the same diffusive heat flux used by the gas-phase energy equation.
+      SELECT CASE(BC%IOR)
+         CASE( 1); B1%Q_CON_F =  KDTDX(BC%II  ,BC%JJ  ,BC%KK  )
+         CASE(-1); B1%Q_CON_F = -KDTDX(BC%II-1,BC%JJ  ,BC%KK  )
+         CASE( 2); B1%Q_CON_F =  KDTDY(BC%II  ,BC%JJ  ,BC%KK  )
+         CASE(-2); B1%Q_CON_F = -KDTDY(BC%II  ,BC%JJ-1,BC%KK  )
+         CASE( 3); B1%Q_CON_F =  KDTDZ(BC%II  ,BC%JJ  ,BC%KK  )
+         CASE(-3); B1%Q_CON_F = -KDTDZ(BC%II  ,BC%JJ  ,BC%KK-1)
+      END SELECT
       CYCLE CORRECTION_LOOP
    ELSE
       B1%K_G = KP(BC%IIG,BC%JJG,BC%KKG)

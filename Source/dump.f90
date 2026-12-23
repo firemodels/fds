@@ -9607,8 +9607,22 @@ SOLID_PHASE_SELECT: SELECT CASE(INDX)
    CASE(51)  ! ENTHALPY FLUX WALL
       ZZ_GET(1:N_TRACKED_SPECIES) = B1%ZZ_F(1:N_TRACKED_SPECIES)
       CALL GET_SENSIBLE_ENTHALPY(ZZ_GET,H_S,B1%TMP_F)
-      SOLID_PHASE_OUTPUT = (-B1%RHO_F*H_S*B1%U_NORMAL &
-                            -2._EB*B1%K_G*(TMP(BC%IIG,BC%JJG,BC%KKG)-B1%TMP_F)*B1%RDN)*0.001_EB
+      UN = B1%U_NORMAL
+      Q_CON = 2._EB*B1%K_G*(TMP(BC%IIG,BC%JJG,BC%KKG)-B1%TMP_F)*B1%RDN
+      IF (PRESENT(OPT_WALL_INDEX)) THEN
+         IF (WC%BOUNDARY_TYPE==OPEN_BOUNDARY) THEN
+            SELECT CASE(BC%IOR)
+               CASE( 1); UN = -U(BC%IIG-1,BC%JJG  ,BC%KKG  )
+               CASE(-1); UN =  U(BC%IIG  ,BC%JJG  ,BC%KKG  )
+               CASE( 2); UN = -V(BC%IIG  ,BC%JJG-1,BC%KKG  )
+               CASE(-2); UN =  V(BC%IIG  ,BC%JJG  ,BC%KKG  )
+               CASE( 3); UN = -W(BC%IIG  ,BC%JJG  ,BC%KKG-1)
+               CASE(-3); UN =  W(BC%IIG  ,BC%JJG  ,BC%KKG  )
+            END SELECT
+            Q_CON = B1%Q_CON_F
+         ENDIF
+      ENDIF
+      SOLID_PHASE_OUTPUT = (-B1%RHO_F*H_S*UN-Q_CON)*0.001_EB
 
    CASE(60)  ! MASS FLUX WALL
       IF (PRESENT(OPT_WALL_INDEX)) THEN
@@ -10710,7 +10724,7 @@ END SUBROUTINE DUMP_HVAC
 !> Q_DOT(4) = \f$ \int \mathbf{u} \rho h_{\rm s} \cdot \, d\mathbf{S} \f$
 !> Q_DOT(5) = \f$ \int k \nabla T \cdot d\mathbf{S} \f$
 !> Q_DOT(6) = \f$ \int \sum_\alpha h_{{\rm s},\alpha} \rho D_\alpha \nabla Z_\alpha \cdot d\mathbf{S} \f$
-!> Q_DOT(7) = \f$ \int dp/dt \, dV \f$
+!> Q_DOT(7) = \f$ \int D\bar{p}/Dt \, dV \f$
 !> Q_DOT(8) = \f$ \sum \dot{q}_{\rm p} \f$
 !> Q_DOT(9) = \f$ \int d(\rho h_{\rm s})/dt \, dV \f$
 
@@ -10751,6 +10765,7 @@ DO K=1,KBAR
          Q_DOT(1) = Q_DOT(1) + Q(I,J,K)*VC
          Q_DOT(3) = Q_DOT(3) + QR(I,J,K)*VC
          Q_DOT(7) = Q_DOT(7) + 0.5_EB*(D_PBAR_DT_S(PRESSURE_ZONE(I,J,K))+D_PBAR_DT(PRESSURE_ZONE(I,J,K)))*VC
+         IF (STRATIFICATION) Q_DOT(7) = Q_DOT(7) + 0.5_EB*(W(I,J,K)+W(I,J,K-1))*RHO_0(K)*GVEC(3)*VC
          ZZ_GET(1:N_TRACKED_SPECIES) = ZZ(I,J,K,1:N_TRACKED_SPECIES)
          CALL GET_SENSIBLE_ENTHALPY(ZZ_GET,H_S,TMP(I,J,K))
          ENTHALPY_SUM(NM) = ENTHALPY_SUM(NM) + RHO(I,J,K)*H_S*VC
