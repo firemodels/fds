@@ -691,7 +691,7 @@ At the corner edge of a solid obstruction, a no-slip boundary condition is appli
 \subsection{Rough Walls}
 \label{rough_wall_model}
 
-For rough walls FDS employs the log law presented in Pope \cite{Pope:2000},
+The classical rough-wall log law presented in Pope \cite{Pope:2000} is
 \begin{equation}
 \label{eqn_roughwallloglaw}
 u^+ = \frac{1}{\kappa} \ln \left(\frac{y}{s}\right) + \tilde{B}(s^+)
@@ -704,7 +704,50 @@ where $s^+ = s/\delta_\nu$ is the roughness length in viscous units and $s$ is t
 \end{equation}
 where $\tilde{B}_{\rm max} = 9.5$.
 
-FDS applies the rough-wall log law only when the sand-grain roughness does not exceed the wall-normal distance to the velocity sample, $s\leq\Delta n/2$. When $s>\Delta n/2$, it applies a no-slip boundary condition using the resolved velocity gradient and effective viscosity. The same criterion is used for Cartesian walls and cut faces. The separate wall-model estimate of friction velocity then uses the viscous expression $u_\tau=\sqrt{\nu |u|/y}$.
+The rough-wall closure uses a shifted logarithm,
+\begin{equation}
+\ell_r = \left\{\begin{array}{ll}
+s\exp[-\kappa\tilde{B}(s^+)] & s^+<30 \\
+s/32.62=z_0 & s^+\geq30
+\end{array}\right. \qquad
+u^+(y)=\frac{1}{\kappa}\ln\left(1+\frac{y}{\ell_r}\right).
+\end{equation}
+The factor $32.62$ is the rounded value of $\exp(8.5\kappa)$. In the fully rough limit, the classical profile reaches zero velocity at $y=z_0$, whereas the shifted profile reaches zero velocity at the wall, $y=0$. Figure~\ref{fig:shifted_rough_wall_profile} shows this translation for a horizontal wall, where $y=z$.
+
+The velocity is sampled at its actual wall-normal distance $h=\Delta n/2$. The shifted coordinate belongs to the modeled profile; it does not move the velocity sampling point. For nonzero sampled speed $|U_1|$, the closure gives
+\begin{equation}
+u_\tau=\frac{\kappa |U_1|}{\ln(1+h/\ell_r)}, \qquad
+\tau_w=\rho u_\tau^2.
+\end{equation}
+The wall stress is applied directly. Because $s^+=s u_\tau/\nu$ depends on the friction velocity, the closure is evaluated iteratively. Zero sampled velocity gives zero wall stress.
+
+The shifted rough-wall profile vanishes at the wall and has a positive logarithmic denominator for every $h>0$. Cartesian walls and cut faces use this closure on both sides of $s=h$. For $h\gg\ell_r$, the logarithmic correction is small, as derived in Appendix~\ref{app:shifted_rough_wall_profile}. The smooth-wall treatment for $s^+<1$, explicit no-slip boundaries, and DNS retain their usual closures. The piecewise transitions in $\tilde B(s^+)$ remain; continuity across all roughness Reynolds numbers is not implied. Extending the log law into the roughness sublayer is a modeling assumption and does not establish the validity of Monin--Obukhov similarity there.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small]
+\fill[gray!20] (0,-0.45) rectangle (6.5,0);
+\draw[->] (0,0) -- (6.6,0) node[right] {Velocity, $u$};
+\draw[->] (0,0) -- (0,4.8) node[above] {Height, $z$};
+\node[left] at (0,0) {$0$};
+\node at (1.1,-0.23) {Physical wall};
+\draw[dashed,thick,domain=0:5.515,samples=80] plot (\x,{0.7*exp(\x/3)});
+\draw[thick,domain=0:5.958,samples=80] plot (\x,{0.7*(exp(\x/3)-1)});
+\fill (0,0.7) circle (2pt) node[left] {$z_0$};
+\fill (0,0) circle (2pt);
+\draw[->,thick] (4.8,{0.7*exp(1.6)}) -- (4.8,{0.7*(exp(1.6)-1)}) node[midway,fill=white,inner sep=1.5pt] {$z_0$};
+\draw[dotted] (0,1.6) node[left] {$h$} -- ({3*ln(1+1.6/0.7)},1.6);
+\draw[dotted] ({3*ln(1+1.6/0.7)},0) -- ({3*ln(1+1.6/0.7)},1.6);
+\fill ({3*ln(1+1.6/0.7)},1.6) circle (2pt) node[below right] {Sample at $(U_1,h)$};
+\node[below] at ({3*ln(1+1.6/0.7)},-0.45) {$U_1$};
+\draw[dashed,thick] (7,4.2) -- (7.8,4.2);
+\node[anchor=west,align=left] at (8,4.2) {Classical profile\\$u=\dfrac{u_\tau}{\kappa}\ln\!\left(\dfrac{z}{z_0}\right)$};
+\draw[thick] (7,2.9) -- (7.8,2.9);
+\node[anchor=west,align=left] at (8,2.9) {Shifted profile\\$u=\dfrac{u_\tau}{\kappa}\ln\!\left(1+\dfrac{z}{z_0}\right)$};
+\end{tikzpicture}
+\caption[Shifted rough-wall velocity profile]{Fully rough velocity profiles at the same friction velocity, $u_\tau$, with $z$ measured from a horizontal wall. The classical profile reaches zero velocity at $z=z_0$. Translating this profile downward by $z_0$ gives the shifted profile, which reaches zero velocity at the physical wall, $z=0$. The sampled velocity remains at its physical height $h$.}
+\label{fig:shifted_rough_wall_profile}
+\end{figure}
 
 \begin{figure}[!ht]
 \centering
