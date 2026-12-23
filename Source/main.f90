@@ -417,6 +417,9 @@ IF (RESTART) THEN
    DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       CALL READ_RESTART(T,DT,NM)
    ENDDO
+   ! The CELL info of neighboring meshes and CONNECTED_ZONES are not saved. The flag forces the latter to be rebuilt below.
+   CALL EXCHANGE_GEOMETRY_INFO
+   OBST_CREATED_OR_REMOVED = .TRUE.
    IF (ABS(T-T_END)<TWENTY_EPSILON_EB) THEN
       STOP_STATUS = SETUP_STOP
       IF (MY_RANK==0) WRITE(LU_ERR,*) 'ERROR(1051): RESTART initial time equals T_END.'
@@ -540,7 +543,7 @@ ENDIF
 
 ! Check for changes in VENT or OBSTruction control and device status at t=T_BEGIN
 
-CALL CREATE_OR_REMOVE_OBSTRUCTIONS
+IF (.NOT.RESTART) CALL CREATE_OR_REMOVE_OBSTRUCTIONS
 
 ! Compute divergence just in case the flow field is not initialized to ambient
 
