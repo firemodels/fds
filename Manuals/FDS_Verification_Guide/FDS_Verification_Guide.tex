@@ -8665,6 +8665,20 @@ In the case \ct{geom_wall_refinement_interface}, two fine meshes with 5~mm cells
    \label{fig:geom_wall_refinement_interface}
 \end{figure}
 
+\subsection{Isothermal Flow Past Bodies at the Edge of a Fine Mesh}
+\label{geom_refinement_edge_isothermal}
+
+A cut cell blocked at the interface between a coarse and a fine mesh changes the cells next to it. If one of these lies in another coarse mesh, both coarse meshes must arrive at the same cut cells and faces, or the gas that leaves one mesh does not enter the other.
+
+In the case \ct{geom_refinement_edge_isothermal}, two coarse meshes with 5~cm cells lie side by side under a fine mesh with 2.5~cm cells. Two \ct{GEOM} cubes with sides of about 20~cm, turned about all three axes, cross the line where the three meshes meet. Air enters at 1~m/s and leaves through an open vent. The inflow, the gas, and the cubes are at 20~\unit{\degreeCelsius} and there is no heat source, so the temperature must be 20~\unit{\degreeCelsius} in every cell. Figure~\ref{fig:geom_refinement_edge_isothermal} shows the model predictions of the lowest and highest gas temperatures. The case passes if both stay within $10^{-3}$~\unit{\degreeCelsius} of 20~\unit{\degreeCelsius}.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_refinement_edge_isothermal}
+   \caption[The \ct{geom_refinement_edge_isothermal} test case]{Lowest and highest gas temperatures in the \ct{geom_refinement_edge_isothermal} case.}
+   \label{fig:geom_refinement_edge_isothermal}
+\end{figure}
+
 \FloatBarrier
 
 \section{Restart Function}
