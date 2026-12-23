@@ -1,0 +1,42 @@
+&HEAD CHID='geom_tracer_diffusion_tilted_gap', TITLE='Tracer diffusing along a thin tilted gap that crosses a periodic boundary' /
+
+# A gap of 0.031 m, a quarter of a cell, rises 1 m in 2 m between solid blocks. The domain is periodic in all three
+# directions, so that the gap leaves it at the top and at the end in x and comes back at the bottom and at x=0. A tracer
+# with the properties of the air fills the gap over the first half of the domain. Without gravity and a flow it only
+# diffuses along the gap. The mass of tracer must not change.
+
+&MESH IJK=12,4,12, XB=0.0,1.5,0.0,0.5,0.0,1.5 /
+&MESH IJK=12,4,12, XB=1.5,3.0,0.0,0.5,0.0,1.5 /
+
+&TIME T_END=30., DT=0.05, LOCK_TIME_STEP=.TRUE. /
+&MISC SIMULATION_MODE='DNS', NOISE=.FALSE., GVEC=0.,0.,0. /
+&WIND STRATIFICATION=.FALSE. /
+&PRES SOLVER='UGLMAT' /
+&RADI RADIATION=.FALSE. /
+&DUMP DT_DEVC=0.5, SIG_FIGS=8, SIG_FIGS_EXP=3 /
+
+&SPEC ID='AIR GAS', BACKGROUND=.TRUE., MW=28.85, SPECIFIC_HEAT=1.005, CONDUCTIVITY=0.0257, VISCOSITY=1.8E-5, DIFFUSIVITY=0.01 /
+&SPEC ID='TRACER', MW=28.85, SPECIFIC_HEAT=1.005, CONDUCTIVITY=0.0257, VISCOSITY=1.8E-5, DIFFUSIVITY=0.01 /
+&INIT XB=0.0,1.5,0.0,0.5,0.0,1.5, SPEC_ID='TRACER', MASS_FRACTION=0.01 /
+
+&VENT PBX=0.0, SURF_ID='PERIODIC' /
+&VENT PBX=3.0, SURF_ID='PERIODIC' /
+&VENT PBY=0.0, SURF_ID='PERIODIC' /
+&VENT PBY=0.5, SURF_ID='PERIODIC' /
+&VENT PBZ=0.0, SURF_ID='PERIODIC' /
+&VENT PBZ=1.5, SURF_ID='PERIODIC' /
+
+&SURF ID='WALL', ADIABATIC=.TRUE., COLOR='GRAY' /
+&GEOM ID='BLOCK 1', SURF_ID='WALL', POLY=1,2,3,4, EXTRUDE=1.5,
+      VERTS=-1.0,1.0,-0.125, 4.0,1.0,2.375, 4.0,1.0,3.840, -1.0,1.0,1.340 /
+&GEOM ID='BLOCK 2', SURF_ID='WALL', POLY=1,2,3,4, EXTRUDE=1.5,
+      VERTS=-1.0,1.0,-1.625, 4.0,1.0,0.875, 4.0,1.0,2.340, -1.0,1.0,-0.160 /
+&GEOM ID='BLOCK 3', SURF_ID='WALL', POLY=1,2,3,4, EXTRUDE=1.5,
+      VERTS=-1.0,1.0,-3.125, 4.0,1.0,-0.625, 4.0,1.0,0.840, -1.0,1.0,-1.660 /
+
+&DEVC ID='dm', QUANTITY='DENSITY', SPEC_ID='TRACER', SPATIAL_STATISTIC='VOLUME INTEGRAL', RELATIVE=.TRUE.,
+      XB=0.0,3.0,0.0,0.5,0.0,1.5 /
+&DEVC ID='m', QUANTITY='DENSITY', SPEC_ID='TRACER', SPATIAL_STATISTIC='VOLUME INTEGRAL', XB=0.0,3.0,0.0,0.5,0.0,1.5 /
+&DEVC ID='m first half', QUANTITY='DENSITY', SPEC_ID='TRACER', SPATIAL_STATISTIC='VOLUME INTEGRAL', XB=0.0,1.5,0.0,0.5,0.0,1.5 /
+
+&TAIL /

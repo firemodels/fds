@@ -8019,7 +8019,7 @@ IND_SELECT: SELECT CASE(IND)
       DWDZ = RDZ(KKK)*(W(III,JJJ,KKK)-W(III,JJJ,KM1))
 
       ! Q = 1/2 (tr(Dij)^2 - tr(Dij^2))
-      GAS_PHASE_OUTPUT_RES = 0.5_EB*( (DUDX+DVDY+DWDZ)**2._EB            - &  ! tr(Dij)^2
+      GAS_PHASE_OUTPUT_RES = 0.5_EB*( (DUDX+DVDY+DWDZ)**2            - &  ! tr(Dij)^2
                                       (DUDX*DUDX + DUDY*DVDX + DUDZ*DWDX + &  ! tr(Dij^2) = Dik*Dki
                                        DVDX*DUDY + DVDY*DVDY + DVDZ*DWDY + &
                                        DWDX*DUDZ + DWDY*DVDZ + DWDZ*DWDZ))

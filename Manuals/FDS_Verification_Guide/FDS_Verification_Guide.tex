@@ -3520,18 +3520,22 @@ The configuration factors are calculated at the diagonal of the cold wall opposi
 0.225   &0.2018 & 0.475 &0.2391 \\ \hline
 \end{tabular}
 \end{center}
-Different variations of the case include the mesh resolution (20$^3$ and 100$^3$ cells) and the number of radiation angles (50, 100, 300, 1000, 2000). The exact and FDS results are shown in Fig.~\ref{fig_incident_heat_flux}.
+Different variations of the case include the mesh resolution (20$^3$ and 100$^3$ cells) and the number of radiation angles (50, 100, 300, 1000, 2000). Each case is run for a single time step with a fixed set of angles (\ct{RANDOM_ROTATION=F}), and repeated for 2~s (20 time steps) with random rotation of the angles (\ct{RANDOM_ROTATION=T}), where the incident heat flux is averaged over time. The exact and FDS results are shown in Fig.~\ref{fig_incident_heat_flux}.
 
 \begin{figure}[ht]
 \centering
 \begin{tabular*}{\textwidth}{lr}
 \includegraphics[height=2.2in]{SCRIPT_FIGURES/radiation_box_20} &
-\includegraphics[height=2.2in]{SCRIPT_FIGURES/radiation_box_100}
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/radiation_box_RR_20} \\
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/radiation_box_100} &
+\includegraphics[height=2.2in]{SCRIPT_FIGURES/radiation_box_RR_100}
 \end{tabular*}
-\caption[Incident heat flux]{Incident heat flux.}\label{fig_incident_heat_flux}
+\caption[Incident heat flux]{Incident heat flux with 20$^3$ (top) and 100$^3$ (bottom) cells, using a fixed set of angles (left) and random rotation of the angles (right).}\label{fig_incident_heat_flux}
 \end{figure}
 
-The results provide an illustration of numerical errors due to both angular resolution and spatial resolution. With 20$^3$ cells (5-cm spatial resolution), the discrepancies between the FDS and analytical solutions decrease when increasing the number of radiation angles used in the Radiation Transfer Equation (RTE) solver: this decrease may be explained by the increasingly accurate description of the angular region occupied by the hot wall when viewed from the selected opposite wall locations. The results also show that at 5-cm spatial resolution (20$^3$ cells), the discrepancies between the FDS and analytical solutions do not totally vanish and feature a residual error of approximately 10$\%$ even when using a large number of radiation angles: this residual error may be explained by inaccuracies in the numerical description of the configuration factors (configuration factors are defined as spatial integrals over the hot wall surface of an expression that features two cosine angles and a separation distance; the implicit evaluation of configuration factors in the RTE solver is subject to spatial integration errors). Consistent with this explanation, the results show that at 1-cm spatial resolution (100$^3$ cells), the discrepancies between the FDS and analytical solutions decrease to very small levels and feature a residual error of less than 1$\%$.
+The results with a fixed set of angles (left column of Fig.~\ref{fig_incident_heat_flux}) illustrate the numerical errors due to both angular and spatial resolution. With 20$^3$ cells (5-cm spatial resolution), the discrepancies between the FDS and analytical solutions decrease when increasing the number of radiation angles used in the Radiation Transfer Equation (RTE) solver: this decrease may be explained by the increasingly accurate description of the angular region occupied by the hot wall when viewed from the selected opposite wall locations. However, a residual error of approximately 9$\%$ remains even with a large number of radiation angles: this residual error may be explained by inaccuracies in the numerical description of the configuration factors (configuration factors are defined as spatial integrals over the hot wall surface of an expression that features two cosine angles and a separation distance; the implicit evaluation of configuration factors with the first-order upwind (\ct{STEP}) scheme is subject to spatial integration errors). Consistent with this explanation, at 1-cm spatial resolution (100$^3$ cells), the residual error decreases to approximately 2$\%$. At this resolution, however, the results with 50 and 100 angles show strong oscillations (ray effect), because the finer grid smears the discrete beams less than the coarse grid.
+
+The results with random rotation (right column of Fig.~\ref{fig_incident_heat_flux}) use the default settings: the angle set is rotated at every radiation update, the incident heat flux is averaged over the 20 time steps, and the spatial differencing is \ct{EXPONENTIAL}, which reduces to \ct{DIAMOND} in this non-absorbing medium. The second-order differencing removes most of the spatial error found with the \ct{STEP} scheme, and the rotation removes the ray effect, which is stronger with the less diffusive differencing. As a result, the root-mean-square error is less than 1$\%$ at both resolutions with 1000 or more angles, approximately 1$\%$ with 300 angles, and up to 8$\%$ with 50 angles. By increasing the number of timesteps used for averaging, the errors for both the 300 and 50 angles can be reduced to below 1\%.
 
 \section{Radiation from a Polygonal Plate}
 \label{radiating_polygon}
@@ -8523,6 +8527,18 @@ A block (\ct{OBST}) with two holes in its underside sits partly buried in a floo
 \label{geom_obst_pocket_fig}
 \end{figure}
 
+\subsection{Flow around a Complex Geometry after a Gate Opens}
+\label{geom_duct_gate_opening}
+
+Air enters a duct that is 4.8~m long and 0.8~m by 0.8~m in cross section at a velocity of 1~m/s and leaves through an opening at the other end. The walls are frictionless, and the grid cells are 10~cm. A gate (\ct{OBST}) that is 0.2~m thick closes the lower half of the duct 1.5~m from the inlet. A sphere (\ct{GEOM}) with a radius of 0.15~m is centered in the duct 3~m from the inlet. A \ct{DEVC} removes the gate at 3~s. The duct is divided into two meshes whose boundary runs through the gate, and the pressure solver is \ct{UGLMAT}. As long as the gate is closed, the full volume flow of 0.64~\unit{m^3/s} passes above it. After it has opened, the duct and the sphere are symmetric about the horizontal mid-plane, and 0.32~\unit{m^3/s} passes through each half of the cross section in which the gate stood. The case passes if the volume flow through each half agrees with these values to within 0.01~\unit{m^3/s} before the gate opens and in the last 2~s of the simulation. The results are shown in Fig.~\ref{geom_duct_gate_opening_fig}.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=3.15in]{../FDS_Verification_Guide/SCRIPT_FIGURES/geom_duct_gate_opening}
+\caption[The \ct{geom_duct_gate_opening} test case]{Volume flow through the lower and the upper half of a duct before and after the gate in the lower half opens.}
+\label{geom_duct_gate_opening_fig}
+\end{figure}
+
 \subsection{Sprinklers}
 \label{obst_geom_sprk}
 
@@ -8577,6 +8593,20 @@ The heat flow at both walls is compared with the exact value in Fig.~\ref{fig:ge
    \label{fig:geom_tilted_cavity_conduction}
 \end{figure}
 
+\subsection{Tracer Diffusion Along a Tilted Gap Across Periodic Boundaries}
+\label{geom_tracer_diffusion_tilted_gap}
+
+A gap between solid \ct{GEOM} blocks, 0.031~m or a quarter of a cell wide, rises 1~m over a length of 2~m. The domain, 3~m by 0.5~m by 1.5~m, is periodic in all three directions, so that the gap leaves it at the top and at one end and enters it again at the bottom and at the other end. All cells of the gap are cut cells, and many of them are linked to a neighbor to form a control volume. A tracer with the properties of air fills the gap over the first half of the domain with a mass fraction of 0.01. With no gravity and no flow it only diffuses along the gap, in DNS mode, for 30~s. The domain is divided into two meshes.
+
+A face on a periodic boundary belongs to two control volumes, one at each side of the domain. The diffusive flux through it depends on the distance between their centers, which is the distance to the periodic image of the center on the far side. If both control volumes use the same distance, one loses what the other gains, and the mass of tracer in the domain, about $3 \times 10^{-4}$~kg, does not change. Figure~\ref{fig:geom_tracer_diffusion_tilted_gap} shows the model predictions of the change of this mass. The case passes if it stays below $10^{-10}$~kg.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_tracer_diffusion_tilted_gap}
+   \caption[The \ct{geom_tracer_diffusion_tilted_gap} test case]{Change of the mass of a tracer that diffuses along a thin tilted gap across periodic boundaries.}
+   \label{fig:geom_tracer_diffusion_tilted_gap}
+\end{figure}
+
 \subsection{Burner on a Block Whose Edge Cells Are Blocked}
 \label{geom_burner_blocked_edges}
 \label{geom_burner_blocked_edges_N16_1mesh}
@@ -8624,15 +8654,43 @@ The box is closed and the gas stays at the ambient temperature, so the volume fl
 \subsection{Wall Across a Coarse/Fine Mesh Interface}
 \label{geom_wall_refinement_interface}
 
-Where a \ct{GEOM} crosses the interface between a coarse and a fine mesh, both meshes must describe the same wall. When FDS blocks a cut cell of the coarse mesh at the interface it also blocks the fine cells under it, and when it blocks a fine cell, the coarse cell over it. A cell blocked this way may in turn block cells of a neighboring mesh, so the meshes exchange their blocked cells until none is added.
+Where a \ct{GEOM} crosses the interface between a coarse and a fine mesh, both meshes must describe the same wall. When FDS blocks a cut cell of the coarse mesh at the interface it also blocks the fine cells under it, and when it blocks a fine cell, the coarse cell over it. A cell blocked this way may in turn block cells of a neighboring mesh, so the meshes exchange their blocked cells until none is added. In the pressure equation, a cut cell next to the interface is coupled with each cell of the other mesh across its interface face, so that the volume leaving one mesh enters the other.
 
-In the case \ct{geom_wall_refinement_interface}, two fine meshes with 5~mm cells lie side by side under a coarse mesh with 1~cm cells. A flat \ct{GEOM} wall 1.6~cm thick, inclined 53\unit{\degree} from the horizontal, crosses the three mesh interfaces near the line where they meet. Air enters through the bottom of the fine meshes at 0.5~m/s over an area of 0.004~\unit{m^2} and leaves through an open vent of the coarse mesh. The volume flow through the open vent must equal 0.002~m$^3$/s within a relative error of 1~\% at the end of the 0.2~s run. The result is shown in Fig.~\ref{fig:geom_wall_refinement_interface}.
+In the case \ct{geom_wall_refinement_interface}, two fine meshes with 5~mm cells lie side by side under a coarse mesh with 1~cm cells. A flat \ct{GEOM} wall 1.6~cm thick, inclined 53\unit{\degree} from the horizontal, crosses the three mesh interfaces near the line where they meet. Air enters through the bottom of the fine meshes at 0.5~m/s over an area of 0.004~\unit{m^2} and leaves through an open vent of the coarse mesh. The volume flow through the open vent must equal 0.002~m$^3$/s within a relative error of 0.01~\% at the end of the 0.2~s run. The result is shown in Fig.~\ref{fig:geom_wall_refinement_interface}.
 
 \begin{figure}[ht]
    \centering
    \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_wall_refinement_interface}
    \caption[The \ct{geom_wall_refinement_interface} test case]{Volume flow through the open vent of the \ct{geom_wall_refinement_interface} case.}
    \label{fig:geom_wall_refinement_interface}
+\end{figure}
+
+\subsection{Isothermal Flow Past Bodies at the Edge of a Fine Mesh}
+\label{geom_refinement_edge_isothermal}
+
+A cut cell blocked at the interface between a coarse and a fine mesh changes the cells next to it. If one of these lies in another coarse mesh, both coarse meshes must arrive at the same cut cells and faces, or the gas that leaves one mesh does not enter the other.
+
+In the case \ct{geom_refinement_edge_isothermal}, two coarse meshes with 5~cm cells lie side by side under a fine mesh with 2.5~cm cells. Two \ct{GEOM} cubes with sides of about 20~cm, turned about all three axes, cross the line where the three meshes meet. Air enters at 1~m/s and leaves through an open vent. The inflow, the gas, and the cubes are at 20~\unit{\degreeCelsius} and there is no heat source, so the temperature must be 20~\unit{\degreeCelsius} in every cell. Figure~\ref{fig:geom_refinement_edge_isothermal} shows the model predictions of the lowest and highest gas temperatures. The case passes if both stay within $10^{-3}$~\unit{\degreeCelsius} of 20~\unit{\degreeCelsius}.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_refinement_edge_isothermal}
+   \caption[The \ct{geom_refinement_edge_isothermal} test case]{Lowest and highest gas temperatures in the \ct{geom_refinement_edge_isothermal} case.}
+   \label{fig:geom_refinement_edge_isothermal}
+\end{figure}
+
+\subsection{Sealed Space Behind a Plate Hot on Its Outer Side}
+\label{geom_sealed_space_hot_plate}
+
+A cell blocked at the interface between a coarse and a fine mesh may have no \ct{GEOM} surface in it. The new wall faces around it take their surface from the nearest wall that has the cell on its gas side. For a plate about one cell thick, the wall on the other side of the plate may be as near and must not be taken.
+
+In the case \ct{geom_sealed_space_hot_plate}, a \ct{GEOM} plate 4~mm thick, inclined 53\unit{\degree} from the horizontal, crosses the interfaces of two fine meshes with 5~mm cells and a coarse mesh with 1~cm cells. It separates a sealed space from a space through which air flows. The side toward the air flow is at 120~\unit{\degreeCelsius}; the side toward the sealed space and all other walls are adiabatic. No heat enters the sealed space, so its pressure must not change. Figure~\ref{fig:geom_sealed_space_hot_plate} shows the model predictions of the pressure change. The case passes if it stays below $10^{-3}$~Pa.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_sealed_space_hot_plate}
+   \caption[The \ct{geom_sealed_space_hot_plate} test case]{Change of the pressure in a sealed space behind a plate that is hot on its outer side.}
+   \label{fig:geom_sealed_space_hot_plate}
 \end{figure}
 
 \FloatBarrier

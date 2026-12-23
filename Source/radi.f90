@@ -650,10 +650,10 @@ XX_MAX = 15000.0_EB
 
 !     INTEGRATION LIMITS
 
-THETALIM1 = ACOS(1._EB - 2._EB/REAL(NRA))
+THETALIM1 = ACOS(MIN(1._EB,MAX(-1._EB,1._EB - 2._EB/REAL(NRA))))
 MUMIN1 = COS(THETALIM1)
 MUMIN2 = MUMIN1**2-(1._EB-MUMIN1**2)
-THETALIM2 = ACOS(MUMIN2)
+THETALIM2 = ACOS(MIN(1._EB,MAX(-1._EB,MUMIN2)))
 NMIEANG2 = NMIEANG*2
 
 !     ALLOCATE LOCAL ARRAYS
@@ -4212,7 +4212,7 @@ REAL(EB) :: THETA, PHI
 U = RNDNUM(1)
 V = RNDNUM(2)
 
-THETA = ACOS(1._EB - 2._EB*U)
+THETA = ACOS(MIN(1._EB,MAX(-1._EB,1._EB - 2._EB*U)))
 PHI   = TWOPI*V
 
 VEC(1) = SIN(THETA)*COS(PHI)
@@ -4622,7 +4622,7 @@ BAND_LOOP: DO IBND = 1,NUMBER_SPECTRAL_BANDS
                   KAPPA_GAS(I,J,K) = KAPPA_WSGG(X_H2O, X_CO2,MOL_RAT,PARTIAL_P,IBND) + &
                                      KAPPA_SOOT(RHO(I,J,K)*SOOT_MASS_FRACTION,TMP(I,J,K))       ! Absorp coeff for the jth gas
 
-                  KFST4_GAS(I,J,K) = BBF*KAPPA_GAS(I,J,K)*FOUR_SIGMA*TMP(I,J,K)**4._EB
+                  KFST4_GAS(I,J,K) = BBF*KAPPA_GAS(I,J,K)*FOUR_SIGMA*TMP(I,J,K)**4
                   IF (CHI_R(I,J,K)*Q(I,J,K)>QR_CLIP) THEN ! Precomputation of quantities for the RTE source term correction
                      VOL = R(I)*DX(I)*DY(J)*DZ(K)*ALPHA_CC
                      RAD_Q_SUM = RAD_Q_SUM + (BBF*CHI_R(I,J,K)*Q(I,J,K) + KAPPA_GAS(I,J,K)*UIID(I,J,K,IBND))*VOL
