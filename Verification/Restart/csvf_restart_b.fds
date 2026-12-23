@@ -1,4 +1,4 @@
-&HEAD CHID='csvf_restart', TITLE='Example of initializing flow field with CSVF'/
+&HEAD CHID='csvf_restart_a', TITLE='Example of initializing flow field with CSVF'/
 
 ! &MESH IJK=10,10,10, XB=-1,1,-1,1,0,2/
 
@@ -18,7 +18,7 @@ DUMP DT_UVW=10, DT_TMP=10, DT_SPEC=10 /
 &REAC FUEL='METHANE'/
 
 &SURF ID='burner', HRRPUA=100, COLOR='RED'/
-&OBST XB=-.4,.4,-.4,.4,0,.2, SURF_IDS='burner','INERT','INERT'/ 
+&OBST XB=-.4,.4,-.4,.4,0,.2, SURF_IDS='burner','INERT','INERT'/
 
 &VENT MB='XMIN', SURF_ID='OPEN'/
 &VENT MB='XMAX', SURF_ID='OPEN'/

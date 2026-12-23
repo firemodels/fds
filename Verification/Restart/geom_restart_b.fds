@@ -1,4 +1,4 @@
-&HEAD CHID='geom_restart', TITLE='Test restart behaviour' /
+&HEAD CHID='geom_restart_a', TITLE='Test restart behaviour' /
 
 &MESH IJK=10,10,10, XB=0,1, 0,1, 0,1 /
 
