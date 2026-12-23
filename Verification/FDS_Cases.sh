@@ -201,6 +201,7 @@ $QFDS -d Complex_Geometry gable_building_wind_45deg_N32_1mesh.fds
 $QFDS -p 8 -d Complex_Geometry gable_building_wind_45deg_N32_8mesh.fds
 $QFDS -d Complex_Geometry geom_tmp_gas_front.fds
 $QFDS -p 3 -d Complex_Geometry geom_wall_refinement_interface.fds
+$QFDS -p 3 -d Complex_Geometry geom_sealed_space_hot_plate.fds
 $QFDS -p 3 -d Complex_Geometry geom_refinement_edge_isothermal.fds
 
 $QFDS -d Controls activate_vents.fds

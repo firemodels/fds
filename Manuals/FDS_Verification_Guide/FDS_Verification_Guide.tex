@@ -8679,6 +8679,20 @@ In the case \ct{geom_refinement_edge_isothermal}, two coarse meshes with 5~cm ce
    \label{fig:geom_refinement_edge_isothermal}
 \end{figure}
 
+\subsection{Sealed Space Behind a Plate Hot on Its Outer Side}
+\label{geom_sealed_space_hot_plate}
+
+A cell blocked at the interface between a coarse and a fine mesh may have no \ct{GEOM} surface in it. The new wall faces around it take their surface from the nearest wall that has the cell on its gas side. For a plate about one cell thick, the wall on the other side of the plate may be as near and must not be taken.
+
+In the case \ct{geom_sealed_space_hot_plate}, a \ct{GEOM} plate 4~mm thick, inclined 53\unit{\degree} from the horizontal, crosses the interfaces of two fine meshes with 5~mm cells and a coarse mesh with 1~cm cells. It separates a sealed space from a space through which air flows. The side toward the air flow is at 120~\unit{\degreeCelsius}; the side toward the sealed space and all other walls are adiabatic. No heat enters the sealed space, so its pressure must not change. Figure~\ref{fig:geom_sealed_space_hot_plate} shows the model predictions of the pressure change. The case passes if it stays below $10^{-3}$~Pa.
+
+\begin{figure}[ht]
+   \centering
+   \includegraphics[height=2.2in]{SCRIPT_FIGURES/geom_sealed_space_hot_plate}
+   \caption[The \ct{geom_sealed_space_hot_plate} test case]{Change of the pressure in a sealed space behind a plate that is hot on its outer side.}
+   \label{fig:geom_sealed_space_hot_plate}
+\end{figure}
+
 \FloatBarrier
 
 \section{Restart Function}
