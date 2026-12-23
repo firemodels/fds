@@ -1,4 +1,4 @@
-&HEAD CHID='geom_ls_restart', TITLE='GEOM Level Set RESTART test' /
+&HEAD CHID='geom_ls_restart_a', TITLE='GEOM Level Set RESTART test' /
 
 &MESH IJK=25,25,20, XB=0,25,0,25,0,20 /
 

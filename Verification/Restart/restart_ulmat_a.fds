@@ -1,8 +1,8 @@
-This example case demonstrates how to create pressure ZONEs that can be opened. 
+This example case demonstrates how to create pressure ZONEs that can be opened.
 Each time a ZONE is opened, the pressure of the two connected ZONEs quickly equilibriates.
 The speed of the equilibriation is governed by the PRESSURE_RELAX_TIME.
 
-&HEAD CHID='restart_ulmat', TITLE='Test of opening pressure ZONEs' /
+&HEAD CHID='restart_ulmat_a', TITLE='Test of opening pressure ZONEs' /
 
 ! &MESH IJK=50,50,12, XB=0.0,10.0,0.0,10.0,0.0,2.4 /
 
@@ -19,7 +19,7 @@ The speed of the equilibriation is governed by the PRESSURE_RELAX_TIME.
 
 &SURF ID='default wall', ADIABATIC=T, DEFAULT=T/
 
-&SURF ID='BLOW', SPEC_ID='AIR',MASS_FLUX(1)=0.1, COLOR='RED', RAMP_MF(1)='flow' / 
+&SURF ID='BLOW', SPEC_ID='AIR',MASS_FLUX(1)=0.1, COLOR='RED', RAMP_MF(1)='flow' /
 &RAMP ID='flow', T= 0.0, F=0. /
 &RAMP ID='flow', T= 0.1, F=1. /
 
