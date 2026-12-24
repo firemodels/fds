@@ -158,6 +158,7 @@ CALL POINT_TO_MESH(NM)
 ! For surfaces inject particles from pryolysis need to determine how many injections happen to split up the mass and enthalpy
 
 SF_N_INSERT = 0
+SF_NET_TIME = 0._EB
 DO N=1,N_SURF
    SF => SURFACE(N)
    ILPC =  SF%PART_INDEX
