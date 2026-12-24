@@ -1176,6 +1176,7 @@ TYPE(EXTERNAL_WALL_TYPE), POINTER :: EWC
 TYPE(BOUNDARY_PROP1_TYPE), POINTER :: B1
 TYPE(BOUNDARY_PROP2_TYPE), POINTER :: B2
 TYPE(BOUNDARY_COORD_TYPE), POINTER :: BC
+TYPE(BOUNDARY_ONE_D_TYPE), POINTER :: ONE_D
 TYPE(SURFACE_TYPE), POINTER :: SF
 TYPE(LAGRANGIAN_PARTICLE_CLASS_TYPE), POINTER :: LPC
 TYPE(LAGRANGIAN_PARTICLE_TYPE), POINTER :: LP
@@ -1532,6 +1533,26 @@ METHOD_OF_MASS_TRANSFER: SELECT CASE(SPECIES_BC_INDEX)
                !$OMP CRITICAL(OBST_MASS_CRIT)
                OBSTRUCTION(OBST_INDEX)%MASS = MAX(0._EB,OBSTRUCTION(OBST_INDEX)%MASS - DMASS)
                !$OMP END CRITICAL(OBST_MASS_CRIT)
+            ENDIF
+
+            ! A thin obstruction on a mesh interface is stored in both meshes, and the back of its solid is an exterior wall
+            ! cell of the neighboring mesh. If the obstruction is consumed here, the neighboring mesh is sent the mass of its
+            ! copy as a mass loss, so that both copies are removed in the same time step.
+
+            IF (OBSTRUCTION(OBST_INDEX)%MASS<TWENTY_EPSILON_EB .AND. WALL_INDEX<=N_EXTERNAL_WALL_CELLS .AND. WC%OD_INDEX>0) THEN
+               ONE_D => BOUNDARY_ONE_D(WC%OD_INDEX)
+               IF (EWC%NOM>0 .AND. ONE_D%BACK_MESH==EWC%NOM .AND. ONE_D%BACK_INDEX>0) THEN
+                  IF (ONE_D%BACK_INDEX<=MESHES(EWC%NOM)%N_EXTERNAL_WALL_CELLS) &
+                     OTHER_MESH_OBST_INDEX = MESHES(EWC%NOM)%WALL(ONE_D%BACK_INDEX)%OBST_INDEX
+                  IF (OTHER_MESH_OBST_INDEX>0) THEN
+                     !$OMP CRITICAL(OBST_MASS_CRIT)
+                     OMESH(EWC%NOM)%N_EXTERNAL_OBST = OMESH(EWC%NOM)%N_EXTERNAL_OBST + 1
+                     LL = 2*OMESH(EWC%NOM)%N_EXTERNAL_OBST
+                     OMESH(EWC%NOM)%REAL_SEND_PKG8(LL-1) = REAL(OTHER_MESH_OBST_INDEX,EB)
+                     OMESH(EWC%NOM)%REAL_SEND_PKG8(LL)   = MESHES(EWC%NOM)%OBSTRUCTION(OTHER_MESH_OBST_INDEX)%MASS
+                     !$OMP END CRITICAL(OBST_MASS_CRIT)
+                  ENDIF
+               ENDIF
             ENDIF
          ENDIF
       ENDIF CONSUME_MASS
