@@ -1167,16 +1167,14 @@ REAL(EB), INTENT(IN) :: T,DT
 REAL(EB) :: UN,DD,MFT,TSI,RSUM_F,MPUA_SUM,RHO_F_PREVIOUS,RN1,RN2,MFT_UNIFORM,Q_NEW(MAX_QDOTPP_REF)
 REAL(EB) :: T_SCALE(MAX_QDOTPP_REF),QDOTPP_REF(MAX_QDOTPP_REF),QDOTPP_T(MAX_QDOTPP_REF), &
             QDOTPP,QDOTPP1,QDOTPP2,DT_SPYRO(MAX_QDOTPP_REF),CP,H_G,MW_RATIO,Q_LIQUID_F
-REAL(EB) :: RVC,M_DOT_PPP_SINGLE,DENOM,DMASS
+REAL(EB) :: RVC,M_DOT_PPP_SINGLE,DENOM
 REAL(EB), ALLOCATABLE, DIMENSION(:) :: ZZ_GET
-INTEGER :: N,NS,IDX1,IDX2,NQ,ITER,IIO,JJO,KKO,OBST_INDEX,OTHER_MESH_OBST_INDEX,LL,SPECIES_BC_INDEX,IC,ICG
+INTEGER :: N,NS,IDX1,IDX2,NQ,ITER,OBST_INDEX,SPECIES_BC_INDEX,IC,ICG
 INTEGER, INTENT(IN), OPTIONAL :: WALL_INDEX,CFACE_INDEX,PARTICLE_INDEX
 TYPE(RAMPS_TYPE), POINTER :: RP,RP_E2T,RP_REF
-TYPE(EXTERNAL_WALL_TYPE), POINTER :: EWC
 TYPE(BOUNDARY_PROP1_TYPE), POINTER :: B1
 TYPE(BOUNDARY_PROP2_TYPE), POINTER :: B2
 TYPE(BOUNDARY_COORD_TYPE), POINTER :: BC
-TYPE(BOUNDARY_ONE_D_TYPE), POINTER :: ONE_D
 TYPE(SURFACE_TYPE), POINTER :: SF
 TYPE(LAGRANGIAN_PARTICLE_CLASS_TYPE), POINTER :: LPC
 TYPE(LAGRANGIAN_PARTICLE_TYPE), POINTER :: LP
@@ -1500,62 +1498,10 @@ METHOD_OF_MASS_TRANSFER: SELECT CASE(SPECIES_BC_INDEX)
       ENDIF
 
       ! If processing a 1-D, thermally-thick WALL cell, reduce the mass of the OBSTruction (OB%MASS) to which the WALL cell is
-      ! attached. If the WALL cell is at the exterior of the current MESH, and the OBSTstruction to which it is attached
-      ! lives in a neighboring MESH, store the mass to be subtracted and the index of the OBSTstruction in a 1-D array
-      ! called MESHES(NM)%OMESH(NOM)%REAL_SEND_PKG8. This array will be sent to the neighboring MESH (NOM) the next time a
-      ! MESH_EXCHANGE is done in main.f90.
+      ! attached.
 
-      CONSUME_MASS: IF (PRESENT(WALL_INDEX) .AND. CORRECTOR) THEN
-         OTHER_MESH_OBST_INDEX = 0
-         IF (WALL_INDEX<=N_EXTERNAL_WALL_CELLS) THEN
-            EWC => EXTERNAL_WALL(WALL_INDEX)
-            IF (EWC%NOM>0) THEN
-               IIO = EWC%IIO_MIN
-               JJO = EWC%JJO_MIN
-               KKO = EWC%KKO_MIN
-               OTHER_MESH_OBST_INDEX = MESHES(EWC%NOM)%CELL(MESHES(EWC%NOM)%CELL_INDEX(IIO,JJO,KKO))%OBST_INDEX
-            ENDIF
-         ENDIF
-         IF (OTHER_MESH_OBST_INDEX>0) THEN
-            !$OMP CRITICAL(OBST_MASS_CRIT)
-            IF (OBST_INDEX>0) OBSTRUCTION(OBST_INDEX)%MASS = MESHES(EWC%NOM)%OBSTRUCTION(OTHER_MESH_OBST_INDEX)%MASS
-            IF (MESHES(EWC%NOM)%OBSTRUCTION(OTHER_MESH_OBST_INDEX)%CONSUMABLE) THEN
-               OMESH(EWC%NOM)%N_EXTERNAL_OBST = OMESH(EWC%NOM)%N_EXTERNAL_OBST + 1
-               LL = 2*OMESH(EWC%NOM)%N_EXTERNAL_OBST
-               OMESH(EWC%NOM)%REAL_SEND_PKG8(LL-1) = REAL(OTHER_MESH_OBST_INDEX,EB)
-               OMESH(EWC%NOM)%REAL_SEND_PKG8(LL)   = &
-                  (B1%M_DOT_PART_ACTUAL+B1%M_DOT_LAYER_PP+SUM(B1%M_DOT_G_PP_ACTUAL(1:N_TRACKED_SPECIES)))*DT*B1%AREA
-            ENDIF
-            !$OMP END CRITICAL(OBST_MASS_CRIT)
-         ELSEIF (OBST_INDEX>0) THEN
-            DMASS = (B1%M_DOT_PART_ACTUAL+B1%M_DOT_LAYER_PP+SUM(B1%M_DOT_G_PP_ACTUAL(1:N_TRACKED_SPECIES)))*DT*B1%AREA
-            IF (ABS(DMASS)>0._EB) THEN
-               !$OMP CRITICAL(OBST_MASS_CRIT)
-               OBSTRUCTION(OBST_INDEX)%MASS = MAX(0._EB,OBSTRUCTION(OBST_INDEX)%MASS - DMASS)
-               !$OMP END CRITICAL(OBST_MASS_CRIT)
-            ENDIF
-
-            ! A thin obstruction on a mesh interface is stored in both meshes, and the back of its solid is an exterior wall
-            ! cell of the neighboring mesh. If the obstruction is consumed here, the neighboring mesh is sent the mass of its
-            ! copy as a mass loss, so that both copies are removed in the same time step.
-
-            IF (OBSTRUCTION(OBST_INDEX)%MASS<TWENTY_EPSILON_EB .AND. WALL_INDEX<=N_EXTERNAL_WALL_CELLS .AND. WC%OD_INDEX>0) THEN
-               ONE_D => BOUNDARY_ONE_D(WC%OD_INDEX)
-               IF (EWC%NOM>0 .AND. ONE_D%BACK_MESH==EWC%NOM .AND. ONE_D%BACK_INDEX>0) THEN
-                  IF (ONE_D%BACK_INDEX<=MESHES(EWC%NOM)%N_EXTERNAL_WALL_CELLS) &
-                     OTHER_MESH_OBST_INDEX = MESHES(EWC%NOM)%WALL(ONE_D%BACK_INDEX)%OBST_INDEX
-                  IF (OTHER_MESH_OBST_INDEX>0) THEN
-                     !$OMP CRITICAL(OBST_MASS_CRIT)
-                     OMESH(EWC%NOM)%N_EXTERNAL_OBST = OMESH(EWC%NOM)%N_EXTERNAL_OBST + 1
-                     LL = 2*OMESH(EWC%NOM)%N_EXTERNAL_OBST
-                     OMESH(EWC%NOM)%REAL_SEND_PKG8(LL-1) = REAL(OTHER_MESH_OBST_INDEX,EB)
-                     OMESH(EWC%NOM)%REAL_SEND_PKG8(LL)   = MESHES(EWC%NOM)%OBSTRUCTION(OTHER_MESH_OBST_INDEX)%MASS
-                     !$OMP END CRITICAL(OBST_MASS_CRIT)
-                  ENDIF
-               ENDIF
-            ENDIF
-         ENDIF
-      ENDIF CONSUME_MASS
+      IF (PRESENT(WALL_INDEX) .AND. CORRECTOR) CALL REDUCE_OBST_MASS(WALL_INDEX,DT*B1%AREA* &
+         (B1%M_DOT_PART_ACTUAL+B1%M_DOT_LAYER_PP+SUM(B1%M_DOT_G_PP_ACTUAL(1:N_TRACKED_SPECIES))))
 
       ! Compute the cell face value of the species mass fraction to get the right mass flux
 
@@ -1629,6 +1575,37 @@ IF (PRESENT(WALL_INDEX)) THEN
 ENDIF
 
 END SUBROUTINE CALCULATE_ZZ_F
+
+
+!> \brief Reduce the mass of the obstruction to which a WALL cell is attached
+!> \param WALL_INDEX Index of the WALL cell
+!> \param DMASS Mass lost by the WALL cell (kg)
+!> \details If the WALL cell is at a mesh interface, the mass may be kept by the neighboring mesh, NOM. Divide the loss among the
+!> abutting cells and store it in the array OMESH(NOM)%REAL_SEND_PKG8, which is sent to the neighboring mesh in main.f90.
+
+SUBROUTINE REDUCE_OBST_MASS(WALL_INDEX,DMASS)
+
+INTEGER, INTENT(IN) :: WALL_INDEX
+REAL(EB), INTENT(IN) :: DMASS
+INTEGER :: OBST_INDEX
+TYPE(EXTERNAL_WALL_TYPE), POINTER :: EWC
+
+IF (ABS(DMASS)<=0._EB) RETURN
+
+OBST_INDEX = WALL(WALL_INDEX)%OBST_INDEX
+IF (OBST_INDEX>0) THEN
+   !$OMP CRITICAL(OBST_MASS_CRIT)
+   OBSTRUCTION(OBST_INDEX)%MASS = MAX(0._EB,OBSTRUCTION(OBST_INDEX)%MASS-DMASS)
+   !$OMP END CRITICAL(OBST_MASS_CRIT)
+ENDIF
+
+IF (EXCHANGE_OBST_MASS .AND. WALL_INDEX<=N_EXTERNAL_WALL_CELLS) THEN
+   EWC => EXTERNAL_WALL(WALL_INDEX)
+   IF (EWC%NOM>0) OMESH(EWC%NOM)%REAL_SEND_PKG8(EWC%NIC_MIN:EWC%NIC_MAX) = &
+                  OMESH(EWC%NOM)%REAL_SEND_PKG8(EWC%NIC_MIN:EWC%NIC_MAX) + DMASS/REAL(EWC%NIC,EB)
+ENDIF
+
+END SUBROUTINE REDUCE_OBST_MASS
 
 
 !> \brief Deposit particle off-gas onto mesh
@@ -3025,6 +3002,8 @@ SUB_TIMESTEP_LOOP: DO
          ONE_D%PART_MASS(1:ONE_D%N_LPC) = 0._EB
          ONE_D%PART_ENTHALPY(1:ONE_D%N_LPC) = 0._EB
          B1%M_DOT_PART_ACTUAL = 0._EB
+         ! Remove all the mass that is left, with a small excess that covers round-off error
+         IF (PRESENT(WALL_INDEX)) CALL REDUCE_OBST_MASS(WALL_INDEX,1.000001_EB*OBSTRUCTION(OBST_INDEX)%MASS)
          IF (OBST_INDEX > 0) THEN
             IF (OBSTRUCTION(OBST_INDEX)%CONSUMABLE) OBSTRUCTION(OBST_INDEX)%MASS = 0._EB
          ENDIF

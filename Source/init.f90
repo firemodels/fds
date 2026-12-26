@@ -16,7 +16,7 @@ PRIVATE
 PUBLIC INITIALIZE_WALL_ARRAY,INITIALIZE_ATMOSPHERE,INITIALIZE_MESH_VARIABLES_1,INITIALIZE_MESH_VARIABLES_2,&
        INITIALIZE_MESH_VARIABLES_3,INITIALIZE_GLOBAL_VARIABLES,OPEN_AND_CLOSE,INITIAL_NOISE,UVW_INIT,TMP_INIT,SPEC_INIT,&
        INITIALIZE_DEVICES,INITIALIZE_PROFILES,REASSIGN_WALL_CELLS,ADJUST_HT3D_WALL_CELLS,INITIALIZE_HT3D_WALL_CELLS,&
-       FIND_WALL_BACK_INDICES
+       FIND_WALL_BACK_INDICES,UPDATE_OTHER_MESH_FACES
 
 CONTAINS
 
@@ -4539,7 +4539,7 @@ REAL(EB), INTENT(IN) :: T
 REAL(EB) :: TNOW
 INTEGER  :: N,II,JJ,KK,IW,IC,VENT_INDEX,CVENT_INDEX
 INTEGER, INTENT(IN) :: NM
-LOGICAL :: CREATE_OBST,REMOVE_OBST,ACTIVATE_VENT,DEACTIVATE_VENT,ANY_REMOVE_OBST
+LOGICAL :: BURNED_AWAY,CREATE_OBST,REMOVE_OBST,ACTIVATE_VENT,DEACTIVATE_VENT,ANY_REMOVE_OBST
 CHARACTER(12) :: SV_LABEL
 TYPE (VENTS_TYPE), POINTER :: VT
 TYPE (OBSTRUCTION_TYPE), POINTER :: OB
@@ -4563,7 +4563,10 @@ OBST_LOOP: DO N=1,N_OBST
 
    ! Over-ride DEVICE/CONTROL logic
 
-   CREATE_REMOVE_IF:IF (OB%CONSUMABLE .AND. OB%MASS<TWENTY_EPSILON_EB) THEN
+   BURNED_AWAY = OB%CONSUMABLE .AND. OB%MASS<TWENTY_EPSILON_EB
+   IF (OB%FACE_OF_OTHER_MESH .AND. .NOT.OB%HIDDEN) BURNED_AWAY = .FALSE.  ! Removed by UPDATE_OTHER_MESH_FACES
+
+   CREATE_REMOVE_IF:IF (BURNED_AWAY) THEN
       REMOVE_OBST = .TRUE.
    ELSE CREATE_REMOVE_IF
       SET_T_BEGIN_IF: IF (INITIALIZATION_PHASE) THEN
@@ -4714,38 +4717,14 @@ OBST_LOOP: DO N=1,N_OBST
       ENDIF SET_T_BEGIN_IF
    ENDIF CREATE_REMOVE_IF
 
-   ! Declare the obstruction to be hidden or not hidden and create the appropriate label for the .smv file.
+   ! Create or remove the obstruction.
    ! Note that during the initialization of a restarted case, an obstruction that was hidden in the previous run has to be rehidden,
    ! and an obstruction that was not hidden previously may need to be unhidden again. These actions are necessary because the
    ! .restart files are read AFTER the basic set-up is done, in which case that basic set-up may need alteration during the
    ! initialization of a restart case much like it did during the original case.
 
-   SV_LABEL  = 'null'
-
-   IF (CREATE_OBST .AND. (OB%HIDDEN .OR. (RESTART.AND.INITIALIZATION_PHASE))) THEN
-      OB%HIDDEN = .FALSE.
-      SV_LABEL  = 'SHOW_OBST'
-      CALL CREATE_OR_REMOVE_OBST(NM,OB%I1,OB%I2,OB%J1,OB%J2,OB%K1,OB%K2,1,N)
-   ENDIF
-
-   IF (REMOVE_OBST .AND. (.NOT.OB%HIDDEN .OR. (RESTART.AND.INITIALIZATION_PHASE))) THEN
-      OB%HIDDEN = .TRUE.
-      SV_LABEL  = 'HIDE_OBST'
-      CALL CREATE_OR_REMOVE_OBST(NM,OB%I1,OB%I2,OB%J1,OB%J2,OB%K1,OB%K2,0,N)
-   ENDIF
-
-   ! Write a message to the Smokeview .smv file that the obstruction has been created or removed
-
-   IF (SV_LABEL /= 'null') THEN
-      IF (N_STRINGS+2>N_STRINGS_MAX) THEN
-         CALL RE_ALLOCATE_STRINGS(NM)
-         STRING => MESHES(NM)%STRING
-      ENDIF
-      N_STRINGS = N_STRINGS + 1
-      WRITE(STRING(N_STRINGS),'(A,I3)') SV_LABEL,NM
-      N_STRINGS = N_STRINGS + 1
-      WRITE(STRING(N_STRINGS),'(I6,F14.6)') N,T_BEGIN+(T-T_BEGIN)*TIME_SHRINK_FACTOR
-   ENDIF
+   IF (CREATE_OBST .AND. (OB%HIDDEN .OR. (RESTART.AND.INITIALIZATION_PHASE)))      CALL CREATE_OR_REMOVE_OBST(T,NM,1,N)
+   IF (REMOVE_OBST .AND. (.NOT.OB%HIDDEN .OR. (RESTART.AND.INITIALIZATION_PHASE))) CALL CREATE_OR_REMOVE_OBST(T,NM,0,N)
 
    ! If any REMOVE_OBST store
 
@@ -4868,26 +4847,28 @@ T_USED(6) = T_USED(6) + CURRENT_TIME() - TNOW
 END SUBROUTINE OPEN_AND_CLOSE
 
 
-!> Create or remove the obstruction whose NODES (not cells) are given by I1, I2, etc.
+!> \brief Create or remove an obstruction
+!> \param T Current time (s)
 !> \param NM Mesh number
-!> \param I1 Lower x-index of obstruction
-!> \param I2 Upper x-index of obstruction
-!> \param J1 Lower y-index of obstruction
-!> \param J2 Upper y-index of obstruction
-!> \param K1 Lower z-index of obstruction
-!> \param K2 Upper z-index of obstruction
 !> \param CR_INDEX 1 if obstruction is to be created; 0 if removed
 !> \param OBST_INDEX Index of the obstruction
 
-SUBROUTINE CREATE_OR_REMOVE_OBST(NM,I1,I2,J1,J2,K1,K2,CR_INDEX,OBST_INDEX)
+SUBROUTINE CREATE_OR_REMOVE_OBST(T,NM,CR_INDEX,OBST_INDEX)
 
 USE MESH_POINTERS
 USE GEOMETRY_FUNCTIONS, ONLY : BLOCK_CELL
-INTEGER :: I1,I2,J1,J2,K1,K2,I,J,K
+USE MEMORY_FUNCTIONS, ONLY : RE_ALLOCATE_STRINGS
+REAL(EB), INTENT(IN) :: T
 INTEGER, INTENT(IN) :: NM,CR_INDEX,OBST_INDEX
+INTEGER :: I1,I2,J1,J2,K1,K2,I,J,K
 LOGICAL :: CREATE,REMOVE
+CHARACTER(12) :: SV_LABEL
+TYPE (OBSTRUCTION_TYPE), POINTER :: OB
 
 CALL POINT_TO_MESH(NM)
+
+OB => OBSTRUCTION(OBST_INDEX)
+I1 = OB%I1 ; I2 = OB%I2 ; J1 = OB%J1 ; J2 = OB%J2 ; K1 = OB%K1 ; K2 = OB%K2
 
 ! Indicate whether to create or remove the obstruction.
 
@@ -4896,8 +4877,9 @@ REMOVE = .FALSE.
 CREATE = .FALSE.
 IF (CR_INDEX==0) REMOVE = .TRUE.
 IF (CR_INDEX==1) CREATE = .TRUE.
-IF (REMOVE) OBSTRUCTION(OBST_INDEX)%SCHEDULED_FOR_REMOVAL  = .TRUE.
-IF (CREATE) OBSTRUCTION(OBST_INDEX)%SCHEDULED_FOR_CREATION = .TRUE.
+IF (REMOVE) OB%SCHEDULED_FOR_REMOVAL  = .TRUE.
+IF (CREATE) OB%SCHEDULED_FOR_CREATION = .TRUE.
+OB%HIDDEN = REMOVE
 
 ! Blank or unblank cells that make up the OBSTruction
 
@@ -4918,7 +4900,79 @@ DO K=K1+1,K2
    ENDDO
 ENDDO
 
+! Write a message to the Smokeview .smv file that the obstruction has been created or removed
+
+IF (N_STRINGS+2>N_STRINGS_MAX) THEN
+   CALL RE_ALLOCATE_STRINGS(NM)
+   STRING => MESHES(NM)%STRING
+ENDIF
+SV_LABEL = 'HIDE_OBST'
+IF (CREATE) SV_LABEL = 'SHOW_OBST'
+N_STRINGS = N_STRINGS + 1
+WRITE(STRING(N_STRINGS),'(A,I3)') SV_LABEL,NM
+N_STRINGS = N_STRINGS + 1
+WRITE(STRING(N_STRINGS),'(I6,F14.6)') OBST_INDEX,T_BEGIN+(T-T_BEGIN)*TIME_SHRINK_FACTOR
+
 END SUBROUTINE CREATE_OR_REMOVE_OBST
+
+
+!> \brief Find or remove the thin obstructions on a mesh interface whose mass is kept by the neighboring mesh
+!> \param T Current time (s)
+!> \param NM Mesh number
+!> \param FIND Find the obstructions. Otherwise, remove those whose counterpart in the neighboring mesh has been removed.
+!> \details Only one mesh keeps the mass of an obstruction that can burn away and that covers a mesh interface: the mesh with the
+!> solid or, if the obstruction is thin in both meshes, the one with the larger cells or the lower number. This way, the
+!> obstructions of both meshes are removed in the same time step.
+
+SUBROUTINE UPDATE_OTHER_MESH_FACES(T,NM,FIND)
+
+USE MESH_POINTERS
+REAL(EB), INTENT(IN) :: T
+INTEGER, INTENT(IN) :: NM
+LOGICAL, INTENT(IN) :: FIND
+INTEGER :: IW,OBST_INDEX,IIO,JJO,KKO,ICO
+LOGICAL :: FACE_REMOVED,THIN_IN_BOTH
+TYPE (OBSTRUCTION_TYPE), POINTER :: OB
+TYPE (EXTERNAL_WALL_TYPE), POINTER :: EWC
+TYPE (BOUNDARY_COORD_TYPE), POINTER :: BC
+TYPE (MESH_TYPE), POINTER :: MM
+
+CALL POINT_TO_MESH(NM)
+FACE_REMOVED = .FALSE.
+
+DO IW=1,N_EXTERNAL_WALL_CELLS
+   EWC => EXTERNAL_WALL(IW)
+   OBST_INDEX = WALL(IW)%OBST_INDEX
+   OB => OBSTRUCTION(OBST_INDEX)
+   IF (EWC%NOM==0 .OR. .NOT.OB%CONSUMABLE .OR. OB%HIDDEN) CYCLE
+   MM => MESHES(EWC%NOM)
+   BC => BOUNDARY_COORD(WALL(IW)%BC_INDEX)
+   IIO = EWC%IIO_MIN ; JJO = EWC%JJO_MIN ; KKO = EWC%KKO_MIN
+   ICO = MM%CELL_INDEX(IIO,JJO,KKO)
+
+   ! The exterior cell of the other mesh is SOLID as long as its side of the interface is closed
+
+   SELECT CASE(ABS(BC%IOR))
+      CASE(1) ; IIO = IIO + SIGN(1,BC%IOR)
+      CASE(2) ; JJO = JJO + SIGN(1,BC%IOR)
+      CASE(3) ; KKO = KKO + SIGN(1,BC%IOR)
+   END SELECT
+   THIN_IN_BOTH = MM%CELL(MM%CELL_INDEX(IIO,JJO,KKO))%SOLID .AND. .NOT.MM%CELL(ICO)%SOLID .AND. &
+                  .NOT.CELL(CELL_INDEX(BC%IIG,BC%JJG,BC%KKG))%SOLID
+
+   IF (FIND) THEN
+      IF (MM%CELL(ICO)%SOLID) OB%FACE_OF_OTHER_MESH = MM%OBSTRUCTION(MM%CELL(ICO)%OBST_INDEX)%CONSUMABLE
+      IF (THIN_IN_BOTH)       OB%FACE_OF_OTHER_MESH = EWC%AREA_RATIO<0.99_EB .OR. (EWC%NIC==1 .AND. EWC%NOM<NM)
+   ELSEIF (OB%FACE_OF_OTHER_MESH .AND. .NOT.MM%CELL(ICO)%SOLID .AND. .NOT.THIN_IN_BOTH) THEN
+      OB%MASS = 0._EB
+      CALL CREATE_OR_REMOVE_OBST(T,NM,0,OBST_INDEX)
+      FACE_REMOVED = .TRUE.
+   ENDIF
+ENDDO
+
+IF (FACE_REMOVED) CALL REASSIGN_WALL_CELLS(T,NM)
+
+END SUBROUTINE UPDATE_OTHER_MESH_FACES
 
 
 !> \brief Re-assign wall boundaries after create or removal of obstructions
