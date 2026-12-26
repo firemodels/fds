@@ -4035,6 +4035,10 @@ FIND_BACK_WALL_CELL: DO  ! Look for the back wall cell; that is, the wall cell o
             CASE(2) ; IF (OB%J1==OB%J2) THICKNESS = OB%Y2 - OB%Y1
             CASE(3) ; IF (OB%K1==OB%K2) THICKNESS = OB%Z2 - OB%Z1
          END SELECT
+
+         ! If a mesh boundary divides the thin obstruction, its 1-D solid still has the full user-specified thickness
+
+         IF (SF%HT_DIM==1 .AND. THICKNESS>TWENTY_EPSILON_EB) THICKNESS = OB%UNDIVIDED_INPUT_LENGTH(ABS(BC%IOR))
       ENDIF
 
       IF (OBST_INDEX>0) THEN
