@@ -417,15 +417,19 @@ IF (RESTART) THEN
    DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       CALL READ_RESTART(T,DT,NM)
    ENDDO
-   ! The CELL info of neighboring meshes and CONNECTED_ZONES are not saved. The flag forces the latter to be rebuilt below.
-   CALL EXCHANGE_GEOMETRY_INFO
-   OBST_CREATED_OR_REMOVED = .TRUE.
    IF (ABS(T-T_END)<TWENTY_EPSILON_EB) THEN
       STOP_STATUS = SETUP_STOP
       IF (MY_RANK==0) WRITE(LU_ERR,*) 'ERROR(1051): RESTART initial time equals T_END.'
    ENDIF
-   IF (CC_IBM) CALL INIT_CUTCELL_DATA(T,DT,FIRST_CALL=.FALSE.)  ! Init centroid data (rho,zz) on cut-cells and cut-faces.
    CALL STOP_CHECK(1)
+   ! The CELL info and back-wall data of neighboring meshes and CONNECTED_ZONES are not saved.
+   CALL EXCHANGE_GEOMETRY_INFO
+   IF (LEVEL_SET_MODE/=1) CALL MESH_EXCHANGE(67)
+   OBST_CREATED_OR_REMOVED = .TRUE.
+   IF (CC_IBM) THEN
+      CALL INIT_CUTCELL_DATA(T,DT,FIRST_CALL=.FALSE.)  ! Init centroid data (rho,zz) on cut-cells and cut-faces.
+      CALL STOP_CHECK(1)
+   ENDIF
 ENDIF
 
 ! Initialize output clocks
