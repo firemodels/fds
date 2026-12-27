@@ -1483,8 +1483,6 @@ END TYPE CC_CV_TYPE
 TYPE CC_FACE_TYPE
    INTEGER :: N = 0
    INTEGER :: N_INT = 0 !< Last interior row. The tail is guard and orphan cut faces, then seam RC faces, then regular faces.
-   INTEGER :: SEAM_RC_LO = 0 !< First seam RC tail row, else 0.
-   INTEGER :: SEAM_RC_HI = 0 !< Last seam RC tail row, else 0.
    ! --- CV topology ---
    INTEGER,  ALLOCATABLE, DIMENSION(:)   :: OWNER_CV_NM !< (1:N) mesh owning OWNER_CV.
    INTEGER,  ALLOCATABLE, DIMENSION(:)   :: OWNER_CV    !< (1:N) owner CV index; normal points owner->neighbor.
