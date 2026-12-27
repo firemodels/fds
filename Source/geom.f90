@@ -18444,7 +18444,7 @@ STOP_STATUS = SETUP_STOP
 END SUBROUTINE CC_GRID_CHECK_CV_LINK_FRACTION
 
 SUBROUTINE CC_GRID_FLAG_OPEN_CVS(CV_OPEN)
-! CV_OPEN(ICV,NM) is true when CV ICV of mesh NM has an outer face that is not on a solid. The outer faces of a CV can
+! CV_OPEN(ICV,NM) is true when CV ICV of mesh NM has an outer face across which it can merge. The outer faces of a CV can
 ! lie in several meshes: each mesh reports its own faces to the mesh that owns the CV.
 LOGICAL, ALLOCATABLE, INTENT(OUT) :: CV_OPEN(:,:)
 INTEGER :: NM,NMO,IF_,IW,I,N,NS,NR
@@ -18467,7 +18467,9 @@ DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       IF (M%FV%FACE%ROLE(IF_)==CC_FACE_ROLE_INTERNAL .OR. M%FV%FACE%KIND(IF_)==CC_FACE_KIND_WALL) CYCLE
       IW = M%FV%FACE%IWC(IF_)
       IF (IW>0) THEN
-         IF (ANY(M%WALL(IW)%BOUNDARY_TYPE==(/SOLID_BOUNDARY,NULL_BOUNDARY,MIRROR_BOUNDARY/))) CYCLE
+         ! At the side of a mesh a CV can merge only if one cell of equal area lies behind it
+         IF (M%WALL(IW)%BOUNDARY_TYPE/=INTERPOLATED_BOUNDARY) CYCLE
+         IF (.NOT.CC_GRID_WALL_CONFORMS(NM,IW)) CYCLE
       ENDIF
       IF (M%FV%FACE%NBR_CV(IF_)>0 .AND. M%FV%FACE%NBR_CV_NM(IF_)==NM) CV_OPEN(M%FV%FACE%NBR_CV(IF_),NM) = .TRUE.
       NMO = M%FV%FACE%OWNER_CV_NM(IF_)
