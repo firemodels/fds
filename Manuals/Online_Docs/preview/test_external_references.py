@@ -106,7 +106,7 @@ class ExternalReferenceTests(unittest.TestCase):
             (manuals / 'Bibliography/commoncommands.tex').write_text('')
             pdf = root / 'figure.pdf'
             pdf.write_bytes(b'PDF fixture')
-            cache = root / 'output/figure-cache-v1'
+            cache = root / 'output' / full.FIGURE_CACHE
             cache.mkdir(parents=True)
             stem = 'figure-' + full.reader.sha(pdf)[:12]
             for ext in ['.png', '.svg']:

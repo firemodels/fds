@@ -90,12 +90,14 @@ Validation's uncaptioned histogram gallery uses source-name labels for navigatio
 These labels do not describe the data: the accessibility audit explicitly flags
 each panel for a supplemental description and does not certify conformance.
 
-Converted figures are retained in each manual's `figure-cache-v1` directory,
+Converted figures are retained in each manual's `figure-cache-v2` directory,
 keyed by source content. Rebuild progress marks reused figures as `(cached)`.
 Existing successful conversions can seed this cache automatically. This avoids
 repeating figure conversion when only text changes. `--reuse-conversion` goes
 further and skips TeX entirely, but requires unchanged conversion inputs,
 including external reference metadata and PDFs. These caches are build products.
+
+PDF figure labels use positioned SVG text with system serif, sans-serif, and monospace fonts. The converter preserves text size, placement, weight, and italic styling without embedding font files. Symbols with nonstandard character mappings remain vector artwork. PyMuPDF converts the existing PDF figures; Poppler supplies the raster and EPS staging inputs.
 
 Separate manual outputs can be built independently; never share an `--output`
 directory between manuals. GitHub Actions integration is a subsequent step.

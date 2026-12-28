@@ -23,6 +23,7 @@ pillow
 
 # Online manuals: HTML conversion and reader
 lxml==6.1.1
+PyMuPDF>=1.26.5,<1.27
 
 # Online-manual accessibility audit (axe-core is bundled by the adapter).
 # Playwright constrains the compatible versions of these runtime dependencies.
