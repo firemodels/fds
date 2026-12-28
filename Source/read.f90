@@ -12155,7 +12155,7 @@ REAL(EB) :: SPREAD_RATE,TRANSPARENCY,XYZ(3),TMP_EXTERIOR,DYNAMIC_PRESSURE,XB_USE
 CHARACTER(LABEL_LENGTH) :: ID,DEVC_ID,CTRL_ID,SURF_ID,PRESSURE_RAMP,TMP_EXTERIOR_RAMP,MULT_ID,OBST_ID
 CHARACTER(25) :: COLOR
 TYPE(MULTIPLIER_TYPE), POINTER :: MR
-LOGICAL :: REJECT_VENT,OUTLINE,GEOM,AREA_ADJUST,BLOCKED
+LOGICAL :: REJECT_VENT,OUTLINE,GEOM,AREA_ADJUST,BLOCKED,PERIODIC_VENT
 TYPE IMPLICIT_VENT_TYPE
    REAL(EB) :: XB(6)
    INTEGER, DIMENSION(3) :: RGB=-1
@@ -12199,6 +12199,8 @@ MESH_LOOP_1: DO NM=1,NMESHES
    N_TOTAL          = 0  ! Counter of all VENTs, both explicit and implicit
    N_EXPLICIT       = 0  ! Counter of explicitly declared VENTs
    N_VENT_TOTAL     = 0  ! Total number of all vents throughout the whole domain
+   ! A mesh off the axis has one implicit VENT less, but the VENTs of the input file have the same index in all meshes
+   IF (CYLINDRICAL) N_VENT_TOTAL = 3 - N_IMPLICIT_VENTS
    N_ORIGINAL_VENTS = 0  ! Number of specified vents for use with Smokeview and HVAC drawing
 
    REWIND(LU_INPUT) ; INPUT_FILE_LINE_NUMBER = 0
@@ -12423,10 +12425,13 @@ MESH_LOOP_1: DO NM=1,NMESHES
                   IF (K1>KBAR .OR. K2<0)   REJECT_VENT=.TRUE.
                ENDIF
 
-               ! Look for vents that are completely blocked by non-removable obstructions
+               ! Look for vents that are completely blocked by non-removable obstructions. A PERIODIC vent stays, because the
+               ! mesh on the other side of the domain exchanges data with this one.
+
+               PERIODIC_VENT = SURF_ID=='PERIODIC' .OR. SURF_ID=='PERIODIC FLOW ONLY'
 
                IF (I1==I2 .AND. (I1==0 .OR. I2==IBAR)) THEN
-                  BLOCKED = .TRUE.
+                  BLOCKED = .NOT.PERIODIC_VENT
                   DO K=K1+1,K2
                      DO J=J1+1,J2
                         IC = CELL_INDEX(I1+1,J,K)
@@ -12438,7 +12443,7 @@ MESH_LOOP_1: DO NM=1,NMESHES
                   IF (BLOCKED) REJECT_VENT = .TRUE.
                ENDIF
                IF (J1==J2 .AND. (J1==0 .OR. J2==JBAR)) THEN
-                  BLOCKED = .TRUE.
+                  BLOCKED = .NOT.PERIODIC_VENT
                   DO K=K1+1,K2
                      DO I=I1+1,I2
                         IC = CELL_INDEX(I,J1+1,K)
@@ -12450,7 +12455,7 @@ MESH_LOOP_1: DO NM=1,NMESHES
                   IF (BLOCKED) REJECT_VENT = .TRUE.
                ENDIF
                IF (K1==K2 .AND. (K1==0 .OR. K2==KBAR)) THEN
-                  BLOCKED = .TRUE.
+                  BLOCKED = .NOT.PERIODIC_VENT
                   DO J=J1+1,J2
                      DO I=I1+1,I2
                         IC = CELL_INDEX(I,J,K1+1)
