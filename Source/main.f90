@@ -553,12 +553,14 @@ ENDIF
 
 IF (.NOT.RESTART) CALL CREATE_OR_REMOVE_OBSTRUCTIONS
 
-! Compute divergence just in case the flow field is not initialized to ambient
+! Compute divergence just in case the flow field is not initialized to ambient. The normal velocity of the
+! external walls starts from this field.
 
 CALL INITIALIZE_DIVERGENCE_INTEGRALS
 CALL BEGIN_FV_L2_ROWS(CC_FV_L2_THERMO)
 
 DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
+   IF (.NOT.RESTART .AND. .NOT.SOLID_PHASE_ONLY) CALL INIT_NORMAL_VELOCITY(NM,MESHES(NM)%N_EXTERNAL_WALL_CELLS)
    CALL DIVERGENCE_PART_1(T_BEGIN,DT,NM)
 ENDDO
 
