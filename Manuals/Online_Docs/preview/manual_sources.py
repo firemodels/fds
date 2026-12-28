@@ -32,6 +32,17 @@ def alphabetic(index):
     return result
 
 
+def graphic_file(path):
+    """Resolve a graphic as TeX Live does: exact name first, then a unique case-insensitive match."""
+    if path.is_file():
+        return path
+    if not path.parent.is_dir():
+        return None
+    name = path.name.lower()
+    matches = [entry for entry in path.parent.iterdir() if entry.name.lower() == name and entry.is_file()]
+    return matches[0] if len(matches) == 1 else None
+
+
 def inventory(manual, manuals_root):
     guide = manuals_root / manual.directory
     common = uncomment((manuals_root / 'Bibliography/commoncommands.tex').read_text())
@@ -138,7 +149,7 @@ def inventory(manual, manuals_root):
                 continue
             path = (guide / reference).resolve()
             candidates = [path] if path.suffix else [path.with_suffix(ext) for ext in ('.pdf', '.png', '.jpg', '.jpeg', '.eps')]
-            found = next((candidate for candidate in candidates if candidate.is_file()), None)
+            found = next(filter(None, map(graphic_file, candidates)), None)
             if found is None:
                 missing.append('Figure: ' + reference)
             elif found.suffix.lower() == '.eps':
