@@ -30290,8 +30290,9 @@ REAL(EB), ALLOCATABLE, DIMENSION(:)   :: LEN_SEG
 REAL(EB), ALLOCATABLE, DIMENSION(:,:) :: N
 INTEGER,  ALLOCATABLE, DIMENSION(:,:) :: SEG_CELL2
 LOGICAL :: SEG_FLAG(1:MAX_CELL_POLYLINES), FOUND_ISEG1, IS_SOLID, TWOTRI
-INTEGER :: ILO, IHI, NSGP, LEFT_SEGS, COUNTEXT, COUNT, BOD, TRI, ISEG, ISEG1, IPOLY, XAXIS, IFACE
+INTEGER :: ILO, IHI, NSGP, LEFT_SEGS, COUNTEXT, COUNT, BOD, TRI, ISEG, ISEG1, ISEG2, IPOLY, XAXIS, IFACE, IX, ITRI
 INTEGER :: CONN(1:3),CONN2(1:6)
+REAL(EB) :: DIST, DIST_MIN
 
 ALLOCATE(LEN_SEG(1:3*NSEG));                                   LEN_SEG = 0._EB
 ALLOCATE(N(IAXIS:KAXIS,1:3*NSEG));                                   N = 0._EB
@@ -30374,14 +30375,18 @@ DO IPOLY=1,NPOLY
               ENDIF
            ENDIF
            IF ( (COUNTEXT/=1) .AND. (TRI==0) ) THEN
-              ! Define TRI as the longest seg one:
-              IF ( LEN_SEG(ISEG) >= LEN_SEG(ISEG1) ) THEN
-                 TRI = SEG_CELL2(4,ISEG)
-                 BOD = SEG_CELL2(6,ISEG)
-              ELSE
-                 TRI = SEG_CELL2(4,ISEG1)
-                 BOD = SEG_CELL2(6,ISEG1)
-              ENDIF
+              ! Of the triangles of both segments take the nearest one, the longest seg first:
+              CONN(1:3) = (/ SEG_CELL2(1:2,ISEG), SEG_CELL2(2,ISEG1) /)
+              DIST_MIN  = HUGE(DIST_MIN)
+              DO IX=1,2
+                 ISEG2 = MERGE(ISEG,ISEG1,(IX==1) .EQV. (LEN_SEG(ISEG)>=LEN_SEG(ISEG1)))
+                 DO ITRI=4,5
+                    IF (SEG_CELL2(6,ISEG2)<1 .OR. SEG_CELL2(ITRI,ISEG2)<1) CYCLE
+                    DIST = EAR_TRIANGLE_DISTANCE(XYZVERT,CONN,SEG_CELL2(6,ISEG2),SEG_CELL2(ITRI,ISEG2))
+                    IF (DIST>=DIST_MIN) CYCLE
+                    DIST_MIN = DIST; TRI = SEG_CELL2(ITRI,ISEG2); BOD = SEG_CELL2(6,ISEG2)
+                 ENDDO
+              ENDDO
            ENDIF
 
            IF ( BOD<1 .OR. TRI<1 ) THEN
@@ -30441,6 +30446,43 @@ ENDDO
 
 RETURN
 END SUBROUTINE EAR_CLIP_CFACES
+
+! ------------------------ EAR_TRIANGLE_DISTANCE --------------------------------
+
+REAL(EB) FUNCTION EAR_TRIANGLE_DISTANCE(XYZVERT,CONN,IBOD,ITRI)
+
+USE MATH_FUNCTIONS, ONLY: CROSS_PRODUCT
+
+! Largest of four distances to triangle ITRI of geometry IBOD: nodes CONN to its plane, and their centroid to the triangle
+! itself, which tells apart two triangles in one plane.
+
+REAL(EB), INTENT(IN) :: XYZVERT(IAXIS:KAXIS,1:CC_MAXVERTS_FACE)
+INTEGER, INTENT(IN)  :: CONN(1:3),IBOD,ITRI
+REAL(EB) :: V(IAXIS:KAXIS,1:4),NV(IAXIS:KAXIS),XCEN(IAXIS:KAXIS),E(IAXIS:KAXIS),D(IAXIS:KAXIS),ED(IAXIS:KAXIS),EDGE_DIST
+INTEGER :: IV,INOD
+LOGICAL :: INSIDE
+
+DO IV=1,3
+   INOD    = GEOMETRY(IBOD)%FACES(NODS_WSEL*(ITRI-1)+IV)
+   V(:,IV) = GEOMETRY(IBOD)%VERTS(MAX_DIM*(INOD-1)+1:MAX_DIM*INOD)
+ENDDO
+V(:,4) = V(:,1)
+NV     = GEOMETRY(IBOD)%FACES_NORMAL(IAXIS:KAXIS,ITRI)
+XCEN   = (XYZVERT(:,CONN(1))+XYZVERT(:,CONN(2))+XYZVERT(:,CONN(3)))/3._EB
+INSIDE    = .TRUE.
+EDGE_DIST = HUGE(EDGE_DIST)
+EAR_TRIANGLE_DISTANCE = 0._EB
+DO IV=1,3
+   EAR_TRIANGLE_DISTANCE = MAX(EAR_TRIANGLE_DISTANCE,ABS(DOT_PRODUCT(NV,XYZVERT(:,CONN(IV))-V(:,1))))
+   E = V(:,IV+1)-V(:,IV)
+   D = XCEN-V(:,IV)
+   CALL CROSS_PRODUCT(ED,E,D)
+   IF (DOT_PRODUCT(NV,ED)<0._EB) INSIDE = .FALSE.
+   EDGE_DIST = MIN(EDGE_DIST,NORM2(D-MIN(1._EB,MAX(0._EB,DOT_PRODUCT(D,E)/DOT_PRODUCT(E,E)))*E))
+ENDDO
+IF (.NOT.INSIDE) EAR_TRIANGLE_DISTANCE = MAX(EAR_TRIANGLE_DISTANCE,EDGE_DIST)
+
+END FUNCTION EAR_TRIANGLE_DISTANCE
 
 ! ----------------------- GET_CARTCELL_CUTCELLS ---------------------------------
 
