@@ -12284,11 +12284,10 @@ MESH_LOOP_2 : DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
             ! so we test using the Mesh center relative locations.
             IF (WC%BOUNDARY_TYPE==INTERPOLATED_BOUNDARY .AND. NMICC > 0 .AND. ALL_REMOTE_IDCC_UNDEFINED) THEN
                IF (CC_GRID_IS_PERIODIC_INTERFACE_WALL(NM,NOM,IOR)) THEN
-                  MESHES(NM)%CCVAR(II,JJ,KK,CC_IDCC) = 0 ! Set NMICC = 0.
-                  IF(HAS_REMOTE_SOLID) THEN
-                     MESHES(NM)%CCVAR(II,JJ,KK,CC_CGSC)=CC_SOLID ! set to Solid.
-                     CYCLE EXTERNAL_WALL_LOOP_2
-                  ENDIF
+                  ! The remote cells have no cut-cell: the guard cell takes their type.
+                  MESHES(NM)%CCVAR(II,JJ,KK,CC_IDCC) = 0
+                  MESHES(NM)%CCVAR(II,JJ,KK,CC_CGSC) = MERGE(CC_SOLID,CC_GASPHASE,HAS_REMOTE_SOLID)
+                  CYCLE EXTERNAL_WALL_LOOP_2
                ENDIF
             ENDIF
 
