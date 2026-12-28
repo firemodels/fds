@@ -12244,7 +12244,7 @@ MESH_LOOP_1: DO NM=1,NMESHES
       ! Simple error flagging
 
       IF (SURF_ID=='HVAC' .AND. MULT_ID/='null') THEN
-         WRITE(MESSAGE,'(2A)') 'ERROR(801): VENT ',TRIM(ID),' cannot use MULT_ID because it involves HVAC.'
+         WRITE(MESSAGE,'(3A)') 'ERROR(801): VENT ',TRIM(ID),' cannot use MULT_ID because it involves HVAC.'
          CALL SHUTDOWN(MESSAGE,PROCESS_0_ONLY=.FALSE.) ; RETURN
       ENDIF
       IF (SURF_ID=='HVAC' .AND. ID=='null') THEN
