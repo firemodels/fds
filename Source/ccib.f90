@@ -26,9 +26,9 @@ USE COMPLEX_GEOMETRY_GRID, ONLY: BLOCKED_VEL_FACTOR,DELTA_INT,DELTA_VERT,DIST_TH
      N_INT_CVARS,N_INT_CCVARS,N_REG_CUTFACES_PROC,N_LINK_ATTMP_F,GLOBAL_DELTA_CELL,GLOBAL_DELTA_EDGE, &
      GLOBAL_DELTA_FACE,SET_CVS_3D,BLOCK_CC_SOLID_EXTWALLCELLS,INIT_CFACE_CELL,GET_REGULAR_CUT_EDGES_BC, &
      GET_SOLID_CUTCELL_EDGES_BC,GET_BACK_CFACE_INDEX,CC_CV_GET_SOLVER_KEY,CC_CV_CELL_IS_CV_MASTER, &
-     CC_GRID_SET_CV_CANON_XYZ_TOL,CC_GRID_WALL_IS_THIN_BARRIER,CC_GRID_APPEND_REGFACE_TAIL, &
+     CC_GRID_SET_CV_CANON_XYZ_TOL,CC_GRID_WALL_CONFORMS,CC_GRID_WALL_IS_THIN_BARRIER,CC_GRID_APPEND_REGFACE_TAIL, &
      CC_GRID_APPEND_SEAM_RCFACE,CC_GRID_SEAM_EXCHANGE,CC_GRID_CARTESIAN_HOST_IS_SOLID, &
-     CC_GRID_GET_CARTESIAN_FACE_WALL,CC_FV_GCELL_HALO_LAYERS
+     CC_GRID_GET_CARTESIAN_FACE_WALL,CC_GRID_PERIODIC_SHIFT,CC_FV_GCELL_HALO_LAYERS
 USE PRECISION_PARAMETERS
 USE GLOBAL_CONSTANTS
 USE MESH_POINTERS
@@ -9684,6 +9684,8 @@ IF (IS_CUT) THEN
       CALL ADD_CC_THERMODYNAMIC_VALUE(ICC,JCC,CC_FV_ADVECT_ENTHALPY,1,VAL)
    ENDIF
 ELSE
+   ! A regular cell without a scalar row keeps the divergence of DIVERGENCE_PART_1.
+   IF (CCVAR(I,J,K,CC_UNKZ)<=0) RETURN
    IF (FOR_ZZ) THEN
       U_DOT_DEL_RHO_Z_VOL(I,J,K)=U_DOT_DEL_RHO_Z_VOL(I,J,K)+VAL
    ELSE
@@ -22307,7 +22309,7 @@ REAL(EB), ALLOCATABLE,DIMENSION(:)   :: FACE_AREA,FACEARAUX
 ! 8 piece 1 of the same cut face. GR: 5:7 centroid of piece 1 or of the Cartesian face, not rounded, 8 area, 9 slot
 ! area. REC: this process's records (see ADD_LINK_REC).
 INTEGER, PARAMETER :: NFR=11
-REAL(EB), PARAMETER :: KEY_TOL=1.E-3_EB ! Micrometres. Two meshes compute the centroid of a face they share within it.
+REAL(EB), PARAMETER :: KEY_TOL=1._EB ! Micrometres. Two meshes compute the centroid of a face they share within it.
 INTEGER, ALLOCATABLE, DIMENSION(:,:) :: GI
 REAL(EB), ALLOCATABLE, DIMENSION(:,:) :: GR,REC
 
@@ -22530,23 +22532,24 @@ IF (IDX>=ILO .AND. IDX<=IHI) THEN
    RETURN
 ENDIF
 IF (IDX/=0 .AND. IDX/=IHI+1) RETURN
-IF (II<1 .OR. II>M%IBAR) RETURN
-IF (JJ<1 .OR. JJ>M%JBAR) RETURN
-IF (KK<1 .OR. KK>M%KBAR) RETURN
+! The wall is that of the cell below the face, or above it for a face on the low side of the mesh.
+IJK = (/II,JJ,KK/)
+IJK(X1AXIS) = MAX(1,IJK(X1AXIS))
+IF (ANY(IJK<1) .OR. ANY(IJK>(/M%IBAR,M%JBAR,M%KBAR/))) RETURN
 IF (IDX==0) THEN
    IOR = -AX
 ELSE
    IOR = AX
 ENDIF
-IC = M%CELL_INDEX(II,JJ,KK)
+IC = M%CELL_INDEX(IJK(IAXIS),IJK(JAXIS),IJK(KAXIS))
 IF (IC<1) RETURN
 IW = M%CELL(IC)%WALL_INDEX(IOR)
 IF (IW<1) RETURN
 IF (IW>M%N_EXTERNAL_WALL_CELLS) RETURN
 IF (M%WALL(IW)%BOUNDARY_TYPE/=INTERPOLATED_BOUNDARY) RETURN
-IF (M%EXTERNAL_WALL(IW)%NIC/=1) RETURN
-IF (ABS(M%EXTERNAL_WALL(IW)%AREA_RATIO-1._EB)>1.E-10_EB) RETURN
-L2_NBR_SKIP = .FALSE.
+! A 'PERIODIC FLOW ONLY' side does not make the domain periodic: no link across it.
+IF (M%WALL(IW)%SURF_INDEX==PERIODIC_FLOW_ONLY_SURF_INDEX) RETURN
+L2_NBR_SKIP = .NOT.CC_GRID_WALL_CONFORMS(NM,IW)
 END FUNCTION L2_NBR_SKIP
 
 SUBROUTINE LINK_FACES_TO_NEIGHBORS
@@ -22881,14 +22884,17 @@ LOGICAL FUNCTION L2_TARGET_IN_OBST(IC)
 ! True when candidate IC of FACE_LIST lies in or on an OBST, thick or thin: no gas piece is linked to it.
 INTEGER, INTENT(IN) :: IC
 INTEGER :: S,NOM,IJK(IAXIS:KAXIS),IJKO(IAXIS:KAXIS)
+REAL(EB) :: XT(IAXIS:KAXIS)
 L2_TARGET_IN_OBST = .FALSE.
 IJK = FACE_LIST(2:4,IC)
 DO S=LOW_IND,HIGH_IND
    NOM = NM
    IJKO = IJK
    ! A cell past the mesh edge is looked up in the mesh that holds it.
-   IF (ANY(IJK<1) .OR. ANY(IJK>(/M%IBAR,M%JBAR,M%KBAR/))) CALL SEARCH_OTHER_MESHES(M%XC(IJK(IAXIS)), &
-      M%YC(IJK(JAXIS)),M%ZC(IJK(KAXIS)),NOM,IJKO(IAXIS),IJKO(JAXIS),IJKO(KAXIS))
+   IF (ANY(IJK<1) .OR. ANY(IJK>(/M%IBAR,M%JBAR,M%KBAR/))) THEN
+      XT = (/M%XC(IJK(IAXIS)),M%YC(IJK(JAXIS)),M%ZC(IJK(KAXIS))/)+L2_PERIOD_SHIFT(IJK)
+      CALL SEARCH_OTHER_MESHES(XT(IAXIS),XT(JAXIS),XT(KAXIS),NOM,IJKO(IAXIS),IJKO(JAXIS),IJKO(KAXIS))
+   ENDIF
    IF (NOM>0) THEN
       IF (CC_GRID_CARTESIAN_HOST_IS_SOLID(NOM,IJKO(IAXIS),IJKO(JAXIS),IJKO(KAXIS))) L2_TARGET_IN_OBST = .TRUE.
       ! A wall cell on the face between two gas cells is on a thin OBST.
@@ -22898,6 +22904,15 @@ DO S=LOW_IND,HIGH_IND
    IJK(X1AXIS) = IJK(X1AXIS)+1
 ENDDO
 END FUNCTION L2_TARGET_IN_OBST
+
+FUNCTION L2_PERIOD_SHIFT(IJK) RESULT(SH)
+! The whole periods of the domain that bring the center of cell IJK of mesh M into the domain; 0 for a cell inside it.
+INTEGER, INTENT(IN) :: IJK(IAXIS:KAXIS)
+REAL(EB) :: SH(IAXIS:KAXIS),XT(IAXIS:KAXIS),XMID(IAXIS:KAXIS)
+XT = (/M%XC(IJK(IAXIS)),M%YC(IJK(JAXIS)),M%ZC(IJK(KAXIS))/)
+XMID = 0.5_EB*(/XS_MIN+XF_MAX,YS_MIN+YF_MAX,ZS_MIN+ZF_MAX/)
+SH = CC_GRID_PERIODIC_SHIFT(XT,XMID)
+END FUNCTION L2_PERIOD_SHIFT
 
 SUBROUTINE FORCE_UNLINKED_FACES
 ! A piece still unlinked records its neighbour along its normal on each side the mesh holds: a cut face, else a gas
@@ -22935,10 +22950,11 @@ END SUBROUTINE FORCE_UNLINKED_FACES
 
 SUBROUTINE ADD_LINK_REC(SIDE,IC)
 ! Record of piece (ICF,JCF): 1:4 its key in the list, 5 side (0 pick, 1 low, 2 high), 6 mesh, 7 target type
-! (candidate IC), 8:10 target centroid, not rounded, 11 target slot area.
+! (candidate IC), 8:10 target centroid, not rounded, 11 target slot area. A target past a periodic side has the
+! centroid of the same face at the other side; a face on a periodic side itself is in the list once for each side.
 INTEGER, INTENT(IN) :: SIDE,IC
 INTEGER :: G
-REAL(EB) :: KP(4),K4(4)
+REAL(EB) :: KP(4),K4(4),SH(IAXIS:KAXIS)
 IF (NREC==SIZE(REC,2)) CALL LGROW(REC)
 NREC = NREC+1
 KP = PIECE_KEY(CF,JCF)
@@ -22946,6 +22962,9 @@ G = L2G_FIND(KP)
 KP = ANINT(KP)
 IF (G>0) KP = GR(1:4,G)
 K4 = TARGET_KEY(IC)
+SH = L2_PERIOD_SHIFT(FACE_LIST(2:4,IC))
+SH(X1AXIS) = 0._EB
+K4(2:4) = K4(2:4)+SH*1.E6_EB
 REC(:,NREC) = (/KP,REAL(SIDE,EB),REAL(NM,EB),REAL(FACE_LIST(1,IC),EB),K4(2:4), &
                 SLOT_ACRT(FACE_LIST(2,IC),FACE_LIST(3,IC),FACE_LIST(4,IC),X1AXIS)/)
 END SUBROUTINE ADD_LINK_REC
@@ -23284,19 +23303,19 @@ CALL MPI_ALLGATHERV(SR,NF*NS,MPI_DOUBLE_PRECISION,RA,CNT,DSP,MPI_DOUBLE_PRECISIO
 END SUBROUTINE L2G_GATHER
 
 INTEGER FUNCTION L2G_FIND(K4)
-! List index of the face with axis and centroid K4, 0 if absent. Round-off decides how a coordinate halfway between two
-! whole micrometres is rounded, so such a coordinate is looked up both ways.
+! List index of the face with axis and centroid K4, 0 if absent. Two meshes can round the centroid of one face to neighbouring
+! whole micrometres, so the nearest is looked up first, then the ones around it.
 REAL(EB), INTENT(IN) :: K4(4)
 INTEGER :: DI,DJ,DK
-REAL(EB) :: KL(4),KH(4),KEY(4)
-KL = ANINT(K4-KEY_TOL)
-KH = ANINT(K4+KEY_TOL)
-DO DK=0,NINT(KH(4)-KL(4))
-   DO DJ=0,NINT(KH(3)-KL(3))
-      DO DI=0,NINT(KH(2)-KL(2))
-         KEY = KL+REAL((/0,DI,DJ,DK/),EB)
-         L2G_FIND = L2G_FIND_KEY(KEY)
+REAL(EB) :: KEY(4)
+KEY = ANINT(K4)
+L2G_FIND = L2G_FIND_KEY(KEY)
+DO DK=-1,1
+   DO DJ=-1,1
+      DO DI=-1,1
          IF (L2G_FIND>0) RETURN
+         KEY = ANINT(K4)+KEY_TOL*REAL((/0,DI,DJ,DK/),EB)
+         L2G_FIND = L2G_FIND_KEY(KEY)
       ENDDO
    ENDDO
 ENDDO
