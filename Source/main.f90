@@ -425,15 +425,19 @@ IF (RESTART) THEN
    DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
       CALL READ_RESTART(T,DT,NM)
    ENDDO
-   ! The CELL info of neighboring meshes and CONNECTED_ZONES are not saved. The flag forces the latter to be rebuilt below.
-   CALL EXCHANGE_GEOMETRY_INFO
-   OBST_CREATED_OR_REMOVED = .TRUE.
    IF (ABS(T-T_END)<TWENTY_EPSILON_EB) THEN
       STOP_STATUS = SETUP_STOP
       IF (MY_RANK==0) WRITE(LU_ERR,*) 'ERROR(1051): RESTART initial time equals T_END.'
    ENDIF
-   IF (CC_IBM) CALL INIT_CUTCELL_DATA(T,DT,FIRST_CALL=.FALSE.)  ! Init centroid data (rho,zz) on cut-cells and cut-faces.
    CALL STOP_CHECK(1)
+   ! The CELL info and back-wall data of neighboring meshes and CONNECTED_ZONES are not saved.
+   CALL EXCHANGE_GEOMETRY_INFO
+   IF (LEVEL_SET_MODE/=1) CALL MESH_EXCHANGE(67)
+   OBST_CREATED_OR_REMOVED = .TRUE.
+   IF (CC_IBM) THEN
+      CALL INIT_CUTCELL_DATA(T,DT,FIRST_CALL=.FALSE.)  ! Init centroid data (rho,zz) on cut-cells and cut-faces.
+      CALL STOP_CHECK(1)
+   ENDIF
 ENDIF
 
 ! Initialize output clocks
@@ -553,12 +557,14 @@ ENDIF
 
 IF (.NOT.RESTART) CALL CREATE_OR_REMOVE_OBSTRUCTIONS
 
-! Compute divergence just in case the flow field is not initialized to ambient
+! Compute divergence just in case the flow field is not initialized to ambient. The normal velocity of the
+! external walls starts from this field.
 
 CALL INITIALIZE_DIVERGENCE_INTEGRALS
 CALL BEGIN_FV_L2_ROWS(CC_FV_L2_THERMO)
 
 DO NM=LOWER_MESH_INDEX,UPPER_MESH_INDEX
+   IF (.NOT.RESTART .AND. .NOT.SOLID_PHASE_ONLY) CALL INIT_NORMAL_VELOCITY(NM,MESHES(NM)%N_EXTERNAL_WALL_CELLS)
    CALL DIVERGENCE_PART_1(T_BEGIN,DT,NM)
 ENDDO
 

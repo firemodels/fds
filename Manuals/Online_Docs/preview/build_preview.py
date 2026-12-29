@@ -24,6 +24,7 @@ from manuals import MANUALS as MANUAL_SPECS, TECH
 
 from lxml import etree
 from lxml import html as dom
+import pymupdf
 
 HERE = Path(__file__).resolve().parent
 DOCS = HERE.parent
@@ -76,6 +77,34 @@ def run(args, cwd, log=None, progress=False):
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def pdf_figure_svg(source, destination):
+    """Keep PDF figure labels as positioned text using installed system fonts."""
+    with pymupdf.open(source) as document:
+        if len(document) != 1:
+            raise RuntimeError(f'Expected a single-page figure: {source}')
+        page = document[0]
+        # Symbol fonts without standard character mappings remain vector artwork.
+        outline = any('AIGDT' in font[3] or 'NonUnicode' in font[3]
+                      for font in page.get_fonts())
+        svg = etree.fromstring(page.get_svg_image(text_as_path=outline).encode('utf-8'))
+        if any(char == '\ufffd' or '\ue000' <= char <= '\uf8ff'
+               for text in svg.itertext() for char in text):
+            svg = etree.fromstring(page.get_svg_image(text_as_path=True).encode('utf-8'))
+    for element in svg.iter():
+        family = element.get('font-family')
+        if family is None:
+            continue
+        name = family.lower()
+        if any(token in name for token in ('mono', 'courier', 'cmtt')):
+            family = "'Courier New', Courier, 'Liberation Mono', monospace"
+        elif any(token in name for token in ('sans', 'arial', 'helvetica', 'tahoma', 'aptos', 'myriad', 'verdana')):
+            family = "Arial, Helvetica, 'Liberation Sans', sans-serif"
+        else:
+            family = "'Times New Roman', Times, 'Liberation Serif', serif"
+        element.set('font-family', family)
+    etree.ElementTree(svg).write(str(destination), encoding='utf-8', xml_declaration=True)
 
 
 def group(text, pos):
@@ -239,7 +268,7 @@ def stage_inputs(work):
     # PNG supplies TeX dimensions; the final reader uses the vector SVG.
     run(['pdftocairo', '-png', '-singlefile', '-r', '160', str(plot),
          str(figures / plot.stem)], tex)
-    run(['pdftocairo', '-svg', str(plot), str(figures / (plot.stem + '.svg'))], tex)
+    pdf_figure_svg(plot, figures / (plot.stem + '.svg'))
     particle = tex / 'Particle_Chapter.tex'
     particle.write_text(particle.read_text().replace(
         '{SCRIPT_FIGURES/particle_size_distribution}',
@@ -538,12 +567,13 @@ def make_reader(tex, site, fallbacks, pages=None, full=False, manual=TECH):
     for name in ['reader.css', 'reader.js']:
         template = template.replace(f'assets/{name}', f'assets/{name}?v={sha(HERE / name)[:12]}')
     search = []
+    current_page = 'aria-current="page"'
     for position, page in enumerate(pages):
         if full:
             print(f'Writing page {position + 1}/{len(pages)}: {page["file"]}', flush=True)
         nav = ''.join(
             f'<a class="chapter-link {"active" if p is page else ""}" '
-            f'{"aria-current=\"page\"" if p is page else ""} href="{p["file"]}">'
+            f'{current_page if p is page else ""} href="{p["file"]}">'
             f'<span class="chapter-number">{p["number"] or ""}</span>'
             f'<span>{html.escape(p["title"])}</span></a>' for p in pages)
         toc = ''.join(f'<a class="{"subsection" if sub else ""}" href="#{anchor}">{html.escape(title)}</a>'

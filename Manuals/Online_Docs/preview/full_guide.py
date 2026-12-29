@@ -16,6 +16,7 @@ from manual_sources import inventory as source_inventory
 
 MAIN = TECH.main
 LANGUAGES = {'en': 'English'}
+FIGURE_CACHE = 'figure-cache-v2'
 EXTERNAL_DOCUMENT = re.compile(r'\\externaldocument(?:\[([^\]]*)\])?\{([^{}]+)\}')
 REFERENCE = re.compile(r'\\(ref|eqref|pageref)\{([^{}]+)\}')
 
@@ -117,7 +118,7 @@ def stage(inv, work):
                       .replace('backref=true', 'backref=false'))
     folder = tex / 'WEB_FIGURES'
     folder.mkdir()
-    cache = work.parent / 'figure-cache-v1'
+    cache = work.parent / FIGURE_CACHE
     cache.mkdir(exist_ok=True)
     replacements, web_figures = {}, {}
     for i, (reference, source) in enumerate(sorted(inv['figures'].items()), 1):
@@ -148,7 +149,7 @@ def stage(inv, work):
             vector = folder / (stem + '.svg')
             if not cached:
                 reader.run(['pdftocairo', '-png', '-singlefile', '-r', '160', str(source), str(folder / stem)], tex)
-                reader.run(['pdftocairo', '-svg', str(source), str(vector)], tex)
+                reader.pdf_figure_svg(source, vector)
             web_figures[str(raster.relative_to(tex))] = str(vector.relative_to(tex))
         else:
             raster = folder / (stem + source.suffix.lower())
@@ -348,7 +349,7 @@ def refresh_registry(root):
 def input_signature(inv):
     signature = {name: reader.hashlib.sha256(text.encode()).hexdigest() for name, text in inv['sources'].items()}
     # Conversion rules affect staged TeX even when manual sources are unchanged.
-    signature['conversion-rules'] = 3
+    signature['conversion-rules'] = 4
     signature.update({str(path): reader.sha(path) for path in inv.get('external_files', {}).values()})
     signature.update({str(path): reader.sha(path) for path in inv['figures'].values()})
     for directory in ['Bibliography', 'LaTeX_Style_Files']:
@@ -388,11 +389,10 @@ def build_full(args):
         if work.exists():
             if not (work / '.fds-docs-work').is_file():
                 raise RuntimeError(f'Refusing to replace an unrecognized staging directory: {work}')
-            # Import successful pre-cache builds. Their figure format and
-            # content-hashed names are identical to figure-cache-v1.
-            if record.is_file() and json.loads(record.read_text()).get('conversion-rules') in {2, 3}:
+            # Only seed the cache from conversions using the current figure format.
+            if record.is_file() and json.loads(record.read_text()).get('conversion-rules') == 4:
                 old_figures = work / 'Manuals' / manual.directory / 'WEB_FIGURES'
-                cache = output / 'figure-cache-v1'
+                cache = output / FIGURE_CACHE
                 cache.mkdir(exist_ok=True)
                 for figure in old_figures.glob('*'):
                     if figure.is_file() and not (cache / figure.name).exists():
