@@ -85,7 +85,8 @@ for case_folder, case_name, tolerance in zip(folder, case, tolerances):
 if smokeview_path != "null":
     print("Using "+smokeview_path)
 elif os_name == "Linux":
-    smokeview_path = smvdir + 'intel_linux/smokeview_linux'
+    compiler = 'gnu' if os.environ.get('USE_OMPI_GNU') == '1' else 'intel'
+    smokeview_path = smvdir + compiler + '_linux/smokeview_linux'
 elif os_name == "Darwin":
     smokeview_path = smvdir + 'gnu_osx/smokeview_osx'
 elif os_name == "Windows":
