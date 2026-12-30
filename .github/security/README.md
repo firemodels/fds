@@ -6,7 +6,7 @@
 - Merging never cancels or skips the scan or selected builds.
 
 `pr-security.yml` checks the author and runs the virus scan.
-`pr-builds.yml` runs the selected Linux and Windows builds and the line-ending check.
+`pr-builds.yml` runs the selected Linux and Windows builds and the line-ending and file-mode checks.
 The macOS (`github-osx`) and CMake workflows run on manual request.
 
 The author list is `trusted-developers.json`. An unlisted author completes `Check PR author`
