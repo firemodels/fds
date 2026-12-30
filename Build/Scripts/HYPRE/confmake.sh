@@ -15,6 +15,7 @@ cmake_args=(
   -DCMAKE_CXX_COMPILER="$COMP_CXX"
   -DCMAKE_C_FLAGS="$C_FLAGS"
   -DCMAKE_INSTALL_LIBDIR="lib"
+  -DCMAKE_BUILD_TYPE=Release
 )
 
 # Add OSX deployment target if building for macOS

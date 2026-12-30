@@ -124,6 +124,7 @@ cmake ..\  ^
 -DCMAKE_INSTALL_LIBDIR="lib" ^
 -DCMAKE_MAKE_PROGRAM="%CMAKE_MAKE_PROGRAM%" ^
 -DCMAKE_MSVC_RUNTIME_LIBRARY="MultiThreaded" ^
+-DCMAKE_BUILD_TYPE=Release ^
 -DSUNDIALS_LOGGING_LEVEL=0
 
 ::*** build and install sundials
