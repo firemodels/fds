@@ -497,7 +497,7 @@ GitHub Actions provide automated checks of changes submitted to the \texttt{fds}
 
 \item[PR security:] \path{pr-security.yml} checks the PR author against the approved account list and runs ClamAV scans of the submitted snapshot and, when available, the proposed merge snapshot. Listed authors may merge before tests finish; other authors must pass the virus scan before merging. Builds and scanning proceed independently for all authors. The separate \path{pr-builds.yml} workflow coordinates build checks. Scans and selected builds continue independently of merging. Section~\ref{sec:pr-virus-scanning} describes this process and its repository settings.
 
-\item[Line endings:] \path{Line_Endings.yml} in both repositories reports an error if text files contain DOS-style line endings.
+\item[Line endings:] \path{Line_Endings.yml} in both repositories reports an error if text files contain DOS-style line endings. In the FDS repository, it also reports an error if a Fortran source file (\path{.f90}), FDS input file (\path{.fds}), Smokeview configuration file (\path{.ini}), Python file (\path{.py}), or \LaTeX\ file (\path{.tex}) is executable.
 
 \item[Validation revisions:] \path{Git_Revisions.yml} in \texttt{out} checks only tracked \path{*_git.txt} files and reports an error if a revision string contains \texttt{dirty}, indicating uncommitted changes in the source used to generate the results.
 \end{description}

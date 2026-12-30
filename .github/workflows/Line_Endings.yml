@@ -44,5 +44,15 @@ jobs:
             exit 1
           fi
 
+      # These file types are not run directly. Git records the executable bit, so it is checked in the index.
+      - name: Check for executable source, input, configuration, Python, and LaTeX files
+        run: |
+          git ls-files -s -- '*.f90' '*.fds' '*.ini' '*.py' '*.tex' | grep '^100755' | cut -f2 > tmp.txt || true
+          if [ -s tmp.txt ]; then
+            echo "files that must not be executable (fix with chmod 644):"
+            cat tmp.txt
+            exit 1
+          fi
+
 
 
