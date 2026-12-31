@@ -101,20 +101,26 @@ SUBROUTINE ISO_TO_FILE(LU_ISO,LU_ISO2, NM,IBAR, JBAR, KBAR, T,VDATA, VDATA2, HAV
         YY=REAL(XYZVERTS_ALL(3*IJK-1),EB)
         ZZ=REAL(XYZVERTS_ALL(3*IJK),EB)
         CALL GET_IJK(XX,YY,ZZ,NM,XI,YJ,ZK,I,J,K)
-        X_WGT = MAX(0.0_EB,MIN(XI - FLOOR(XI),1.0_EB))
-        Y_WGT = MAX(0.0_EB,MIN(YJ - FLOOR(YJ),1.0_EB))
-        Z_WGT = MAX(0.0_EB,MIN(ZK - FLOOR(ZK),1.0_EB))
+        XI = MAX(0._EB,MIN(REAL(IBAR,EB),XI))
+        YJ = MAX(0._EB,MIN(REAL(JBAR,EB),YJ))
+        ZK = MAX(0._EB,MIN(REAL(KBAR,EB),ZK))
+        I = MIN(IBAR,FLOOR(XI))
+        J = MIN(JBAR,FLOOR(YJ))
+        K = MIN(KBAR,FLOOR(ZK))
+        X_WGT = MAX(0._EB,MIN(XI - REAL(I,EB),1._EB))
+        Y_WGT = MAX(0._EB,MIN(YJ - REAL(J,EB),1._EB))
+        Z_WGT = MAX(0._EB,MIN(ZK - REAL(K,EB),1._EB))
         IP1 = MIN(I+1,IBAR)
         JP1 = MIN(J+1,JBAR)
         KP1 = MIN(K+1,KBAR)
 
-        V11 = VDATA2(I,  J,  K)*(1.0-X_WGT) + VDATA2(IP1,  J,  K)*X_WGT 
-        V21 = VDATA2(I,JP1,  K)*(1.0-X_WGT) + VDATA2(IP1,JP1,  K)*X_WGT
-        V12 = VDATA2(I,  J,KP1)*(1.0-X_WGT) + VDATA2(IP1,  J,KP1)*X_WGT 
-        V22 = VDATA2(I,JP1,KP1)*(1.0-X_WGT) + VDATA2(IP1,JP1,KP1)*X_WGT 
-        V1 = V11*(1.0-Y_WGT) + V21*Y_WGT
-        V2 = V12*(1.0-Y_WGT) + V22*Y_WGT
-        VALVERTS_ALL(IJK) = REAL(V1*(1.0-Z_WGT) + V2*Z_WGT,FB)
+        V11 = VDATA2(I,  J,  K)*(1.0_EB-X_WGT) + VDATA2(IP1,  J,  K)*X_WGT
+        V21 = VDATA2(I,JP1,  K)*(1.0_EB-X_WGT) + VDATA2(IP1,JP1,  K)*X_WGT
+        V12 = VDATA2(I,  J,KP1)*(1.0_EB-X_WGT) + VDATA2(IP1,  J,KP1)*X_WGT
+        V22 = VDATA2(I,JP1,KP1)*(1.0_EB-X_WGT) + VDATA2(IP1,JP1,KP1)*X_WGT
+        V1 = V11*(1.0_EB-Y_WGT) + V21*Y_WGT
+        V2 = V12*(1.0_EB-Y_WGT) + V22*Y_WGT
+        VALVERTS_ALL(IJK) = REAL(V1*(1.0_EB-Z_WGT) + V2*Z_WGT,FB)
      END DO
   ENDIF
 
